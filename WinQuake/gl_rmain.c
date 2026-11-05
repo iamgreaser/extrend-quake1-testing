@@ -909,17 +909,45 @@ void R_SetupGL (void)
 
 	glCullFace(GL_FRONT);
 
+	// notes: in Quake coordinate space, when all angles are 0:
+	// * vright points to -Y ( 0,-1, 0)
+	// * vup    points to +Z ( 0, 0, 1)
+	// * vpn    points to +X ( 1, 0, 0)
+	// which means forward is -X.
+	// When rotated 90 degrees left:
+	// * vright points to +X ( 1, 0, 0)
+	// * vup    points to +Z ( 0, 0, 1)
+	// * vpn    points to +Y ( 0, 1, 0)
+	// which means forward is -Y.
+	//Sys_Printf("ang %8.3f %8.3f %8.3f\n", r_refdef.viewangles[0], r_refdef.viewangles[1], r_refdef.viewangles[2]);
+	//Sys_Printf("   vR %8.3f %8.3f %8.3f\n", vright[0], vright[1], vright[2]);
+	//Sys_Printf("   vU %8.3f %8.3f %8.3f\n", vup[0], vup[1], vup[2]);
+	//Sys_Printf("   vF %8.3f %8.3f %8.3f\n", vpn[0], vpn[1], vpn[2]);
+
+	// anyway, let's directly load this...
+
+	r_world_matrix[(0*4)+0] = vright[0];
+	r_world_matrix[(1*4)+0] = vright[1];
+	r_world_matrix[(2*4)+0] = vright[2];
+	r_world_matrix[(3*4)+0] =-DotProduct(vright, r_refdef.vieworg);
+
+	r_world_matrix[(0*4)+1] = vup[0];
+	r_world_matrix[(1*4)+1] = vup[1];
+	r_world_matrix[(2*4)+1] = vup[2];
+	r_world_matrix[(3*4)+1] =-DotProduct(vup, r_refdef.vieworg);
+
+	r_world_matrix[(0*4)+2] =-vpn[0];
+	r_world_matrix[(1*4)+2] =-vpn[1];
+	r_world_matrix[(2*4)+2] =-vpn[2];
+	r_world_matrix[(3*4)+2] = DotProduct(vpn, r_refdef.vieworg);
+
+	r_world_matrix[(0*4)+3] = 0.0f;
+	r_world_matrix[(1*4)+3] = 0.0f;
+	r_world_matrix[(2*4)+3] = 0.0f;
+	r_world_matrix[(3*4)+3] = 1.0f;
+
 	glMatrixMode(GL_MODELVIEW);
-    glLoadIdentity ();
-
-    glRotatef (-90,  1, 0, 0);	    // put Z going up
-    glRotatef (90,  0, 0, 1);	    // put Z going up
-    glRotatef (-r_refdef.viewangles[2],  1, 0, 0);
-    glRotatef (-r_refdef.viewangles[0],  0, 1, 0);
-    glRotatef (-r_refdef.viewangles[1],  0, 0, 1);
-    glTranslatef (-r_refdef.vieworg[0],  -r_refdef.vieworg[1],  -r_refdef.vieworg[2]);
-
-	glGetFloatv (GL_MODELVIEW_MATRIX, r_world_matrix);
+	glLoadMatrixf(r_world_matrix);
 
 	//
 	// set drawing parms

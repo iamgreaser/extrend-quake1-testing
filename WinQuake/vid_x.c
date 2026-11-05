@@ -483,7 +483,7 @@ void	VID_Init (unsigned char *palette)
 		sigaction(SIGTERM, &sa, 0);
 	}
 
-	XAutoRepeatOff(x_disp);
+	//XAutoRepeatOff(x_disp);
 
 // for debugging only
 	XSynchronize(x_disp, True);

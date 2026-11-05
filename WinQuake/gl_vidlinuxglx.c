@@ -516,18 +516,20 @@ void	VID_SetPalette (unsigned char *palette)
 
 void CheckMultiTextureExtensions(void) 
 {
-	void *prjobj;
+	//void *prjobj;
 
-	if (strstr(gl_extensions, "GL_SGIS_multitexture ") && !COM_CheckParm("-nomtex")) {
-		Con_Printf("Found GL_SGIS_multitexture...\n");
+	if (strstr(gl_extensions, "GL_ARB_multitexture ") && !COM_CheckParm("-nomtex")) {
+		Con_Printf("Found GL_ARB_multitexture...\n");
 
-		if ((prjobj = dlopen(NULL, RTLD_LAZY)) == NULL) {
-			Con_Printf("Unable to open symbol list for main program.\n");
-			return;
-		}
+		//if ((prjobj = dlopen(NULL, RTLD_LAZY)) == NULL) {
+		//	Con_Printf("Unable to open symbol list for main program.\n");
+		//	return;
+		//}
 
-		qglMTexCoord2fSGIS = (void *) dlsym(prjobj, "glMTexCoord2fSGIS");
-		qglSelectTextureSGIS = (void *) dlsym(prjobj, "glSelectTextureSGIS");
+		//qglMTexCoord2fSGIS = (void *) dlsym(prjobj, "glMTexCoord2fSGIS");
+		//qglSelectTextureSGIS = (void *) dlsym(prjobj, "glSelectTextureSGIS");
+		qglMTexCoord2fSGIS = (void *) glXGetProcAddress("glMultiTexCoord2f");
+		qglSelectTextureSGIS = (void *) glXGetProcAddress("glActiveTexture");
 
 		if (qglMTexCoord2fSGIS && qglSelectTextureSGIS) {
 			Con_Printf("Multitexture extensions found.\n");
@@ -535,7 +537,7 @@ void CheckMultiTextureExtensions(void)
 		} else
 			Con_Printf("Symbol not found, disabled.\n");
 
-		dlclose(prjobj);
+		//dlclose(prjobj);
 	}
 }
 

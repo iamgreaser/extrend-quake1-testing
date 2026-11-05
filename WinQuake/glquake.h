@@ -29,6 +29,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include <GL/gl.h>
 #include <GL/glu.h>
+#include <GL/glext.h>
 
 void GL_BeginRendering (int *x, int *y, int *width, int *height);
 void GL_EndRendering (void);
@@ -228,17 +229,22 @@ void R_TranslatePlayerSkin (int playernum);
 void GL_Bind (int texnum);
 
 // Multitexture
-#define    TEXTURE0_SGIS				0x835E
-#define    TEXTURE1_SGIS				0x835F
+// these enums are invalid nowadays! --GM
+//define    TEXTURE0_SGIS				0x835E
+//define    TEXTURE1_SGIS				0x835F
+#define TEXTURE0_SGIS GL_TEXTURE0
+#define TEXTURE1_SGIS GL_TEXTURE1
 
 #ifndef _WIN32
 //define APIENTRY /* */
 #endif
 
-typedef void (APIENTRY *lpMTexFUNC) (GLenum, GLfloat, GLfloat);
-typedef void (APIENTRY *lpSelTexFUNC) (GLenum);
-extern lpMTexFUNC qglMTexCoord2fSGIS;
-extern lpSelTexFUNC qglSelectTextureSGIS;
+//typedef void (APIENTRY *lpMTexFUNC) (GLenum, GLfloat, GLfloat);
+//typedef void (APIENTRY *lpSelTexFUNC) (GLenum);
+typedef PFNGLMULTITEXCOORD2FARBPROC lpMTexFUNC;
+typedef PFNGLACTIVETEXTUREPROC lpSelTexFUNC;
+extern lpMTexFUNC qglMTexCoord2fSGIS; // actually glMultiTexCord2f()
+extern lpSelTexFUNC qglSelectTextureSGIS; // actually glActiveTexture()
 
 extern qboolean gl_mtexable;
 

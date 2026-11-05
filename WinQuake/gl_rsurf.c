@@ -358,67 +358,49 @@ void R_DrawSequentialPoly (msurface_t *s)
 				theRect->w = 0;
 			}
 			glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_BLEND);
-			#if 1
-				// VA version
-				glClientActiveTexture(GL_TEXTURE0);
-				glTexCoordPointer(2, GL_FLOAT, sizeof(float)*VERTEXSIZE, &p->verts[0][3]);
-				glEnableClientState(GL_TEXTURE_COORD_ARRAY);
 
-				glClientActiveTexture(GL_TEXTURE1);
-				glTexCoordPointer(2, GL_FLOAT, sizeof(float)*VERTEXSIZE, &p->verts[0][5]);
-				glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+			glVertexPointer(3, GL_FLOAT, sizeof(float)*VERTEXSIZE, &p->verts[0][0]);
+			glEnableClientState(GL_VERTEX_ARRAY);
+			glClientActiveTexture(GL_TEXTURE0);
+			glTexCoordPointer(2, GL_FLOAT, sizeof(float)*VERTEXSIZE, &p->verts[0][3]);
+			glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+			glClientActiveTexture(GL_TEXTURE1);
+			glTexCoordPointer(2, GL_FLOAT, sizeof(float)*VERTEXSIZE, &p->verts[0][5]);
+			glEnableClientState(GL_TEXTURE_COORD_ARRAY);
 
-				glVertexPointer(3, GL_FLOAT, sizeof(float)*VERTEXSIZE, &p->verts[0][0]);
-				glEnableClientState(GL_VERTEX_ARRAY);
+			glDrawArrays(GL_TRIANGLE_FAN, 0, p->numverts);
 
-				glDrawArrays(GL_TRIANGLE_FAN, 0, p->numverts);
-
-				glDisableClientState(GL_VERTEX_ARRAY);
-
-				glClientActiveTexture(GL_TEXTURE1);
-				glDisableClientState(GL_TEXTURE_COORD_ARRAY);
-
-				glClientActiveTexture(GL_TEXTURE0);
-				glDisableClientState(GL_TEXTURE_COORD_ARRAY);
-			#else
-				// original
-				glBegin(GL_TRIANGLE_FAN);
-				v = p->verts[0];
-				for (i=0 ; i<p->numverts ; i++, v+= VERTEXSIZE)
-				{
-					glMultiTexCoord2f (GL_TEXTURE0, v[3], v[4]);
-					glMultiTexCoord2f (GL_TEXTURE1, v[5], v[6]);
-					glVertex3fv (v);
-				}
-				glEnd ();
-			#endif
+			glClientActiveTexture(GL_TEXTURE1);
+			glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+			glClientActiveTexture(GL_TEXTURE0);
+			glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+			glDisableClientState(GL_VERTEX_ARRAY);
 			return;
 		} else {
 			p = s->polys;
 
 			t = R_TextureAnimation (s->texinfo->texture);
+
+			// VA version
 			GL_Bind (t->gl_texturenum);
-			glBegin (GL_POLYGON);
-			v = p->verts[0];
-			for (i=0 ; i<p->numverts ; i++, v+= VERTEXSIZE)
-			{
-				glTexCoord2f (v[3], v[4]);
-				glVertex3fv (v);
-			}
-			glEnd ();
+
+			glVertexPointer(3, GL_FLOAT, sizeof(float)*VERTEXSIZE, &p->verts[0][0]);
+			glEnableClientState(GL_VERTEX_ARRAY);
+			glTexCoordPointer(2, GL_FLOAT, sizeof(float)*VERTEXSIZE, &p->verts[0][3]);
+			glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+
+			glDrawArrays(GL_TRIANGLE_FAN, 0, p->numverts);
 
 			GL_Bind (lightmap_textures + s->lightmaptexturenum);
 			glEnable (GL_BLEND);
-			glBegin (GL_POLYGON);
-			v = p->verts[0];
-			for (i=0 ; i<p->numverts ; i++, v+= VERTEXSIZE)
-			{
-				glTexCoord2f (v[5], v[6]);
-				glVertex3fv (v);
-			}
-			glEnd ();
+
+			glTexCoordPointer(2, GL_FLOAT, sizeof(float)*VERTEXSIZE, &p->verts[0][5]);
+
+			glDrawArrays(GL_TRIANGLE_FAN, 0, p->numverts);
 
 			glDisable (GL_BLEND);
+			glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+			glDisableClientState(GL_VERTEX_ARRAY);
 		}
 
 		return;
@@ -580,14 +562,15 @@ void DrawGLPoly (glpoly_t *p)
 	int		i;
 	float	*v;
 
-	glBegin (GL_POLYGON);
-	v = p->verts[0];
-	for (i=0 ; i<p->numverts ; i++, v+= VERTEXSIZE)
-	{
-		glTexCoord2f (v[3], v[4]);
-		glVertex3fv (v);
-	}
-	glEnd ();
+	glVertexPointer(3, GL_FLOAT, sizeof(float)*VERTEXSIZE, &p->verts[0][0]);
+	glEnableClientState(GL_VERTEX_ARRAY);
+	glTexCoordPointer(2, GL_FLOAT, sizeof(float)*VERTEXSIZE, &p->verts[0][3]);
+	glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+
+	glDrawArrays(GL_TRIANGLE_FAN, 0, p->numverts);
+
+	glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+	glDisableClientState(GL_VERTEX_ARRAY);
 }
 
 
@@ -654,14 +637,15 @@ void R_BlendLightmaps (void)
 				DrawGLWaterPolyLightmap (p);
 			else
 			{
-				glBegin (GL_POLYGON);
-				v = p->verts[0];
-				for (j=0 ; j<p->numverts ; j++, v+= VERTEXSIZE)
-				{
-					glTexCoord2f (v[5], v[6]);
-					glVertex3fv (v);
-				}
-				glEnd ();
+				glVertexPointer(3, GL_FLOAT, sizeof(float)*VERTEXSIZE, &p->verts[0][0]);
+				glEnableClientState(GL_VERTEX_ARRAY);
+				glTexCoordPointer(2, GL_FLOAT, sizeof(float)*VERTEXSIZE, &p->verts[0][5]);
+				glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+
+				glDrawArrays(GL_TRIANGLE_FAN, 0, p->numverts);
+
+				glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+				glDisableClientState(GL_VERTEX_ARRAY);
 			}
 		}
 	}

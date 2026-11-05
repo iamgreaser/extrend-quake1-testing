@@ -70,9 +70,9 @@ DO_GL_AS=$(CC) $(CFLAGS) $(GLCFLAGS) -DELF -x assembler-with-cpp -o $@ -c $<
 #
 TARGETS=\
 	$(BUILDDIR)/bin/glquake.glx \
+	$(BUILDDIR)/bin/quake.x11 \
 	#
 	# To be fixed:
-	#$(BUILDDIR)/bin/quake.x11 \
 	#
 	# Unfixable:
 	#$(BUILDDIR)/bin/glquake \
@@ -554,24 +554,25 @@ X11_OBJS = \
 	$(BUILDDIR)/x11/snd_mix.o \
 	$(BUILDDIR)/x11/snd_linux.o \
 	\
-	$(BUILDDIR)/x11/d_draw.o \
-	$(BUILDDIR)/x11/d_draw16.o \
-	$(BUILDDIR)/x11/d_parta.o \
-	$(BUILDDIR)/x11/d_polysa.o \
-	$(BUILDDIR)/x11/d_scana.o \
-	$(BUILDDIR)/x11/d_spr8.o \
-	$(BUILDDIR)/x11/d_varsa.o \
-	$(BUILDDIR)/x11/math.o \
-	$(BUILDDIR)/x11/r_aliasa.o \
-	$(BUILDDIR)/x11/r_drawa.o \
-	$(BUILDDIR)/x11/r_edgea.o \
-	$(BUILDDIR)/x11/r_varsa.o \
-	$(BUILDDIR)/x11/surf16.o \
-	$(BUILDDIR)/x11/surf8.o \
-	$(BUILDDIR)/x11/worlda.o \
-	$(BUILDDIR)/x11/r_aclipa.o \
-	$(BUILDDIR)/x11/snd_mixa.o \
-	$(BUILDDIR)/x11/sys_dosa.o
+	#$(BUILDDIR)/x11/d_draw.o \
+	#$(BUILDDIR)/x11/d_draw16.o \
+	#$(BUILDDIR)/x11/d_parta.o \
+	#$(BUILDDIR)/x11/d_polysa.o \
+	#$(BUILDDIR)/x11/d_scana.o \
+	#$(BUILDDIR)/x11/d_spr8.o \
+	#$(BUILDDIR)/x11/d_varsa.o \
+	#$(BUILDDIR)/x11/math.o \
+	#$(BUILDDIR)/x11/r_aliasa.o \
+	#$(BUILDDIR)/x11/r_drawa.o \
+	#$(BUILDDIR)/x11/r_edgea.o \
+	#$(BUILDDIR)/x11/r_varsa.o \
+	#$(BUILDDIR)/x11/surf16.o \
+	#$(BUILDDIR)/x11/surf8.o \
+	#$(BUILDDIR)/x11/worlda.o \
+	#$(BUILDDIR)/x11/r_aclipa.o \
+	#$(BUILDDIR)/x11/snd_mixa.o \
+	#$(BUILDDIR)/x11/sys_dosa.o \
+	#
 
 $(BUILDDIR)/bin/quake.x11 : $(X11_OBJS)
 	$(CC) $(CFLAGS) -o $@ $(X11_OBJS) $(XLDFLAGS) $(LDFLAGS)
@@ -910,10 +911,11 @@ GLQUAKE_OBJS= \
 	$(BUILDDIR)/glquake/snd_mix.o \
 	$(BUILDDIR)/glquake/snd_linux.o \
 	\
-	$(BUILDDIR)/glquake/math.o \
-	$(BUILDDIR)/glquake/worlda.o \
-	$(BUILDDIR)/glquake/snd_mixa.o \
-	$(BUILDDIR)/glquake/sys_dosa.o
+	#$(BUILDDIR)/glquake/math.o \
+	#$(BUILDDIR)/glquake/worlda.o \
+	#$(BUILDDIR)/glquake/snd_mixa.o \
+	#$(BUILDDIR)/glquake/sys_dosa.o \
+	#
 
 GLSVGA_OBJS=$(BUILDDIR)/glquake/gl_vidlinux.o
 

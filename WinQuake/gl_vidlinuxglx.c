@@ -902,6 +902,7 @@ void VID_Init(unsigned char *palette)
 	sprintf (gldir, "%s/glquake", com_gamedir);
 	Sys_mkdir (gldir);
 
+	Check_Gamma(palette);
 	VID_SetPalette(palette);
 
 	// Check for 3DFX Extensions and initialize them.

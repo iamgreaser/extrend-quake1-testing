@@ -516,28 +516,18 @@ void	VID_SetPalette (unsigned char *palette)
 
 void CheckMultiTextureExtensions(void) 
 {
-	//void *prjobj;
-
 	if (strstr(gl_extensions, "GL_ARB_multitexture ") && !COM_CheckParm("-nomtex")) {
 		Con_Printf("Found GL_ARB_multitexture...\n");
 
-		//if ((prjobj = dlopen(NULL, RTLD_LAZY)) == NULL) {
-		//	Con_Printf("Unable to open symbol list for main program.\n");
-		//	return;
-		//}
+		// NOTE: Assuming GLX 1.4, where glXGetProcAddress is fine and we don't need glXGetProcAddressARB
+		pfn_glMultiTexCoord2f = (void *) glXGetProcAddress("glMultiTexCoord2f");
+		pfn_glActiveTexture = (void *) glXGetProcAddress("glActiveTexture");
 
-		//qglMTexCoord2fSGIS = (void *) dlsym(prjobj, "glMTexCoord2fSGIS");
-		//qglSelectTextureSGIS = (void *) dlsym(prjobj, "glSelectTextureSGIS");
-		qglMTexCoord2fSGIS = (void *) glXGetProcAddress("glMultiTexCoord2f");
-		qglSelectTextureSGIS = (void *) glXGetProcAddress("glActiveTexture");
-
-		if (qglMTexCoord2fSGIS && qglSelectTextureSGIS) {
+		if (glMultiTexCoord2f && glActiveTexture) {
 			Con_Printf("Multitexture extensions found.\n");
 			gl_mtexable = true;
 		} else
 			Con_Printf("Symbol not found, disabled.\n");
-
-		//dlclose(prjobj);
 	}
 }
 

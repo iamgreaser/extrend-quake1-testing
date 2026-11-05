@@ -34,8 +34,9 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include <X11/keysym.h>
 #include <X11/cursorfont.h>
 
-#include <X11/extensions/xf86dga.h>
-#include <X11/extensions/xf86vmode.h>
+// DGA is bitrotten, don't use it --GM
+//include <X11/extensions/xf86dga.h>
+//include <X11/extensions/xf86vmode.h>
 
 #define WARP_WIDTH              320
 #define WARP_HEIGHT             200
@@ -66,16 +67,16 @@ static cvar_t in_mouse = {"in_mouse", "1", false};
 static cvar_t in_dgamouse = {"in_dgamouse", "1", false};
 static cvar_t m_filter = {"m_filter", "0"};
 
-qboolean dgamouse = false;
+//qboolean dgamouse = false;
 qboolean vidmode_ext = false;
 
 static int win_x, win_y;
 
 static int scr_width, scr_height;
 
-static XF86VidModeModeInfo **vidmodes;
-static int default_dotclock_vidmode;
-static int num_vidmodes;
+//static XF86VidModeModeInfo **vidmodes;
+//static int default_dotclock_vidmode;
+//static int num_vidmodes;
 static qboolean vidmode_active = false;
 
 /*-----------------------------------------------------------------------*/
@@ -285,15 +286,15 @@ static void install_grabs(void)
 	if (in_dgamouse.value) {
 		int MajorVersion, MinorVersion;
 
-		if (!XF86DGAQueryVersion(dpy, &MajorVersion, &MinorVersion)) { 
+		//if (!XF86DGAQueryVersion(dpy, &MajorVersion, &MinorVersion)) { 
 			// unable to query, probalby not supported
 			Con_Printf( "Failed to detect XF86DGA Mouse\n" );
 			in_dgamouse.value = 0;
-		} else {
-			dgamouse = true;
-			XF86DGADirectVideo(dpy, DefaultScreen(dpy), XF86DGADirectMouse);
-			XWarpPointer(dpy, None, win, 0, 0, 0, 0, 0, 0);
-		}
+		//} else {
+		//	dgamouse = true;
+		//	XF86DGADirectVideo(dpy, DefaultScreen(dpy), XF86DGADirectMouse);
+		//	XWarpPointer(dpy, None, win, 0, 0, 0, 0, 0, 0);
+		//}
 	} else {
 		XWarpPointer(dpy, None, win,
 					 0, 0, 0, 0,
@@ -315,10 +316,10 @@ static void uninstall_grabs(void)
 	if (!dpy || !win)
 		return;
 
-	if (dgamouse) {
-		dgamouse = false;
-		XF86DGADirectVideo(dpy, DefaultScreen(dpy), 0);
-	}
+	//if (dgamouse) {
+	//	dgamouse = false;
+	//	XF86DGADirectVideo(dpy, DefaultScreen(dpy), 0);
+	//}
 
 	XUngrabPointer(dpy, CurrentTime);
 	XUngrabKeyboard(dpy, CurrentTime);
@@ -352,12 +353,12 @@ static void HandleEvents(void)
 
 		case MotionNotify:
 			if (mouse_active) {
-				if (dgamouse) {
-					mx += (event.xmotion.x + win_x) * 2;
-					my += (event.xmotion.y + win_y) * 2;
-				} 
-				else 
-				{
+				//if (dgamouse) {
+				//	mx += (event.xmotion.x + win_x) * 2;
+				//	my += (event.xmotion.y + win_y) * 2;
+				//} 
+				//else 
+				//{
 					mx += ((int)event.xmotion.x - mwx) * 2;
 					my += ((int)event.xmotion.y - mwy) * 2;
 					mwx = event.xmotion.x;
@@ -365,7 +366,7 @@ static void HandleEvents(void)
 
 					if (mx || my)
 						dowarp = true;
-				}
+				//}
 			}
 			break;
 
@@ -448,8 +449,8 @@ void VID_Shutdown(void)
 			glXDestroyContext(dpy, ctx);
 		if (win)
 			XDestroyWindow(dpy, win);
-		if (vidmode_active)
-			XF86VidModeSwitchToMode(dpy, scrnum, vidmodes[0]);
+		//if (vidmode_active)
+		//	XF86VidModeSwitchToMode(dpy, scrnum, vidmodes[0]);
 		XCloseDisplay(dpy);
 	}
 	vidmode_active = false;
@@ -579,7 +580,8 @@ void GL_Init (void)
 	gl_version = glGetString (GL_VERSION);
 	Con_Printf ("GL_VERSION: %s\n", gl_version);
 	gl_extensions = glGetString (GL_EXTENSIONS);
-	Con_Printf ("GL_EXTENSIONS: %s\n", gl_extensions);
+	//Con_Printf ("GL_EXTENSIONS: %s\n", gl_extensions);
+	Con_Printf ("GL_EXTENSIONS: not showing this, because it's too large for the engine to print\n");
 
 //	Con_Printf ("%s %s\n", gl_renderer, gl_version);
 
@@ -791,12 +793,12 @@ void VID_Init(unsigned char *palette)
 
 	// Get video mode list
 	MajorVersion = MinorVersion = 0;
-	if (!XF86VidModeQueryVersion(dpy, &MajorVersion, &MinorVersion)) { 
+	//if (!XF86VidModeQueryVersion(dpy, &MajorVersion, &MinorVersion)) { 
 		vidmode_ext = false;
-	} else {
-		Con_Printf("Using XFree86-VidModeExtension Version %d.%d\n", MajorVersion, MinorVersion);
-		vidmode_ext = true;
-	}
+	//} else {
+	//	Con_Printf("Using XFree86-VidModeExtension Version %d.%d\n", MajorVersion, MinorVersion);
+	//	vidmode_ext = true;
+	//}
 
 	visinfo = glXChooseVisual(dpy, scrnum, attrib);
 	if (!visinfo) {
@@ -804,10 +806,12 @@ void VID_Init(unsigned char *palette)
 		exit(1);
 	}
 
+	#if 0
 	if (vidmode_ext) {
 		int best_fit, best_dist, dist, x, y;
 		
 		XF86VidModeGetAllModeLines(dpy, scrnum, &num_vidmodes, &vidmodes);
+		num_vidmodes = 0;
 
 		// Are we going fullscreen?  If so, let's change video mode
 		if (fullscreen) {
@@ -842,6 +846,7 @@ void VID_Init(unsigned char *palette)
 				fullscreen = 0;
 		}
 	}
+	#endif
 
 	/* window attributes */
 	attr.background_pixel = 0;
@@ -868,7 +873,7 @@ void VID_Init(unsigned char *palette)
 		XWarpPointer(dpy, None, win, 0, 0, 0, 0, 0, 0);
 		XFlush(dpy);
 		// Move the viewport to top left
-		XF86VidModeSetViewPort(dpy, scrnum, 0, 0);
+		//XF86VidModeSetViewPort(dpy, scrnum, 0, 0);
 	}
 
 	XFlush(dpy);

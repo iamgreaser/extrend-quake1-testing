@@ -20,6 +20,15 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 // r_surf.c: surface-related refresh code
 
 #include "quakedef.h"
+#include "r_local.h"
+
+extern void EmitBothSkyLayers (msurface_t *fa);
+extern void EmitSkyPolys (msurface_t *fa);
+extern void EmitWaterPolys (msurface_t *fa);
+
+extern qboolean R_CullBox (vec3_t mins, vec3_t maxs);
+extern void R_DrawSkyChain (msurface_t *s);
+extern void R_RotateForEntity (entity_t *e);
 
 int			skytexturenum;
 

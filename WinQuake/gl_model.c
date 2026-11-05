@@ -24,6 +24,9 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include "quakedef.h"
 
+extern void GL_SubdivideSurface (msurface_t *fa);
+extern void GL_MakeAliasModelDisplayLists (model_t *m, aliashdr_t *hdr);
+
 model_t	*loadmodel;
 char	loadname[32];	// for hunk tags
 

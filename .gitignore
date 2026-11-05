@@ -1,0 +1,6 @@
+# Outputs
+/WinQuake/debug*-*/
+
+# NEVER EVER EVER EVER COMMIT THESE FILES
+*.pak
+id1/

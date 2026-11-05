@@ -20,6 +20,15 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 // r_main.c
 
 #include "quakedef.h"
+#include "r_local.h"
+
+extern void R_DrawBrushModel (entity_t *e);
+extern void R_DrawWaterSurfaces (void);
+extern void R_DrawWorld (void);
+extern void R_RenderBrushPoly (msurface_t *fa);
+extern void R_RenderDlights (void);
+
+extern void V_CalcBlend (void);
 
 entity_t	r_worldentity;
 

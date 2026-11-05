@@ -313,4 +313,15 @@ void R_ClipEdge (mvertex_t *pv0, mvertex_t *pv1, clipplane_t *clip);
 void R_SplitEntityOnNode2 (mnode_t *node);
 void R_MarkLights (dlight_t *light, int bit, mnode_t *node);
 
+#else
+
+void R_ClearParticles (void);
+void R_DrawParticles (void);
+void R_InitParticles (void);
+
+void R_StoreEfrags (efrag_t **ppefrag);
+void R_AnimateLight (void);
+int R_LightPoint (vec3_t p);
+void R_MarkLights (dlight_t *light, int bit, mnode_t *node);
+
 #endif

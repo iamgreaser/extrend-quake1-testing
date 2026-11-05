@@ -23,6 +23,8 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include "quakedef.h"
 
+extern qboolean VID_Is8bit(void);
+
 #define GL_COLOR_INDEX8_EXT     0x80E5
 
 extern unsigned char d_15to8table[65536];
@@ -69,6 +71,7 @@ typedef struct
 gltexture_t	gltextures[MAX_GLTEXTURES];
 int			numgltextures;
 
+int GL_LoadPicTexture (qpic_t *pic);
 
 void GL_Bind (int texnum)
 {

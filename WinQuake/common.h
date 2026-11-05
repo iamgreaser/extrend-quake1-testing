@@ -19,6 +19,10 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 */
 // comndef.h  -- general definitions
 
+#if __INTPTR_WIDTH__ > 32
+#error "Quake 1 does not work properly on 64-bit targets without a lot of modifications, try compiling for 32-bit instead"
+#endif
+
 #if !defined BYTE_DEFINED
 typedef unsigned char 		byte;
 #define BYTE_DEFINED 1
@@ -27,6 +31,9 @@ typedef unsigned char 		byte;
 #undef true
 #undef false
 
+// Work around C23 specifying true and false as keywords --GM
+#define true QTRUE
+#define false QFALSE
 typedef enum {false, true}	qboolean;
 
 //============================================================================

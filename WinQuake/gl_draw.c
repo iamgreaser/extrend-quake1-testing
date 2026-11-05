@@ -1180,7 +1180,7 @@ void GL_SelectTexture (GLenum target)
 {
 	if (!gl_mtexable)
 		return;
-	pfn_glActiveTexture(target);
+	glActiveTexture(target);
 	if (target == oldtarget) 
 		return;
 	cnttextures[oldtarget-GL_TEXTURE0] = currenttexture;

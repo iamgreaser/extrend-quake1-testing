@@ -29,8 +29,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include "quakedef.h"
 
-#include <GL/glx.h>
-
+#include <X11/X.h>
 #include <X11/keysym.h>
 #include <X11/cursorfont.h>
 
@@ -516,18 +515,9 @@ void	VID_SetPalette (unsigned char *palette)
 
 void CheckMultiTextureExtensions(void) 
 {
-	if (strstr(gl_extensions, "GL_ARB_multitexture ") && !COM_CheckParm("-nomtex")) {
-		Con_Printf("Found GL_ARB_multitexture...\n");
-
-		// NOTE: Assuming GLX 1.4, where glXGetProcAddress is fine and we don't need glXGetProcAddressARB
-		pfn_glMultiTexCoord2f = (void *) glXGetProcAddress("glMultiTexCoord2f");
-		pfn_glActiveTexture = (void *) glXGetProcAddress("glActiveTexture");
-
-		if (glMultiTexCoord2f && glActiveTexture) {
-			Con_Printf("Multitexture extensions found.\n");
-			gl_mtexable = true;
-		} else
-			Con_Printf("Symbol not found, disabled.\n");
+	if (GLAD_GL_ARB_multitexture && !COM_CheckParm("-nomtex")) {
+		Con_Printf("GL_ARB_multitexture extensions found.\n");
+		gl_mtexable = true;
 	}
 }
 
@@ -538,6 +528,11 @@ GL_Init
 */
 void GL_Init (void)
 {
+	// Assuming GLX 1.4
+	if (!gladLoadGL((void *)glXGetProcAddress)) {
+		Sys_Error("could not initialise the GLAD OpenGL extension loader\n");
+	}
+
 	gl_vendor = glGetString (GL_VENDOR);
 	Con_Printf ("GL_VENDOR: %s\n", gl_vendor);
 	gl_renderer = glGetString (GL_RENDERER);

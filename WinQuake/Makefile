@@ -51,7 +51,7 @@ MESAGLLDFLAGS=-L/usr/X11/lib -L/usr/local/lib -L$(MESA_DIR)/lib -lMesaGL -lglide
 TDFXGLLDFLAGS=-L$(TDFXGL_DIR)/release$(ARCH)$(GLIBC) -l3dfxgl -lglide2x -ldl
 #GLLDFLAGS=-L/usr/X11/lib -L/usr/local/lib -lGL -lX11 -lXext -ldl -lXxf86dga -lXxf86vm -lm
 GLLDFLAGS=-L/usr/local/lib -lGL -lX11 -lXext -ldl -lm
-GLCFLAGS=-DGLQUAKE -I$(MESA_DIR)/include -I/usr/include/glide
+GLCFLAGS=-DGLQUAKE -I$(MESA_DIR)/include -I/usr/include/glide -Iglad/include/
 
 DO_CC=$(CC) $(CFLAGS) -o $@ -c $<
 DO_DEBUG_CC=$(CC) $(DEBUG_CFLAGS) -o $@ -c $<
@@ -911,6 +911,8 @@ GLQUAKE_OBJS= \
 	$(BUILDDIR)/glquake/snd_mix.o \
 	$(BUILDDIR)/glquake/snd_linux.o \
 	\
+	$(BUILDDIR)/glquake/glad.o \
+	\
 	#$(BUILDDIR)/glquake/math.o \
 	#$(BUILDDIR)/glquake/worlda.o \
 	#$(BUILDDIR)/glquake/snd_mixa.o \
@@ -929,6 +931,9 @@ $(BUILDDIR)/bin/glquake.glx : $(GLQUAKE_OBJS) $(GLX_OBJS)
 
 $(BUILDDIR)/bin/glquake.3dfxgl : $(GLQUAKE_OBJS) $(GLSVGA_OBJS)
 	$(CC) $(CFLAGS) -o $@ $(GLQUAKE_OBJS) $(GLSVGA_OBJS) $(TDFXGLLDFLAGS) $(SVGALDFLAGS) $(LDFLAGS)
+
+$(BUILDDIR)/glquake/glad.o :      $(MOUNT_DIR)/glad/src/gl.c
+	$(DO_GL_CC)
 
 $(BUILDDIR)/glquake/cl_demo.o :      $(MOUNT_DIR)/cl_demo.c
 	$(DO_GL_CC)

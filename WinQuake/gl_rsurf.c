@@ -285,9 +285,6 @@ extern	float	speedscale;		// for top sky and bottom sky
 void DrawGLWaterPoly (glpoly_t *p);
 void DrawGLWaterPolyLightmap (glpoly_t *p);
 
-PFNGLMULTITEXCOORD2FARBPROC pfn_glMultiTexCoord2f = NULL;
-PFNGLACTIVETEXTUREPROC pfn_glActiveTexture = NULL;
-
 qboolean mtexenabled = false;
 
 void GL_SelectTexture (GLenum target);
@@ -310,104 +307,6 @@ void GL_EnableMultitexture(void)
 	}
 }
 
-#if 0
-/*
-================
-R_DrawSequentialPoly
-
-Systems that have fast state and texture changes can
-just do everything as it passes with no need to sort
-================
-*/
-void R_DrawSequentialPoly (msurface_t *s)
-{
-	glpoly_t	*p;
-	float		*v;
-	int			i;
-	texture_t	*t;
-
-	//
-	// normal lightmaped poly
-	//
-	if (! (s->flags & (SURF_DRAWSKY|SURF_DRAWTURB|SURF_UNDERWATER) ) )
-	{
-		p = s->polys;
-
-		t = R_TextureAnimation (s->texinfo->texture);
-		GL_Bind (t->gl_texturenum);
-		glBegin (GL_POLYGON);
-		v = p->verts[0];
-		for (i=0 ; i<p->numverts ; i++, v+= VERTEXSIZE)
-		{
-			glTexCoord2f (v[3], v[4]);
-			glVertex3fv (v);
-		}
-		glEnd ();
-
-		GL_Bind (lightmap_textures + s->lightmaptexturenum);
-		glEnable (GL_BLEND);
-		glBegin (GL_POLYGON);
-		v = p->verts[0];
-		for (i=0 ; i<p->numverts ; i++, v+= VERTEXSIZE)
-		{
-			glTexCoord2f (v[5], v[6]);
-			glVertex3fv (v);
-		}
-		glEnd ();
-
-		glDisable (GL_BLEND);
-
-		return;
-	}
-
-	//
-	// subdivided water surface warp
-	//
-	if (s->flags & SURF_DRAWTURB)
-	{
-		GL_Bind (s->texinfo->texture->gl_texturenum);
-		EmitWaterPolys (s);
-		return;
-	}
-
-	//
-	// subdivided sky warp
-	//
-	if (s->flags & SURF_DRAWSKY)
-	{
-		GL_Bind (solidskytexture);
-		speedscale = realtime*8;
-		speedscale -= (int)speedscale;
-
-		EmitSkyPolys (s);
-
-		glEnable (GL_BLEND);
-		glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-		GL_Bind (alphaskytexture);
-		speedscale = realtime*16;
-		speedscale -= (int)speedscale;
-		EmitSkyPolys (s);
-		if (gl_lightmap_format == GL_LUMINANCE)
-			glBlendFunc (GL_ZERO, GL_ONE_MINUS_SRC_COLOR);
-
-		glDisable (GL_BLEND);
-	}
-
-	//
-	// underwater warped with lightmap
-	//
-	p = s->polys;
-
-	t = R_TextureAnimation (s->texinfo->texture);
-	GL_Bind (t->gl_texturenum);
-	DrawGLWaterPoly (p);
-
-	GL_Bind (lightmap_textures + s->lightmaptexturenum);
-	glEnable (GL_BLEND);
-	DrawGLWaterPolyLightmap (p);
-	glDisable (GL_BLEND);
-}
-#else
 /*
 ================
 R_DrawSequentialPoly
@@ -459,15 +358,40 @@ void R_DrawSequentialPoly (msurface_t *s)
 				theRect->w = 0;
 			}
 			glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_BLEND);
-			glBegin(GL_POLYGON);
-			v = p->verts[0];
-			for (i=0 ; i<p->numverts ; i++, v+= VERTEXSIZE)
-			{
-				pfn_glMultiTexCoord2f (GL_TEXTURE0, v[3], v[4]);
-				pfn_glMultiTexCoord2f (GL_TEXTURE1, v[5], v[6]);
-				glVertex3fv (v);
-			}
-			glEnd ();
+			#if 1
+				// VA version
+				glClientActiveTexture(GL_TEXTURE0);
+				glTexCoordPointer(2, GL_FLOAT, sizeof(float)*VERTEXSIZE, &p->verts[0][3]);
+				glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+
+				glClientActiveTexture(GL_TEXTURE1);
+				glTexCoordPointer(2, GL_FLOAT, sizeof(float)*VERTEXSIZE, &p->verts[0][5]);
+				glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+
+				glVertexPointer(3, GL_FLOAT, sizeof(float)*VERTEXSIZE, &p->verts[0][0]);
+				glEnableClientState(GL_VERTEX_ARRAY);
+
+				glDrawArrays(GL_TRIANGLE_FAN, 0, p->numverts);
+
+				glDisableClientState(GL_VERTEX_ARRAY);
+
+				glClientActiveTexture(GL_TEXTURE1);
+				glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+
+				glClientActiveTexture(GL_TEXTURE0);
+				glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+			#else
+				// original
+				glBegin(GL_TRIANGLE_FAN);
+				v = p->verts[0];
+				for (i=0 ; i<p->numverts ; i++, v+= VERTEXSIZE)
+				{
+					glMultiTexCoord2f (GL_TEXTURE0, v[3], v[4]);
+					glMultiTexCoord2f (GL_TEXTURE1, v[5], v[6]);
+					glVertex3fv (v);
+				}
+				glEnd ();
+			#endif
 			return;
 		} else {
 			p = s->polys;
@@ -565,8 +489,8 @@ void R_DrawSequentialPoly (msurface_t *s)
 		v = p->verts[0];
 		for (i=0 ; i<p->numverts ; i++, v+= VERTEXSIZE)
 		{
-			pfn_glMultiTexCoord2f (GL_TEXTURE0, v[3], v[4]);
-			pfn_glMultiTexCoord2f (GL_TEXTURE1, v[5], v[6]);
+			glMultiTexCoord2f (GL_TEXTURE0, v[3], v[4]);
+			glMultiTexCoord2f (GL_TEXTURE1, v[5], v[6]);
 
 			nv[0] = v[0] + 8*sin(v[1]*0.05+realtime)*sin(v[2]*0.05+realtime);
 			nv[1] = v[1] + 8*sin(v[0]*0.05+realtime)*sin(v[2]*0.05+realtime);
@@ -589,7 +513,6 @@ void R_DrawSequentialPoly (msurface_t *s)
 		glDisable (GL_BLEND);
 	}
 }
-#endif
 
 
 /*

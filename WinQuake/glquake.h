@@ -27,9 +27,11 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include <windows.h>
 #endif
 
-#include <GL/gl.h>
-#include <GL/glu.h>
-#include <GL/glext.h>
+#include <glad/gl.h>
+//#include <GL/gl.h>
+//#include <GL/glu.h>
+//#include <GL/glext.h>
+#include <GL/glx.h>
 
 void GL_BeginRendering (int *x, int *y, int *width, int *height);
 void GL_EndRendering (void);
@@ -229,9 +231,6 @@ void R_TranslatePlayerSkin (int playernum);
 void GL_Bind (int texnum);
 
 // Multitexture
-extern PFNGLMULTITEXCOORD2FARBPROC pfn_glMultiTexCoord2f;
-extern PFNGLACTIVETEXTUREPROC pfn_glActiveTexture;
-
 extern qboolean gl_mtexable;
 
 void GL_DisableMultitexture(void);

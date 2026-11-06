@@ -671,30 +671,27 @@ void R_RenderBrushPoly (msurface_t *fa)
 		|| fa->cached_dlight)			// dynamic previously
 	{
 dynamic:
-		if (r_dynamic.value)
-		{
-			lightmap_modified[fa->lightmaptexturenum] = true;
-			theRect = &lightmap_rectchange[fa->lightmaptexturenum];
-			if (fa->light_t < theRect->t) {
-				if (theRect->h)
-					theRect->h += theRect->t - fa->light_t;
-				theRect->t = fa->light_t;
-			}
-			if (fa->light_s < theRect->l) {
-				if (theRect->w)
-					theRect->w += theRect->l - fa->light_s;
-				theRect->l = fa->light_s;
-			}
-			smax = (fa->extents[0]>>4)+1;
-			tmax = (fa->extents[1]>>4)+1;
-			if ((theRect->w + theRect->l) < (fa->light_s + smax))
-				theRect->w = (fa->light_s-theRect->l)+smax;
-			if ((theRect->h + theRect->t) < (fa->light_t + tmax))
-				theRect->h = (fa->light_t-theRect->t)+tmax;
-			base = lightmaps + fa->lightmaptexturenum*lightmap_bytes*BLOCK_WIDTH*BLOCK_HEIGHT;
-			base += fa->light_t * BLOCK_WIDTH * lightmap_bytes + fa->light_s * lightmap_bytes;
-			R_BuildLightMap (fa, base, BLOCK_WIDTH*lightmap_bytes);
+		lightmap_modified[fa->lightmaptexturenum] = true;
+		theRect = &lightmap_rectchange[fa->lightmaptexturenum];
+		if (fa->light_t < theRect->t) {
+			if (theRect->h)
+				theRect->h += theRect->t - fa->light_t;
+			theRect->t = fa->light_t;
 		}
+		if (fa->light_s < theRect->l) {
+			if (theRect->w)
+				theRect->w += theRect->l - fa->light_s;
+			theRect->l = fa->light_s;
+		}
+		smax = (fa->extents[0]>>4)+1;
+		tmax = (fa->extents[1]>>4)+1;
+		if ((theRect->w + theRect->l) < (fa->light_s + smax))
+			theRect->w = (fa->light_s-theRect->l)+smax;
+		if ((theRect->h + theRect->t) < (fa->light_t + tmax))
+			theRect->h = (fa->light_t-theRect->t)+tmax;
+		base = lightmaps + fa->lightmaptexturenum*lightmap_bytes*BLOCK_WIDTH*BLOCK_HEIGHT;
+		base += fa->light_t * BLOCK_WIDTH * lightmap_bytes + fa->light_s * lightmap_bytes;
+		R_BuildLightMap (fa, base, BLOCK_WIDTH*lightmap_bytes);
 	}
 }
 
@@ -730,30 +727,27 @@ void R_RenderDynamicLightmaps (msurface_t *fa)
 		|| fa->cached_dlight)			// dynamic previously
 	{
 dynamic:
-		if (r_dynamic.value)
-		{
-			lightmap_modified[fa->lightmaptexturenum] = true;
-			theRect = &lightmap_rectchange[fa->lightmaptexturenum];
-			if (fa->light_t < theRect->t) {
-				if (theRect->h)
-					theRect->h += theRect->t - fa->light_t;
-				theRect->t = fa->light_t;
-			}
-			if (fa->light_s < theRect->l) {
-				if (theRect->w)
-					theRect->w += theRect->l - fa->light_s;
-				theRect->l = fa->light_s;
-			}
-			smax = (fa->extents[0]>>4)+1;
-			tmax = (fa->extents[1]>>4)+1;
-			if ((theRect->w + theRect->l) < (fa->light_s + smax))
-				theRect->w = (fa->light_s-theRect->l)+smax;
-			if ((theRect->h + theRect->t) < (fa->light_t + tmax))
-				theRect->h = (fa->light_t-theRect->t)+tmax;
-			base = lightmaps + fa->lightmaptexturenum*lightmap_bytes*BLOCK_WIDTH*BLOCK_HEIGHT;
-			base += fa->light_t * BLOCK_WIDTH * lightmap_bytes + fa->light_s * lightmap_bytes;
-			R_BuildLightMap (fa, base, BLOCK_WIDTH*lightmap_bytes);
+		lightmap_modified[fa->lightmaptexturenum] = true;
+		theRect = &lightmap_rectchange[fa->lightmaptexturenum];
+		if (fa->light_t < theRect->t) {
+			if (theRect->h)
+				theRect->h += theRect->t - fa->light_t;
+			theRect->t = fa->light_t;
 		}
+		if (fa->light_s < theRect->l) {
+			if (theRect->w)
+				theRect->w += theRect->l - fa->light_s;
+			theRect->l = fa->light_s;
+		}
+		smax = (fa->extents[0]>>4)+1;
+		tmax = (fa->extents[1]>>4)+1;
+		if ((theRect->w + theRect->l) < (fa->light_s + smax))
+			theRect->w = (fa->light_s-theRect->l)+smax;
+		if ((theRect->h + theRect->t) < (fa->light_t + tmax))
+			theRect->h = (fa->light_t-theRect->t)+tmax;
+		base = lightmaps + fa->lightmaptexturenum*lightmap_bytes*BLOCK_WIDTH*BLOCK_HEIGHT;
+		base += fa->light_t * BLOCK_WIDTH * lightmap_bytes + fa->light_s * lightmap_bytes;
+		R_BuildLightMap (fa, base, BLOCK_WIDTH*lightmap_bytes);
 	}
 }
 

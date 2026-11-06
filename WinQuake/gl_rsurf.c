@@ -43,10 +43,10 @@ int		lightmap_textures;
 
 unsigned		blocklights[18*18];
 
-#define	BLOCK_WIDTH		128
-#define	BLOCK_HEIGHT	128
+#define	BLOCK_WIDTH	1024
+#define	BLOCK_HEIGHT	1024
 
-#define	MAX_LIGHTMAPS	64
+#define	MAX_LIGHTMAPS	1
 int			active_lightmaps;
 
 typedef struct glRect_s {

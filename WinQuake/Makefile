@@ -111,6 +111,7 @@ GLQUAKE_OBJS= \
 	$(BUILDDIR)/glquake/gl_rmisc.o \
 	$(BUILDDIR)/glquake/gl_rsurf.o \
 	$(BUILDDIR)/glquake/gl_screen.o \
+	$(BUILDDIR)/glquake/gl_shader.o \
 	$(BUILDDIR)/glquake/gl_test.o \
 	$(BUILDDIR)/glquake/gl_warp.o \
 	\
@@ -216,10 +217,10 @@ $(BUILDDIR)/glquake/gl_rsurf.o :     $(MOUNT_DIR)/gl_rsurf.c
 $(BUILDDIR)/glquake/gl_screen.o :    $(MOUNT_DIR)/gl_screen.c
 	$(DO_GL_CC)
 
-$(BUILDDIR)/glquake/gl_test.o :      $(MOUNT_DIR)/gl_test.c
+$(BUILDDIR)/glquake/gl_shader.o :    $(MOUNT_DIR)/gl_shader.c
 	$(DO_GL_CC)
 
-$(BUILDDIR)/glquake/gl_vidlinux.o :  $(MOUNT_DIR)/gl_vidlinux.c
+$(BUILDDIR)/glquake/gl_test.o :      $(MOUNT_DIR)/gl_test.c
 	$(DO_GL_CC)
 
 $(BUILDDIR)/glquake/gl_vidlinuxglx.o :  $(MOUNT_DIR)/gl_vidlinuxglx.c

@@ -231,3 +231,10 @@ void GL_Bind (int texnum);
 // Multitexture
 void GL_DisableMultitexture(void);
 void GL_EnableMultitexture(void);
+
+// Shaders
+void GLSL_Init(void);
+void GLSL_DefaultShader(void);
+void GLSL_UseShader(GLuint sprog);
+
+extern GLenum sprog_dlight;

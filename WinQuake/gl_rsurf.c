@@ -358,6 +358,10 @@ void R_DrawSequentialPoly (msurface_t *s)
 		}
 		glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_BLEND);
 
+		GLSL_UseShader(sprog_dlight);
+		glUniform1i(glGetUniformLocation(sprog_dlight, "tex_main"), 0);
+		glUniform1i(glGetUniformLocation(sprog_dlight, "tex_lightmap"), 1);
+
 		glVertexPointer(3, GL_FLOAT, sizeof(float)*VERTEXSIZE, &p->verts[0][0]);
 		glEnableClientState(GL_VERTEX_ARRAY);
 		glClientActiveTexture(GL_TEXTURE0);
@@ -374,6 +378,8 @@ void R_DrawSequentialPoly (msurface_t *s)
 		glClientActiveTexture(GL_TEXTURE0);
 		glDisableClientState(GL_TEXTURE_COORD_ARRAY);
 		glDisableClientState(GL_VERTEX_ARRAY);
+
+		GLSL_DefaultShader();
 		return;
 	}
 
@@ -437,6 +443,9 @@ void R_DrawSequentialPoly (msurface_t *s)
 		theRect->w = 0;
 	}
 	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_BLEND);
+	GLSL_UseShader(sprog_dlight);
+	glUniform1i(glGetUniformLocation(sprog_dlight, "tex_main"), 0);
+	glUniform1i(glGetUniformLocation(sprog_dlight, "tex_lightmap"), 1);
 	glBegin (GL_TRIANGLE_FAN);
 	v = p->verts[0];
 	for (i=0 ; i<p->numverts ; i++, v+= VERTEXSIZE)
@@ -451,6 +460,7 @@ void R_DrawSequentialPoly (msurface_t *s)
 		glVertex3fv (nv);
 	}
 	glEnd ();
+	GLSL_DefaultShader();
 }
 
 

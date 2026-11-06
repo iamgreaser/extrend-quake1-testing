@@ -1,0 +1,105 @@
+// Shaders system for handling dynamic lighting.
+
+#include "quakedef.h"
+
+GLenum sprog_dlight;
+
+GLuint GLSL_CreateShaderProgram(const char *name, const char *v_code, const char *f_code);
+
+void GLSL_Init(void) {
+	sprog_dlight = GLSL_CreateShaderProgram(
+		"dlight",
+	// Vertex
+		"#version 120\n"
+		"void main() {\n"
+		"  gl_Position = gl_ProjectionMatrix * gl_ModelViewMatrix * gl_Vertex;\n"
+		"  gl_FrontColor = gl_Color;\n"
+		"  gl_TexCoord[0] = gl_MultiTexCoord0;\n"
+		"  gl_TexCoord[1] = gl_MultiTexCoord1;\n"
+		"}\n"
+		,
+	// Fragment
+		"#version 120\n"
+		"uniform sampler2D tex_main;\n"
+		"uniform sampler2D tex_lightmap;\n"
+		"void main() {\n"
+		"  vec4 t_main = texture2D(tex_main, gl_TexCoord[0].st);\n"
+		"  float t_light = 1.0 - texture2D(tex_lightmap, gl_TexCoord[1].st).r;\n"
+		"  gl_FragColor = gl_Color * t_main * vec4(vec3(t_light), 1.0);\n"
+		"}\n"
+		);
+}
+
+void GLSL_EnsureShaderCompile(GLuint sobj, const char *name, const char *stage) {
+	char *log = NULL;
+	GLint log_len = 0;
+	GLint result = GL_FALSE;
+
+	glGetShaderiv(sobj, GL_INFO_LOG_LENGTH, &log_len);
+	log = malloc(log_len+1);
+	glGetShaderInfoLog(sobj, log_len+1, NULL, log);
+	// Sys_Printf() can only handle a small buffer right now!
+	printf("Shader log for \"%s\", %s stage:\n", name, stage);
+	printf("------------------------------\n");
+	printf("%s\n", log);
+	printf("==============================\n");
+	free(log);
+	glGetShaderiv(sobj, GL_COMPILE_STATUS, &result);
+
+	if (result == GL_FALSE) {
+		Sys_Error("GLSL shader compile failed for \"%s\", %s stage", name, stage);
+	}
+}
+
+void GLSL_EnsureShaderProgramLink(GLuint sprog, const char *name) {
+	char *log = NULL;
+	GLint log_len = 0;
+	GLint result = GL_FALSE;
+
+	glGetProgramiv(sprog, GL_INFO_LOG_LENGTH, &log_len);
+	log = malloc(log_len+1);
+	glGetProgramInfoLog(sprog, log_len+1, NULL, log);
+	// Sys_Printf() can only handle a small buffer right now!
+	printf("Shader program log for \"%s\":\n", name);
+	printf("------------------------------\n");
+	printf("%s\n", log);
+	printf("==============================\n");
+	free(log);
+	glGetProgramiv(sprog, GL_LINK_STATUS, &result);
+
+	if (result == GL_FALSE) {
+		Sys_Error("GLSL shader program link failed for \"%s\"", name);
+	}
+}
+
+GLuint GLSL_CreateShaderProgram(const char *name, const char *v_code, const char *f_code) {
+	GLuint v_obj, f_obj;
+	GLuint prog;
+
+	Sys_Printf("Loading shader program \"%s\"\n", name);
+
+	v_obj = glCreateShader(GL_VERTEX_SHADER);
+	f_obj = glCreateShader(GL_FRAGMENT_SHADER);
+	glShaderSource(v_obj, 1, &v_code, NULL);
+	glShaderSource(f_obj, 1, &f_code, NULL);
+	glCompileShader(v_obj);
+	GLSL_EnsureShaderCompile(v_obj, name, "vertex");
+	glCompileShader(f_obj);
+	GLSL_EnsureShaderCompile(f_obj, name, "fragment");
+
+	prog = glCreateProgram();
+	glAttachShader(prog, v_obj);
+	glAttachShader(prog, f_obj);
+	glLinkProgram(prog);
+	GLSL_EnsureShaderProgramLink(prog, name);
+
+	return prog;
+}
+
+void GLSL_DefaultShader(void) {
+	glUseProgram(0);
+}
+
+void GLSL_UseShader(GLuint sprog) {
+	glUseProgram(sprog);
+}

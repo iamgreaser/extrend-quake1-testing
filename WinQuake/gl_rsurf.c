@@ -45,13 +45,7 @@ unsigned		blocklights[18*18][4];
 #define	MAX_LIGHTMAPS	1
 int			active_lightmaps;
 
-typedef struct glRect_s {
-	unsigned short l,t,w,h;
-} glRect_t;
-
 glpoly_t	*lightmap_polys;
-qboolean	lightmap_modified;
-glRect_t	lightmap_rectchange;
 
 int			allocated[BLOCK_WIDTH];
 
@@ -313,7 +307,6 @@ void R_DrawSequentialPoly (msurface_t *s)
 	vec3_t		nv, dir;
 	float		ss, ss2, length;
 	float		s1, t1;
-	glRect_t	*theRect;
 
 	//
 	// normal lightmaped poly
@@ -333,18 +326,6 @@ void R_DrawSequentialPoly (msurface_t *s)
 		// Binds lightmap to texenv 1
 		GL_EnableMultitexture(); // Same as SelectTexture (TEXTURE1)
 		GL_Bind (lightmap_texture);
-		if (lightmap_modified)
-		{
-			lightmap_modified = false;
-			theRect = &lightmap_rectchange;
-			glTexSubImage2D(GL_TEXTURE_2D, 0, 0, theRect->t, 
-				BLOCK_WIDTH, theRect->h, GL_RGBA, GL_UNSIGNED_BYTE,
-				lightmaps + theRect->t*BLOCK_WIDTH*lightmap_bytes);
-			theRect->l = BLOCK_WIDTH;
-			theRect->t = BLOCK_HEIGHT;
-			theRect->h = 0;
-			theRect->w = 0;
-		}
 		glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_BLEND);
 
 		GLSL_UseShader(sprog_dlight);
@@ -424,18 +405,6 @@ void R_DrawSequentialPoly (msurface_t *s)
 	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
 	GL_EnableMultitexture();
 	GL_Bind (lightmap_texture);
-	if (lightmap_modified)
-	{
-		lightmap_modified = false;
-		theRect = &lightmap_rectchange;
-		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, theRect->t, 
-			BLOCK_WIDTH, theRect->h, GL_RGBA, GL_UNSIGNED_BYTE,
-			lightmaps + theRect->t*BLOCK_WIDTH*lightmap_bytes);
-		theRect->l = BLOCK_WIDTH;
-		theRect->t = BLOCK_HEIGHT;
-		theRect->h = 0;
-		theRect->w = 0;
-	}
 	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_BLEND);
 	GLSL_UseShader(sprog_dlight);
 	glUniform1i(glGetUniformLocation(sprog_dlight, "tex_main"), 0);
@@ -545,7 +514,6 @@ void R_BlendLightmaps (void)
 	int			i, j;
 	glpoly_t	*p;
 	float		*v;
-	glRect_t	*theRect;
 
 	if (r_fullbright.value)
 		return;
@@ -560,18 +528,6 @@ void R_BlendLightmaps (void)
 			glEnable (GL_BLEND);
 		}
 		GL_Bind(lightmap_texture);
-		if (lightmap_modified)
-		{
-			lightmap_modified = false;
-			theRect = &lightmap_rectchange;
-			glTexSubImage2D(GL_TEXTURE_2D, 0, 0, theRect->t, 
-				BLOCK_WIDTH, theRect->h, GL_RGBA, GL_UNSIGNED_BYTE,
-				lightmaps + theRect->t*BLOCK_WIDTH*lightmap_bytes);
-			theRect->l = BLOCK_WIDTH;
-			theRect->t = BLOCK_HEIGHT;
-			theRect->h = 0;
-			theRect->w = 0;
-		}
 		for ( ; p ; p=p->chain)
 		{
 			if (p->flags & SURF_UNDERWATER)
@@ -606,7 +562,6 @@ void R_RenderBrushPoly (msurface_t *fa)
 	texture_t	*t;
 	byte		*base;
 	int			maps;
-	glRect_t    *theRect;
 	int smax, tmax;
 
 	c_brush_polys++;
@@ -635,39 +590,6 @@ void R_RenderBrushPoly (msurface_t *fa)
 
 	fa->polys->chain = lightmap_polys;
 	lightmap_polys = fa->polys;
-
-	// check for lightmap modification
-	for (maps = 0 ; maps < MAXLIGHTMAPS && fa->styles[maps] != 255 ;
-		 maps++)
-		if (d_lightstylevalue[fa->styles[maps]] != fa->cached_light[maps])
-			goto dynamic;
-
-	if (fa->dlightframe == r_framecount	// dynamic this frame
-		|| fa->cached_dlight)			// dynamic previously
-	{
-dynamic:
-		lightmap_modified = true;
-		theRect = &lightmap_rectchange;
-		if (fa->light_t < theRect->t) {
-			if (theRect->h)
-				theRect->h += theRect->t - fa->light_t;
-			theRect->t = fa->light_t;
-		}
-		if (fa->light_s < theRect->l) {
-			if (theRect->w)
-				theRect->w += theRect->l - fa->light_s;
-			theRect->l = fa->light_s;
-		}
-		smax = (fa->extents[0]>>4)+1;
-		tmax = (fa->extents[1]>>4)+1;
-		if ((theRect->w + theRect->l) < (fa->light_s + smax))
-			theRect->w = (fa->light_s-theRect->l)+smax;
-		if ((theRect->h + theRect->t) < (fa->light_t + tmax))
-			theRect->h = (fa->light_t-theRect->t)+tmax;
-		base = lightmaps;
-		base += fa->light_t * BLOCK_WIDTH * lightmap_bytes + fa->light_s * lightmap_bytes;
-		R_BuildLightMap (fa, base, BLOCK_WIDTH*lightmap_bytes);
-	}
 }
 
 /*
@@ -681,7 +603,6 @@ void R_RenderDynamicLightmaps (msurface_t *fa)
 	texture_t	*t;
 	byte		*base;
 	int			maps;
-	glRect_t    *theRect;
 	int smax, tmax;
 
 	c_brush_polys++;
@@ -691,39 +612,6 @@ void R_RenderDynamicLightmaps (msurface_t *fa)
 		
 	fa->polys->chain = lightmap_polys;
 	lightmap_polys = fa->polys;
-
-	// check for lightmap modification
-	for (maps = 0 ; maps < MAXLIGHTMAPS && fa->styles[maps] != 255 ;
-		 maps++)
-		if (d_lightstylevalue[fa->styles[maps]] != fa->cached_light[maps])
-			goto dynamic;
-
-	if (fa->dlightframe == r_framecount	// dynamic this frame
-		|| fa->cached_dlight)			// dynamic previously
-	{
-dynamic:
-		lightmap_modified = true;
-		theRect = &lightmap_rectchange;
-		if (fa->light_t < theRect->t) {
-			if (theRect->h)
-				theRect->h += theRect->t - fa->light_t;
-			theRect->t = fa->light_t;
-		}
-		if (fa->light_s < theRect->l) {
-			if (theRect->w)
-				theRect->w += theRect->l - fa->light_s;
-			theRect->l = fa->light_s;
-		}
-		smax = (fa->extents[0]>>4)+1;
-		tmax = (fa->extents[1]>>4)+1;
-		if ((theRect->w + theRect->l) < (fa->light_s + smax))
-			theRect->w = (fa->light_s-theRect->l)+smax;
-		if ((theRect->h + theRect->t) < (fa->light_t + tmax))
-			theRect->h = (fa->light_t-theRect->t)+tmax;
-		base = lightmaps;
-		base += fa->light_t * BLOCK_WIDTH * lightmap_bytes + fa->light_s * lightmap_bytes;
-		R_BuildLightMap (fa, base, BLOCK_WIDTH*lightmap_bytes);
-	}
 }
 
 
@@ -1441,11 +1329,6 @@ void GL_BuildLightmaps (void)
 	// upload all lightmaps that were filled
 	//
 	if (allocated[0]) {
-		lightmap_modified = false;
-		lightmap_rectchange.l = BLOCK_WIDTH;
-		lightmap_rectchange.t = BLOCK_HEIGHT;
-		lightmap_rectchange.w = 0;
-		lightmap_rectchange.h = 0;
 		GL_Bind(lightmap_texture);
 		glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 		glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);

@@ -1134,8 +1134,6 @@ static GLenum oldtarget = GL_TEXTURE0;
 
 void GL_SelectTexture (GLenum target) 
 {
-	if (!gl_mtexable)
-		return;
 	glActiveTexture(target);
 	if (target == oldtarget) 
 		return;

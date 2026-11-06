@@ -100,9 +100,6 @@ void (*qgl3DfxSetPaletteEXT) (GLuint *);
 
 static float vid_gamma = 1.0;
 
-qboolean isPermedia = false;
-qboolean gl_mtexable = false;
-
 /*-----------------------------------------------------------------------*/
 void D_BeginDirectRect (int x, int y, byte *pbitmap, int width, int height)
 {
@@ -511,14 +508,6 @@ void	VID_SetPalette (unsigned char *palette)
 	d_8to24table[255] &= 0xffffff;	// 255 is transparent
 }
 
-void CheckMultiTextureExtensions(void) 
-{
-	if (GLAD_GL_ARB_multitexture && !COM_CheckParm("-nomtex")) {
-		Con_Printf("GL_ARB_multitexture extensions found.\n");
-		gl_mtexable = true;
-	}
-}
-
 /*
 ===============
 GL_Init
@@ -543,8 +532,6 @@ void GL_Init (void)
 	Con_Printf ("GL_EXTENSIONS: not showing this, because it's too large for the engine to print\n");
 
 //	Con_Printf ("%s %s\n", gl_renderer, gl_version);
-
-	CheckMultiTextureExtensions ();
 
 	glClearColor (1,0,0,0);
 	glCullFace(GL_FRONT);

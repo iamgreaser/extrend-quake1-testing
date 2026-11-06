@@ -230,7 +230,5 @@ void R_TranslatePlayerSkin (int playernum);
 void GL_Bind (int texnum);
 
 // Multitexture
-extern qboolean gl_mtexable;
-
 void GL_DisableMultitexture(void);
 void GL_EnableMultitexture(void);

@@ -192,7 +192,7 @@ void R_BuildLightMap (msurface_t *surf, byte *dest, int stride)
 			scale = d_lightstylevalue[surf->styles[maps]];
 			surf->cached_light[maps] = scale;	// 8.8 fraction
 			for (i=0 ; i<size ; i++)
-				blocklights[i][maps] = lightmap[i] * scale;
+				blocklights[i][maps] = lightmap[i] * 256;
 			lightmap += size;	// skip to next lightmap
 		}
 
@@ -350,6 +350,11 @@ void R_DrawSequentialPoly (msurface_t *s)
 		GLSL_UseShader(sprog_dlight);
 		glUniform1i(glGetUniformLocation(sprog_dlight, "tex_main"), 0);
 		glUniform1i(glGetUniformLocation(sprog_dlight, "tex_lightmap"), 1);
+		glUniform4f(glGetUniformLocation(sprog_dlight, "light_scale"),
+			d_lightstylevalue[s->styles[0]]/256.0f,
+			d_lightstylevalue[s->styles[1]]/256.0f,
+			d_lightstylevalue[s->styles[2]]/256.0f,
+			d_lightstylevalue[s->styles[3]]/256.0f);
 
 		glVertexPointer(3, GL_FLOAT, sizeof(float)*VERTEXSIZE, &p->verts[0][0]);
 		glEnableClientState(GL_VERTEX_ARRAY);

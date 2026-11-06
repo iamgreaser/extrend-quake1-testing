@@ -217,6 +217,7 @@ void R_PushDlights (void)
 	{
 		if (l->die < cl.time || !l->radius)
 			continue;
+		Sys_Error("TODO: Reinstate dynamic lights in the shader");
 		R_MarkLights ( l, 1<<i, cl.worldmodel->nodes );
 	}
 }

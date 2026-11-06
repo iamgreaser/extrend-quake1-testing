@@ -145,7 +145,7 @@ typedef struct msurface_s
 	int			dlightframe;
 	int			dlightbits;
 
-	int			lightmaptexturenum;
+	//int			lightmaptexturenum;
 	byte		styles[MAXLIGHTMAPS];
 	int			cached_light[MAXLIGHTMAPS];	// values currently used in lightmap
 	qboolean	cached_dlight;				// true if dynamic light in cache

@@ -39,7 +39,7 @@ int			skytexturenum;
 
 int		lightmap_bytes;		// 1, 2, or 4
 
-int		lightmap_textures;
+int		lightmap_texture;
 
 unsigned		blocklights[18*18];
 
@@ -50,18 +50,18 @@ unsigned		blocklights[18*18];
 int			active_lightmaps;
 
 typedef struct glRect_s {
-	unsigned char l,t,w,h;
+	unsigned short l,t,w,h;
 } glRect_t;
 
-glpoly_t	*lightmap_polys[MAX_LIGHTMAPS];
-qboolean	lightmap_modified[MAX_LIGHTMAPS];
-glRect_t	lightmap_rectchange[MAX_LIGHTMAPS];
+glpoly_t	*lightmap_polys;
+qboolean	lightmap_modified;
+glRect_t	lightmap_rectchange;
 
-int			allocated[MAX_LIGHTMAPS][BLOCK_WIDTH];
+int			allocated[BLOCK_WIDTH];
 
 // the lightmap texture data needs to be kept in
 // main memory so texsubimage can update properly
-byte		lightmaps[4*MAX_LIGHTMAPS*BLOCK_WIDTH*BLOCK_HEIGHT];
+byte		lightmaps[4*BLOCK_WIDTH*BLOCK_HEIGHT];
 
 // For gl_texsort 0
 msurface_t  *skychain = NULL;
@@ -343,15 +343,14 @@ void R_DrawSequentialPoly (msurface_t *s)
 		glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
 		// Binds lightmap to texenv 1
 		GL_EnableMultitexture(); // Same as SelectTexture (TEXTURE1)
-		GL_Bind (lightmap_textures + s->lightmaptexturenum);
-		i = s->lightmaptexturenum;
-		if (lightmap_modified[i])
+		GL_Bind (lightmap_texture);
+		if (lightmap_modified)
 		{
-			lightmap_modified[i] = false;
-			theRect = &lightmap_rectchange[i];
+			lightmap_modified = false;
+			theRect = &lightmap_rectchange;
 			glTexSubImage2D(GL_TEXTURE_2D, 0, 0, theRect->t, 
 				BLOCK_WIDTH, theRect->h, gl_lightmap_format, GL_UNSIGNED_BYTE,
-				lightmaps+(i* BLOCK_HEIGHT + theRect->t) *BLOCK_WIDTH*lightmap_bytes);
+				lightmaps+theRect->t*BLOCK_WIDTH*lightmap_bytes);
 			theRect->l = BLOCK_WIDTH;
 			theRect->t = BLOCK_HEIGHT;
 			theRect->h = 0;
@@ -424,15 +423,14 @@ void R_DrawSequentialPoly (msurface_t *s)
 	GL_Bind (t->gl_texturenum);
 	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
 	GL_EnableMultitexture();
-	GL_Bind (lightmap_textures + s->lightmaptexturenum);
-	i = s->lightmaptexturenum;
-	if (lightmap_modified[i])
+	GL_Bind (lightmap_texture);
+	if (lightmap_modified)
 	{
-		lightmap_modified[i] = false;
-		theRect = &lightmap_rectchange[i];
+		lightmap_modified = false;
+		theRect = &lightmap_rectchange;
 		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, theRect->t, 
 			BLOCK_WIDTH, theRect->h, gl_lightmap_format, GL_UNSIGNED_BYTE,
-			lightmaps+(i* BLOCK_HEIGHT + theRect->t) *BLOCK_WIDTH*lightmap_bytes);
+			lightmaps + theRect->t*BLOCK_WIDTH*lightmap_bytes);
 		theRect->l = BLOCK_WIDTH;
 		theRect->t = BLOCK_HEIGHT;
 		theRect->h = 0;
@@ -561,21 +559,16 @@ void R_BlendLightmaps (void)
 		glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 	}
 
-	if (!r_lightmap.value)
-	{
-		glEnable (GL_BLEND);
-	}
-
-	for (i=0 ; i<MAX_LIGHTMAPS ; i++)
-	{
-		p = lightmap_polys[i];
-		if (!p)
-			continue;
-		GL_Bind(lightmap_textures+i);
-		if (lightmap_modified[i])
+	p = lightmap_polys;
+	if (p) {
+		if (!r_lightmap.value) {
+			glEnable (GL_BLEND);
+		}
+		GL_Bind(lightmap_texture);
+		if (lightmap_modified)
 		{
-			lightmap_modified[i] = false;
-			theRect = &lightmap_rectchange[i];
+			lightmap_modified = false;
+			theRect = &lightmap_rectchange;
 //			glTexImage2D (GL_TEXTURE_2D, 0, lightmap_bytes
 //			, BLOCK_WIDTH, BLOCK_HEIGHT, 0, 
 //			gl_lightmap_format, GL_UNSIGNED_BYTE, lightmaps+i*BLOCK_WIDTH*BLOCK_HEIGHT*lightmap_bytes);
@@ -658,8 +651,8 @@ void R_RenderBrushPoly (msurface_t *fa)
 
 	// add the poly to the proper lightmap chain
 
-	fa->polys->chain = lightmap_polys[fa->lightmaptexturenum];
-	lightmap_polys[fa->lightmaptexturenum] = fa->polys;
+	fa->polys->chain = lightmap_polys;
+	lightmap_polys = fa->polys;
 
 	// check for lightmap modification
 	for (maps = 0 ; maps < MAXLIGHTMAPS && fa->styles[maps] != 255 ;
@@ -671,8 +664,8 @@ void R_RenderBrushPoly (msurface_t *fa)
 		|| fa->cached_dlight)			// dynamic previously
 	{
 dynamic:
-		lightmap_modified[fa->lightmaptexturenum] = true;
-		theRect = &lightmap_rectchange[fa->lightmaptexturenum];
+		lightmap_modified = true;
+		theRect = &lightmap_rectchange;
 		if (fa->light_t < theRect->t) {
 			if (theRect->h)
 				theRect->h += theRect->t - fa->light_t;
@@ -689,7 +682,7 @@ dynamic:
 			theRect->w = (fa->light_s-theRect->l)+smax;
 		if ((theRect->h + theRect->t) < (fa->light_t + tmax))
 			theRect->h = (fa->light_t-theRect->t)+tmax;
-		base = lightmaps + fa->lightmaptexturenum*lightmap_bytes*BLOCK_WIDTH*BLOCK_HEIGHT;
+		base = lightmaps;
 		base += fa->light_t * BLOCK_WIDTH * lightmap_bytes + fa->light_s * lightmap_bytes;
 		R_BuildLightMap (fa, base, BLOCK_WIDTH*lightmap_bytes);
 	}
@@ -714,8 +707,8 @@ void R_RenderDynamicLightmaps (msurface_t *fa)
 	if (fa->flags & ( SURF_DRAWSKY | SURF_DRAWTURB) )
 		return;
 		
-	fa->polys->chain = lightmap_polys[fa->lightmaptexturenum];
-	lightmap_polys[fa->lightmaptexturenum] = fa->polys;
+	fa->polys->chain = lightmap_polys;
+	lightmap_polys = fa->polys;
 
 	// check for lightmap modification
 	for (maps = 0 ; maps < MAXLIGHTMAPS && fa->styles[maps] != 255 ;
@@ -727,8 +720,8 @@ void R_RenderDynamicLightmaps (msurface_t *fa)
 		|| fa->cached_dlight)			// dynamic previously
 	{
 dynamic:
-		lightmap_modified[fa->lightmaptexturenum] = true;
-		theRect = &lightmap_rectchange[fa->lightmaptexturenum];
+		lightmap_modified = true;
+		theRect = &lightmap_rectchange;
 		if (fa->light_t < theRect->t) {
 			if (theRect->h)
 				theRect->h += theRect->t - fa->light_t;
@@ -745,7 +738,7 @@ dynamic:
 			theRect->w = (fa->light_s-theRect->l)+smax;
 		if ((theRect->h + theRect->t) < (fa->light_t + tmax))
 			theRect->h = (fa->light_t-theRect->t)+tmax;
-		base = lightmaps + fa->lightmaptexturenum*lightmap_bytes*BLOCK_WIDTH*BLOCK_HEIGHT;
+		base = lightmaps;
 		base += fa->light_t * BLOCK_WIDTH * lightmap_bytes + fa->light_s * lightmap_bytes;
 		R_BuildLightMap (fa, base, BLOCK_WIDTH*lightmap_bytes);
 	}
@@ -959,7 +952,7 @@ void R_DrawBrushModel (entity_t *e)
 		return;
 
 	glColor3f (1,1,1);
-	memset (lightmap_polys, 0, sizeof(lightmap_polys));
+	lightmap_polys = NULL;
 
 	VectorSubtract (r_refdef.vieworg, e->origin, modelorg);
 	if (rotated)
@@ -1171,7 +1164,7 @@ void R_DrawWorld (void)
 	currenttexture = -1;
 
 	glColor3f (1,1,1);
-	memset (lightmap_polys, 0, sizeof(lightmap_polys));
+	lightmap_polys = NULL;
 
 	R_RecursiveWorldNode (cl.worldmodel->nodes);
 
@@ -1234,45 +1227,37 @@ void R_MarkLeaves (void)
 */
 
 // returns a texture number and the position inside it
-int AllocBlock (int w, int h, int *x, int *y)
+void AllocBlock (int w, int h, int *x, int *y)
 {
 	int		i, j;
 	int		best, best2;
 	int		bestx;
-	int		texnum;
 
-	for (texnum=0 ; texnum<MAX_LIGHTMAPS ; texnum++)
+	best = BLOCK_HEIGHT;
+
+	for (i=0 ; i<BLOCK_WIDTH-w ; i++)
 	{
-		best = BLOCK_HEIGHT;
+		best2 = 0;
 
-		for (i=0 ; i<BLOCK_WIDTH-w ; i++)
+		for (j=0 ; j<w ; j++)
 		{
-			best2 = 0;
-
-			for (j=0 ; j<w ; j++)
-			{
-				if (allocated[texnum][i+j] >= best)
-					break;
-				if (allocated[texnum][i+j] > best2)
-					best2 = allocated[texnum][i+j];
-			}
-			if (j == w)
-			{	// this is a valid spot
-				*x = i;
-				*y = best = best2;
-			}
+			if (allocated[i+j] >= best)
+				break;
+			if (allocated[i+j] > best2)
+				best2 = allocated[i+j];
 		}
-
-		if (best + h > BLOCK_HEIGHT)
-			continue;
-
-		for (i=0 ; i<w ; i++)
-			allocated[texnum][*x + i] = best + h;
-
-		return texnum;
+		if (j == w)
+		{	// this is a valid spot
+			*x = i;
+			*y = best = best2;
+		}
 	}
 
-	Sys_Error ("AllocBlock: full");
+	if (best + h > BLOCK_HEIGHT)
+		Sys_Error ("AllocBlock: full");
+
+	for (i=0 ; i<w ; i++)
+		allocated[*x + i] = best + h;
 }
 
 
@@ -1417,8 +1402,8 @@ void GL_CreateSurfaceLightmap (msurface_t *surf)
 	smax = (surf->extents[0]>>4)+1;
 	tmax = (surf->extents[1]>>4)+1;
 
-	surf->lightmaptexturenum = AllocBlock (smax, tmax, &surf->light_s, &surf->light_t);
-	base = lightmaps + surf->lightmaptexturenum*lightmap_bytes*BLOCK_WIDTH*BLOCK_HEIGHT;
+	AllocBlock (smax, tmax, &surf->light_s, &surf->light_t);
+	base = lightmaps;
 	base += (surf->light_t * BLOCK_WIDTH + surf->light_s) * lightmap_bytes;
 	R_BuildLightMap (surf, base, BLOCK_WIDTH*lightmap_bytes);
 }
@@ -1441,10 +1426,10 @@ void GL_BuildLightmaps (void)
 
 	r_framecount = 1;		// no dlightcache
 
-	if (!lightmap_textures)
+	if (!lightmap_texture)
 	{
-		lightmap_textures = texture_extension_number;
-		texture_extension_number += MAX_LIGHTMAPS;
+		lightmap_texture = texture_extension_number;
+		texture_extension_number += 1;
 	}
 
 	gl_lightmap_format = GL_LUMINANCE;
@@ -1501,16 +1486,13 @@ void GL_BuildLightmaps (void)
 	//
 	// upload all lightmaps that were filled
 	//
-	for (i=0 ; i<MAX_LIGHTMAPS ; i++)
-	{
-		if (!allocated[i][0])
-			break;		// no more used
-		lightmap_modified[i] = false;
-		lightmap_rectchange[i].l = BLOCK_WIDTH;
-		lightmap_rectchange[i].t = BLOCK_HEIGHT;
-		lightmap_rectchange[i].w = 0;
-		lightmap_rectchange[i].h = 0;
-		GL_Bind(lightmap_textures + i);
+	if (allocated[0]) {
+		lightmap_modified = false;
+		lightmap_rectchange.l = BLOCK_WIDTH;
+		lightmap_rectchange.t = BLOCK_HEIGHT;
+		lightmap_rectchange.w = 0;
+		lightmap_rectchange.h = 0;
+		GL_Bind(lightmap_texture);
 		glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 		glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 		glTexImage2D (GL_TEXTURE_2D, 0, lightmap_bytes

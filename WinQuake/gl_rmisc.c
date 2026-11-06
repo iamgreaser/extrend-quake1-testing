@@ -191,7 +191,6 @@ void R_Init (void)
 	Cvar_RegisterVariable (&r_speeds);
 
 	Cvar_RegisterVariable (&gl_finish);
-	Cvar_RegisterVariable (&gl_clear);
 	Cvar_RegisterVariable (&gl_texsort);
 
  	if (gl_mtexable)

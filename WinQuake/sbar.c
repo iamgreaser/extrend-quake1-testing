@@ -928,8 +928,11 @@ void Sbar_Draw (void)
 	if (scr_con_current == vid.height)
 		return;		// console is full screen
 
+	// ALWAYS redraw status bar on GLQUAKE
+#ifndef GLQUAKE
 	if (sb_updates >= vid.numpages)
 		return;
+#endif
 
 	scr_copyeverything = 1;
 

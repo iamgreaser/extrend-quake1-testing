@@ -285,6 +285,9 @@ float	*shadedots = r_avertexnormal_dots[0];
 
 int	lastposenum;
 
+float *aliasbuf = NULL;
+int aliasbuf_len = 0;
+
 /*
 =============
 GL_DrawAliasFrame
@@ -302,12 +305,17 @@ void GL_DrawAliasFrame (aliashdr_t *paliashdr, int posenum)
 	vec3_t	point;
 	float	*normal;
 	int		count;
+	GLenum draw_mode;
 
 lastposenum = posenum;
 
 	verts = (trivertx_t *)((byte *)paliashdr + paliashdr->posedata);
 	verts += posenum * paliashdr->poseverts;
 	order = (int *)((byte *)paliashdr + paliashdr->commands);
+
+	glEnableClientState(GL_VERTEX_ARRAY);
+	glEnableClientState(GL_COLOR_ARRAY);
+	glEnableClientState(GL_TEXTURE_COORD_ARRAY);
 
 	while (1)
 	{
@@ -318,26 +326,41 @@ lastposenum = posenum;
 		if (count < 0)
 		{
 			count = -count;
-			glBegin (GL_TRIANGLE_FAN);
+			draw_mode = GL_TRIANGLE_FAN;
 		}
 		else
-			glBegin (GL_TRIANGLE_STRIP);
+			draw_mode = GL_TRIANGLE_STRIP;
 
-		do
-		{
-			// texture coordinates come from the draw list
-			glTexCoord2f (((float *)order)[0], ((float *)order)[1]);
-			order += 2;
+		if (count > aliasbuf_len) {
+			aliasbuf_len = count + 32;
+			Sys_Printf("resizing alias buffers -> %d/%d\n", count, aliasbuf_len);
+			aliasbuf = realloc(aliasbuf, sizeof(float)*6*aliasbuf_len);
+		}
+		// normals and vertexes come from the frame list
+		for (i = 0; i < count; i++) {
+			// VertexPointer does not support byte
+			aliasbuf[(i*6)+0] = verts[i].v[0];
+			aliasbuf[(i*6)+1] = verts[i].v[1];
+			aliasbuf[(i*6)+2] = verts[i].v[2];
+			// ColorPointer only supports size of 3,4
+			l = shadedots[verts[i].lightnormalindex] * shadelight;
+			aliasbuf[(i*6)+3] = l;
+			aliasbuf[(i*6)+4] = l;
+			aliasbuf[(i*6)+5] = l;
+		}
+		glVertexPointer(3, GL_FLOAT, sizeof(float)*6, &aliasbuf[0]);
+		glColorPointer(3, GL_FLOAT, sizeof(float)*6, &aliasbuf[3]);
+		// texture coordinates come from the draw list
+		glTexCoordPointer(2, GL_FLOAT, sizeof(float)*2, order);
 
-			// normals and vertexes come from the frame list
-			l = shadedots[verts->lightnormalindex] * shadelight;
-			glColor3f (l, l, l);
-			glVertex3f (verts->v[0], verts->v[1], verts->v[2]);
-			verts++;
-		} while (--count);
-
-		glEnd ();
+		glDrawArrays(draw_mode, 0, count);
+		order += 2*count;
+		verts += count;
 	}
+
+	glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+	glDisableClientState(GL_COLOR_ARRAY);
+	glDisableClientState(GL_VERTEX_ARRAY);
 }
 
 
@@ -356,10 +379,11 @@ void GL_DrawAliasShadow (aliashdr_t *paliashdr, int posenum)
 	trivertx_t	*v, *verts;
 	int		list;
 	int		*order;
-	vec3_t	point;
+	vec3_t	*point;
 	float	*normal;
 	float	height, lheight;
 	int		count;
+	GLenum draw_mode;
 
 	lheight = currententity->origin[2] - lightspot[2];
 
@@ -370,6 +394,8 @@ void GL_DrawAliasShadow (aliashdr_t *paliashdr, int posenum)
 
 	height = -lheight + 1.0;
 
+	glEnableClientState(GL_VERTEX_ARRAY);
+
 	while (1)
 	{
 		// get the vertex count and primitive type
@@ -379,33 +405,39 @@ void GL_DrawAliasShadow (aliashdr_t *paliashdr, int posenum)
 		if (count < 0)
 		{
 			count = -count;
-			glBegin (GL_TRIANGLE_FAN);
+			draw_mode = GL_TRIANGLE_FAN;
 		}
 		else
-			glBegin (GL_TRIANGLE_STRIP);
+			draw_mode = GL_TRIANGLE_STRIP;
 
-		do
-		{
-			// texture coordinates come from the draw list
-			// (skipped for shadows) glTexCoord2fv ((float *)order);
-			order += 2;
+		if (count > aliasbuf_len) {
+			aliasbuf_len = count + 32;
+			Sys_Printf("resizing alias buffers -> %d/%d\n", count, aliasbuf_len);
+			aliasbuf = realloc(aliasbuf, sizeof(float)*6*aliasbuf_len);
+		}
 
-			// normals and vertexes come from the frame list
-			point[0] = verts->v[0] * paliashdr->scale[0] + paliashdr->scale_origin[0];
-			point[1] = verts->v[1] * paliashdr->scale[1] + paliashdr->scale_origin[1];
-			point[2] = verts->v[2] * paliashdr->scale[2] + paliashdr->scale_origin[2];
+		// normals and vertexes come from the frame list
+		for (i = 0; i < count; i++) {
+			aliasbuf[(i*6)+0] = verts[i].v[0] * paliashdr->scale[0] + paliashdr->scale_origin[0];
+			aliasbuf[(i*6)+1] = verts[i].v[1] * paliashdr->scale[1] + paliashdr->scale_origin[1];
+			aliasbuf[(i*6)+2] = verts[i].v[2] * paliashdr->scale[2] + paliashdr->scale_origin[2];
 
-			point[0] -= shadevector[0]*(point[2]+lheight);
-			point[1] -= shadevector[1]*(point[2]+lheight);
-			point[2] = height;
-//			height -= 0.001;
-			glVertex3fv (point);
+			aliasbuf[(i*6)+0] -= shadevector[0]*(aliasbuf[(i*6)+2]+lheight);
+			aliasbuf[(i*6)+1] -= shadevector[1]*(aliasbuf[(i*6)+2]+lheight);
+			aliasbuf[(i*6)+2] = height;
+			height -= 0.001;
+		}
+		glVertexPointer(3, GL_FLOAT, sizeof(float)*6, &aliasbuf[0]);
+		// texture coordinates come from the draw list
+		// (skipped for shadows)
 
-			verts++;
-		} while (--count);
+		glDrawArrays(draw_mode, 0, count);
 
-		glEnd ();
+		order += 2*count;
+		verts += count;
 	}	
+
+	glDisableClientState(GL_VERTEX_ARRAY);
 }
 
 

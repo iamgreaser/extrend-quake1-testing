@@ -37,7 +37,7 @@ const int lightmap_bytes = 4;
 
 int		lightmap_texture;
 
-unsigned		blocklights[18*18];
+unsigned		blocklights[18*18][4];
 
 #define	BLOCK_WIDTH	1024
 #define	BLOCK_HEIGHT	1024
@@ -70,6 +70,7 @@ void R_RenderDynamicLightmaps (msurface_t *fa);
 R_AddDynamicLights
 ===============
 */
+#if 0
 void R_AddDynamicLights (msurface_t *surf)
 {
 	int			lnum;
@@ -131,6 +132,7 @@ void R_AddDynamicLights (msurface_t *surf)
 		}
 	}
 }
+#endif
 
 
 /*
@@ -162,16 +164,25 @@ void R_BuildLightMap (msurface_t *surf, byte *dest, int stride)
 	lightmap = surf->samples;
 
 // set to full bright if no light data
-	if (r_fullbright.value || !cl.worldmodel->lightdata)
-	{
-		for (i=0 ; i<size ; i++)
-			blocklights[i] = 255*256;
-		goto store;
+	if (r_fullbright.value || !cl.worldmodel->lightdata) {
+		stride -= (smax<<2);
+		for (i=0 ; i<tmax ; i++, dest += stride) {
+			for (j=0 ; j<smax ; j++) {
+				dest[0] = 255;
+				dest[1] = 0;
+				dest[2] = 0;
+				dest[3] = 0;
+			}
+		}
+		return;
 	}
 
 // clear to no light
-	for (i=0 ; i<size ; i++)
-		blocklights[i] = 0;
+	for (i=0 ; i<size ; i++) {
+		for (maps = 0 ; maps < 4; maps++) {
+			blocklights[i][maps] = 0;
+		}
+	}
 
 // add all the lightmaps
 	if (lightmap)
@@ -181,27 +192,29 @@ void R_BuildLightMap (msurface_t *surf, byte *dest, int stride)
 			scale = d_lightstylevalue[surf->styles[maps]];
 			surf->cached_light[maps] = scale;	// 8.8 fraction
 			for (i=0 ; i<size ; i++)
-				blocklights[i] += lightmap[i] * scale;
+				blocklights[i][maps] = lightmap[i] * scale;
 			lightmap += size;	// skip to next lightmap
 		}
 
 // add all the dynamic lights
-	if (surf->dlightframe == r_framecount)
-		R_AddDynamicLights (surf);
+// TODO: Reimplement this in a shader if we care --GM
+	//if (surf->dlightframe == r_framecount)
+	//	R_AddDynamicLights (surf);
 
 // bound, invert, and shift
-store:
 	stride -= (smax<<2);
-	bl = blocklights;
+	bl = blocklights[0];
 	for (i=0 ; i<tmax ; i++, dest += stride)
 	{
 		for (j=0 ; j<smax ; j++)
 		{
-			t = *bl++;
-			t >>= 7;
-			if (t > 255)
-				t = 255;
-			dest[3] = 255-t;
+			for (maps = 0; maps < MAXLIGHTMAPS; maps++) {
+				t = *bl++;
+				t >>= 7;
+				if (t > 255)
+					t = 255;
+				dest[maps] = t;
+			}
 			dest += 4;
 		}
 	}

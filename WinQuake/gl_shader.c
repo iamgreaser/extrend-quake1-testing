@@ -24,7 +24,7 @@ void GLSL_Init(void) {
 		"uniform sampler2D tex_lightmap;\n"
 		"void main() {\n"
 		"  vec4 t_main = texture2D(tex_main, gl_TexCoord[0].st);\n"
-		"  float t_light = 1.0 - texture2D(tex_lightmap, gl_TexCoord[1].st).a;\n"
+		"  float t_light = min(1.0, dot(texture2D(tex_lightmap, gl_TexCoord[1].st), vec4(1.0)));\n"
 		"  //vec3 t_light = vec3(gl_TexCoord[1].st, 0.5)\n"
 		"  gl_FragColor = gl_Color * t_main * vec4(vec3(t_light), 1.0);\n"
 		"}\n"

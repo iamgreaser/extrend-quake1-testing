@@ -37,7 +37,7 @@ BUILD_RELEASE_DIR=release$(ARCH)$(GLIBC)
 #CC=$(EGCS)
 CC=gcc -m32
 
-BASE_CFLAGS=-Dstricmp=strcasecmp
+BASE_CFLAGS=-Dstricmp=strcasecmp -Wno-trigraphs
 RELEASE_CFLAGS=$(BASE_CFLAGS) -g -mpentiumpro -Ofast -ffast-math -funroll-loops \
 	-fomit-frame-pointer -fexpensive-optimizations
 DEBUG_CFLAGS=$(BASE_CFLAGS) -g
@@ -102,6 +102,7 @@ GLQUAKE_OBJS= \
 	$(BUILDDIR)/glquake/crc.o \
 	$(BUILDDIR)/glquake/cvar.o \
 	\
+	$(BUILDDIR)/glquake/gl_atlas.o \
 	$(BUILDDIR)/glquake/gl_draw.o \
 	$(BUILDDIR)/glquake/gl_mesh.o \
 	$(BUILDDIR)/glquake/gl_model.o \
@@ -188,6 +189,9 @@ $(BUILDDIR)/glquake/crc.o :          $(MOUNT_DIR)/crc.c
 	$(DO_GL_CC)
 
 $(BUILDDIR)/glquake/cvar.o :         $(MOUNT_DIR)/cvar.c
+	$(DO_GL_CC)
+
+$(BUILDDIR)/glquake/gl_atlas.o :      $(MOUNT_DIR)/gl_atlas.c
 	$(DO_GL_CC)
 
 $(BUILDDIR)/glquake/gl_draw.o :      $(MOUNT_DIR)/gl_draw.c

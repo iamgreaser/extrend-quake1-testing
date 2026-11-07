@@ -35,7 +35,7 @@ int			skytexturenum;
 
 const int lightmap_bytes = 4;
 
-int		lightmap_texture;
+texatlas_t lightmap_atlas;
 
 unsigned		blocklights[18*18][4];
 
@@ -46,8 +46,6 @@ unsigned		blocklights[18*18][4];
 int			active_lightmaps;
 
 glpoly_t	*lightmap_polys;
-
-int			allocated[BLOCK_WIDTH];
 
 // the lightmap texture data needs to be kept in
 // main memory so texsubimage can update properly
@@ -247,7 +245,7 @@ void R_DrawSequentialPoly (msurface_t *s)
 		glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
 		// Binds lightmap to texenv 1
 		GL_EnableMultitexture(); // Same as SelectTexture (TEXTURE1)
-		GL_Bind (lightmap_texture);
+		GL_Bind (lightmap_atlas.gltex);
 		glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_BLEND);
 
 		GLSL_UseShader(sprog_dlight);
@@ -326,7 +324,7 @@ void R_DrawSequentialPoly (msurface_t *s)
 	GL_Bind (t->gl_texturenum);
 	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
 	GL_EnableMultitexture();
-	GL_Bind (lightmap_texture);
+	GL_Bind (lightmap_atlas.gltex);
 	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_BLEND);
 	GLSL_UseShader(sprog_dlight);
 	glUniform1i(glGetUniformLocation(sprog_dlight, "tex_main"), 0);
@@ -449,7 +447,7 @@ void R_BlendLightmaps (void)
 		if (!r_lightmap.value) {
 			glEnable (GL_BLEND);
 		}
-		GL_Bind(lightmap_texture);
+		GL_Bind(lightmap_atlas.gltex);
 		for ( ; p ; p=p->chain)
 		{
 			if (p->flags & SURF_UNDERWATER)
@@ -1018,41 +1016,6 @@ void R_MarkLeaves (void)
 =============================================================================
 */
 
-// returns a texture number and the position inside it
-void AllocBlock (int w, int h, int *x, int *y)
-{
-	int		i, j;
-	int		best, best2;
-	int		bestx;
-
-	best = BLOCK_HEIGHT;
-
-	for (i=0 ; i<BLOCK_WIDTH-w ; i++)
-	{
-		best2 = 0;
-
-		for (j=0 ; j<w ; j++)
-		{
-			if (allocated[i+j] >= best)
-				break;
-			if (allocated[i+j] > best2)
-				best2 = allocated[i+j];
-		}
-		if (j == w)
-		{	// this is a valid spot
-			*x = i;
-			*y = best = best2;
-		}
-	}
-
-	if (best + h > BLOCK_HEIGHT)
-		Sys_Error ("AllocBlock: full");
-
-	for (i=0 ; i<w ; i++)
-		allocated[*x + i] = best + h;
-}
-
-
 mvertex_t	*r_pcurrentvertbase;
 model_t		*currentmodel;
 
@@ -1194,7 +1157,7 @@ void GL_CreateSurfaceLightmap (msurface_t *surf)
 	smax = (surf->extents[0]>>4)+1;
 	tmax = (surf->extents[1]>>4)+1;
 
-	AllocBlock (smax, tmax, &surf->light_s, &surf->light_t);
+	Atlas_AllocBlock (&lightmap_atlas, smax, tmax, &surf->light_s, &surf->light_t);
 	base = lightmaps;
 	base += (surf->light_t * BLOCK_WIDTH + surf->light_s) * lightmap_bytes;
 	R_BuildLightMap (surf, base, BLOCK_WIDTH*lightmap_bytes);
@@ -1214,16 +1177,15 @@ void GL_BuildLightmaps (void)
 	int		i, j;
 	model_t	*m;
 
-	memset (allocated, 0, sizeof(allocated));
-
 	r_framecount = 1;		// no dlightcache
 
-	if (!lightmap_texture) {
-		glGenTextures(1, &lightmap_texture);
+	if (lightmap_atlas.gltex == 0) {
+		Atlas_Init(&lightmap_atlas, BLOCK_WIDTH, BLOCK_HEIGHT);
+	} else {
+		Atlas_Clear(&lightmap_atlas);
 	}
 
-	for (j=1 ; j<MAX_MODELS ; j++)
-	{
+	for (j=1 ; j<MAX_MODELS ; j++) {
 		m = cl.model_precache[j];
 		if (!m)
 			break;
@@ -1248,14 +1210,12 @@ void GL_BuildLightmaps (void)
 	//
 	// upload all lightmaps that were filled
 	//
-	if (allocated[0]) {
-		GL_Bind(lightmap_texture);
-		glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-		glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-		glTexImage2D (GL_TEXTURE_2D, 0, lightmap_bytes
-		, BLOCK_WIDTH, BLOCK_HEIGHT, 0, 
-		GL_RGBA, GL_UNSIGNED_BYTE, lightmaps);
-	}
+	GL_Bind(lightmap_atlas.gltex);
+	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	glTexImage2D (GL_TEXTURE_2D, 0, lightmap_bytes
+	, BLOCK_WIDTH, BLOCK_HEIGHT, 0, 
+	GL_RGBA, GL_UNSIGNED_BYTE, lightmaps);
 
  	if (!gl_texsort.value)
  		GL_SelectTexture(GL_TEXTURE0);

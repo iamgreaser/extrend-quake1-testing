@@ -231,6 +231,18 @@ void GL_Bind (int texnum);
 void GL_DisableMultitexture(void);
 void GL_EnableMultitexture(void);
 
+// Texture atlases
+typedef struct texatlas_s {
+	unsigned int width;
+	unsigned int height;
+	GLuint gltex;
+	unsigned short *allocated; // [width]
+} texatlas_t;
+
+void Atlas_Init(texatlas_t *atlas, unsigned int width, unsigned int height);
+void Atlas_Clear(texatlas_t *atlas);
+void Atlas_AllocBlock(texatlas_t *atlas, int w, int h, int *x, int *y);
+
 // Shaders
 void GLSL_Init(void);
 void GLSL_DefaultShader(void);

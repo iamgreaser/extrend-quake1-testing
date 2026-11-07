@@ -249,4 +249,3 @@ void GLSL_DefaultShader(void);
 void GLSL_UseShader(GLuint sprog);
 
 extern GLenum sprog_dlight;
-extern GLenum sprog_dlight_underwater;

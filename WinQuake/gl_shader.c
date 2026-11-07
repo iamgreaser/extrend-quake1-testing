@@ -3,7 +3,6 @@
 #include "quakedef.h"
 
 GLenum sprog_dlight;
-GLenum sprog_dlight_underwater;
 
 GLuint GLSL_CreateShaderProgram(const char *name, const char *v_code, const char *f_code);
 
@@ -12,36 +11,13 @@ void GLSL_Init(void) {
 		"dlight",
 	// Vertex
 		"#version 120\n"
-		"void main() {\n"
-		"  gl_Position = gl_ProjectionMatrix * gl_ModelViewMatrix * gl_Vertex;\n"
-		"  gl_FrontColor = gl_Color;\n"
-		"  gl_TexCoord[0] = gl_MultiTexCoord0;\n"
-		"  gl_TexCoord[1] = gl_MultiTexCoord1;\n"
-		"}\n"
-		,
-	// Fragment
-		"#version 120\n"
-		"uniform sampler2D tex_main;\n"
-		"uniform sampler2D tex_lightmap;\n"
-		"uniform vec4 light_scale;\n"
-		"void main() {\n"
-		"  vec4 t_main = texture2D(tex_main, gl_TexCoord[0].st);\n"
-		"  float t_light = min(1.0, dot(texture2D(tex_lightmap, gl_TexCoord[1].st), light_scale));\n"
-		"  //vec3 t_light = vec3(gl_TexCoord[1].st, 0.5)\n"
-		"  gl_FragColor = gl_Color * t_main * vec4(vec3(t_light), 1.0);\n"
-		"}\n"
-		);
-
-	sprog_dlight_underwater = GLSL_CreateShaderProgram(
-		"dlight_underwater",
-	// Vertex
-		"#version 120\n"
 		"uniform float distortion_angle;\n"
+		"uniform float distortion_strength;\n"
 		"void main() {\n"
 		"  vec4 v = gl_Vertex;\n"
 		"  v.xy += vec2(\n"
-		"    8.0*sin(v.y*0.05+distortion_angle)*sin(v.z*0.05+distortion_angle),\n"
-		"    8.0*sin(v.x*0.05+distortion_angle)*sin(v.z*0.05+distortion_angle));\n"
+		"    distortion_strength*sin(v.y*0.05+distortion_angle)*sin(v.z*0.05+distortion_angle),\n"
+		"    distortion_strength*sin(v.x*0.05+distortion_angle)*sin(v.z*0.05+distortion_angle));\n"
 		"  gl_Position = gl_ProjectionMatrix * gl_ModelViewMatrix * v;\n"
 		"  gl_FrontColor = gl_Color;\n"
 		"  gl_TexCoord[0] = gl_MultiTexCoord0;\n"

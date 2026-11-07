@@ -229,15 +229,14 @@ void R_DrawSequentialPoly (msurface_t *s)
 		// Binds world to texture env 0
 		GL_SelectTexture(GL_TEXTURE0);
 		GL_Bind (t->gl_texturenum);
-		glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
 		// Binds lightmap to texenv 1
 		GL_EnableMultitexture(); // Same as SelectTexture (TEXTURE1)
 		GL_Bind (lightmap_atlas.gltex);
-		glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_BLEND);
 
 		GLSL_UseShader(sprog_dlight);
 		glUniform1i(glGetUniformLocation(sprog_dlight, "tex_main"), 0);
 		glUniform1i(glGetUniformLocation(sprog_dlight, "tex_lightmap"), 1);
+		glUniform1f(glGetUniformLocation(sprog_dlight, "distortion_strength"), 0.0f);
 		glUniform4f(glGetUniformLocation(sprog_dlight, "light_scale"),
 			d_lightstylevalue[s->styles[0]]/256.0f,
 			d_lightstylevalue[s->styles[1]]/256.0f,
@@ -309,15 +308,14 @@ void R_DrawSequentialPoly (msurface_t *s)
 	t = R_TextureAnimation (s->texinfo->texture);
 	GL_SelectTexture(GL_TEXTURE0);
 	GL_Bind (t->gl_texturenum);
-	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
 	GL_EnableMultitexture();
 	GL_Bind (lightmap_atlas.gltex);
-	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_BLEND);
-	GLSL_UseShader(sprog_dlight_underwater);
-	glUniform1i(glGetUniformLocation(sprog_dlight_underwater, "tex_main"), 0);
-	glUniform1i(glGetUniformLocation(sprog_dlight_underwater, "tex_lightmap"), 1);
-	glUniform1f(glGetUniformLocation(sprog_dlight_underwater, "distortion_angle"), fmod(realtime, M_PI*2.0));
-	glUniform4f(glGetUniformLocation(sprog_dlight_underwater, "light_scale"),
+	GLSL_UseShader(sprog_dlight);
+	glUniform1i(glGetUniformLocation(sprog_dlight, "tex_main"), 0);
+	glUniform1i(glGetUniformLocation(sprog_dlight, "tex_lightmap"), 1);
+	glUniform1f(glGetUniformLocation(sprog_dlight, "distortion_angle"), fmod(realtime, M_PI*2.0));
+	glUniform1f(glGetUniformLocation(sprog_dlight, "distortion_strength"), 8.0f);
+	glUniform4f(glGetUniformLocation(sprog_dlight, "light_scale"),
 		d_lightstylevalue[s->styles[0]]/256.0f,
 		d_lightstylevalue[s->styles[1]]/256.0f,
 		d_lightstylevalue[s->styles[2]]/256.0f,

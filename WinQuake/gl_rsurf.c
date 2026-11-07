@@ -1211,11 +1211,7 @@ void GL_BuildLightmaps (void)
 	// upload all lightmaps that were filled
 	//
 	GL_Bind(lightmap_atlas.gltex);
-	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-	glTexImage2D (GL_TEXTURE_2D, 0, lightmap_bytes
-	, BLOCK_WIDTH, BLOCK_HEIGHT, 0, 
-	GL_RGBA, GL_UNSIGNED_BYTE, lightmaps);
+	glTexSubImage2D (GL_TEXTURE_2D, 0, 0, 0, BLOCK_WIDTH, BLOCK_HEIGHT, GL_RGBA, GL_UNSIGNED_BYTE, lightmaps);
 
  	if (!gl_texsort.value)
  		GL_SelectTexture(GL_TEXTURE0);

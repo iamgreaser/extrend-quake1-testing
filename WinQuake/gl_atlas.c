@@ -10,6 +10,8 @@ Creates a texture atlas to fill with subtextures.
 ===============
 */
 void Atlas_Init(texatlas_t *atlas, unsigned int width, unsigned int height, unsigned int extramips) {
+	GLint savedtex;
+
 	if (atlas->gltex != 0) {
 		glDeleteTextures(1, &(atlas->gltex));
 		atlas->gltex = 0;
@@ -23,6 +25,14 @@ void Atlas_Init(texatlas_t *atlas, unsigned int width, unsigned int height, unsi
 	glGenTextures(1, &(atlas->gltex));
 	atlas->allocated = malloc(sizeof(atlas->allocated[0])*atlas->width);
 	memset(atlas->allocated, 0, sizeof(atlas->allocated[0])*atlas->width);
+
+	savedtex = currenttexture;
+	GL_Bind(atlas->gltex);
+	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, atlas->extramips);
+	glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA, atlas->width, atlas->height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+	GL_Bind(savedtex);
 }
 
 /*

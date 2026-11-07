@@ -426,94 +426,6 @@ void DrawGLPoly (glpoly_t *p)
 
 /*
 ================
-R_BlendLightmaps
-================
-*/
-void R_BlendLightmaps (void)
-{
-	int			i, j;
-	glpoly_t	*p;
-	float		*v;
-
-	if (r_fullbright.value)
-		return;
-	if (!gl_texsort.value)
-		return;
-
-	glDepthMask (0);		// don't bother writing Z
-
-	p = lightmap_polys;
-	if (p) {
-		if (!r_lightmap.value) {
-			glEnable (GL_BLEND);
-		}
-		GL_Bind(lightmap_atlas.gltex);
-		for ( ; p ; p=p->chain)
-		{
-			if (p->flags & SURF_UNDERWATER)
-				DrawGLWaterPolyLightmap (p);
-			else
-			{
-				glVertexPointer(3, GL_FLOAT, sizeof(float)*VERTEXSIZE, &p->verts[0][0]);
-				glEnableClientState(GL_VERTEX_ARRAY);
-				glTexCoordPointer(2, GL_FLOAT, sizeof(float)*VERTEXSIZE, &p->verts[0][5]);
-				glEnableClientState(GL_TEXTURE_COORD_ARRAY);
-
-				glDrawArrays(GL_TRIANGLE_FAN, 0, p->numverts);
-
-				glDisableClientState(GL_TEXTURE_COORD_ARRAY);
-				glDisableClientState(GL_VERTEX_ARRAY);
-			}
-		}
-	}
-
-	glDisable (GL_BLEND);
-
-	glDepthMask (1);		// back to normal Z buffering
-}
-
-/*
-================
-R_RenderBrushPoly
-================
-*/
-void R_RenderBrushPoly (msurface_t *fa)
-{
-	texture_t	*t;
-	byte		*base;
-	int			maps;
-	int smax, tmax;
-
-	c_brush_polys++;
-
-	if (fa->flags & SURF_DRAWSKY)
-	{	// warp texture, no lightmaps
-		EmitBothSkyLayers (fa);
-		return;
-	}
-		
-	t = R_TextureAnimation (fa->texinfo->texture);
-	GL_Bind (t->gl_texturenum);
-
-	if (fa->flags & SURF_DRAWTURB)
-	{	// warp texture, no lightmaps
-		EmitWaterPolys (fa);
-		return;
-	}
-
-	if (fa->flags & SURF_UNDERWATER)
-		DrawGLWaterPoly (fa->polys);
-	else
-		DrawGLPoly (fa->polys);
-
-	// add the poly to the proper lightmap chain
-
-	fa->polys->chain = lightmap_polys;
-	lightmap_polys = fa->polys;
-}
-
-/*
-================
 R_RenderDynamicLightmaps
 Multitexture
 ================
@@ -534,8 +446,6 @@ void R_RenderDynamicLightmaps (msurface_t *fa)
 	lightmap_polys = fa->polys;
 }
 
-
-#if 0
 /*
 ================
 R_DrawWaterSurfaces
@@ -546,58 +456,6 @@ void R_DrawWaterSurfaces (void)
 	int			i;
 	msurface_t	*s;
 	texture_t	*t;
-
-	if (r_wateralpha.value == 1.0)
-		return;
-
-	//
-	// go back to the world matrix
-	//
-    glLoadMatrixf (r_world_matrix);
-
-	glEnable (GL_BLEND);
-	glColor4f (1,1,1,r_wateralpha.value);
-	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
-
-	for (i=0 ; i<cl.worldmodel->numtextures ; i++)
-	{
-		t = cl.worldmodel->textures[i];
-		if (!t)
-			continue;
-		s = t->texturechain;
-		if (!s)
-			continue;
-		if ( !(s->flags & SURF_DRAWTURB) )
-			continue;
-
-		// set modulate mode explicitly
-		GL_Bind (t->gl_texturenum);
-
-		for ( ; s ; s=s->texturechain)
-			R_RenderBrushPoly (s);
-
-		t->texturechain = NULL;
-	}
-
-	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
-
-	glColor4f (1,1,1,1);
-	glDisable (GL_BLEND);
-}
-#else
-/*
-================
-R_DrawWaterSurfaces
-================
-*/
-void R_DrawWaterSurfaces (void)
-{
-	int			i;
-	msurface_t	*s;
-	texture_t	*t;
-
-	if (r_wateralpha.value == 1.0 && gl_texsort.value)
-		return;
 
 	//
 	// go back to the world matrix
@@ -611,40 +469,15 @@ void R_DrawWaterSurfaces (void)
 		glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
 	}
 
-	if (!gl_texsort.value) {
-		if (!waterchain)
-			return;
+	if (!waterchain)
+		return;
 
-		for ( s = waterchain ; s ; s=s->texturechain) {
-			GL_Bind (s->texinfo->texture->gl_texturenum);
-			EmitWaterPolys (s);
-		}
-		
-		waterchain = NULL;
-	} else {
-
-		for (i=0 ; i<cl.worldmodel->numtextures ; i++)
-		{
-			t = cl.worldmodel->textures[i];
-			if (!t)
-				continue;
-			s = t->texturechain;
-			if (!s)
-				continue;
-			if ( !(s->flags & SURF_DRAWTURB ) )
-				continue;
-
-			// set modulate mode explicitly
-			
-			GL_Bind (t->gl_texturenum);
-
-			for ( ; s ; s=s->texturechain)
-				EmitWaterPolys (s);
-			
-			t->texturechain = NULL;
-		}
-
+	for ( s = waterchain ; s ; s=s->texturechain) {
+		GL_Bind (s->texinfo->texture->gl_texturenum);
+		EmitWaterPolys (s);
 	}
+	
+	waterchain = NULL;
 
 	if (r_wateralpha.value < 1.0) {
 		glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
@@ -655,7 +488,6 @@ void R_DrawWaterSurfaces (void)
 
 }
 
-#endif
 
 /*
 ================
@@ -664,40 +496,11 @@ DrawTextureChains
 */
 void DrawTextureChains (void)
 {
-	int		i;
-	msurface_t	*s;
-	texture_t	*t;
+	GL_DisableMultitexture();
 
-	if (!gl_texsort.value) {
-		GL_DisableMultitexture();
-
-		if (skychain) {
-			R_DrawSkyChain(skychain);
-			skychain = NULL;
-		}
-
-		return;
-	} 
-
-	for (i=0 ; i<cl.worldmodel->numtextures ; i++)
-	{
-		t = cl.worldmodel->textures[i];
-		if (!t)
-			continue;
-		s = t->texturechain;
-		if (!s)
-			continue;
-		if (i == skytexturenum)
-			R_DrawSkyChain (s);
-		else
-		{
-			if ((s->flags & SURF_DRAWTURB) && r_wateralpha.value != 1.0)
-				continue;	// draw translucent water later
-			for ( ; s ; s=s->texturechain)
-				R_RenderBrushPoly (s);
-		}
-
-		t->texturechain = NULL;
+	if (skychain) {
+		R_DrawSkyChain(skychain);
+		skychain = NULL;
 	}
 }
 
@@ -793,14 +596,9 @@ e->angles[0] = -e->angles[0];	// stupid quake bug
 		if (((psurf->flags & SURF_PLANEBACK) && (dot < -BACKFACE_EPSILON)) ||
 			(!(psurf->flags & SURF_PLANEBACK) && (dot > BACKFACE_EPSILON)))
 		{
-			if (gl_texsort.value)
-				R_RenderBrushPoly (psurf);
-			else
-				R_DrawSequentialPoly (psurf);
+			R_DrawSequentialPoly (psurf);
 		}
 	}
-
-	R_BlendLightmaps ();
 
 	glPopMatrix ();
 }
@@ -911,11 +709,7 @@ void R_RecursiveWorldNode (mnode_t *node)
 					continue;		// wrong side
 
 				// if sorting by texture, just store it out
-				if (gl_texsort.value)
-				{
-					surf->texturechain = surf->texinfo->texture->texturechain;
-					surf->texinfo->texture->texturechain = surf;
-				} else if (surf->flags & SURF_DRAWSKY) {
+				if (surf->flags & SURF_DRAWSKY) {
 					surf->texturechain = skychain;
 					skychain = surf;
 				} else if (surf->flags & SURF_DRAWTURB) {
@@ -959,8 +753,6 @@ void R_DrawWorld (void)
 	R_RecursiveWorldNode (cl.worldmodel->nodes);
 
 	DrawTextureChains ();
-
-	R_BlendLightmaps ();
 }
 
 
@@ -1204,8 +996,7 @@ void GL_BuildLightmaps (void)
 		}
 	}
 
- 	if (!gl_texsort.value)
- 		GL_SelectTexture(GL_TEXTURE1);
+	GL_SelectTexture(GL_TEXTURE1);
 
 	//
 	// upload all lightmaps that were filled
@@ -1213,8 +1004,7 @@ void GL_BuildLightmaps (void)
 	GL_Bind(lightmap_atlas.gltex);
 	glTexSubImage2D (GL_TEXTURE_2D, 0, 0, 0, BLOCK_WIDTH, BLOCK_HEIGHT, GL_RGBA, GL_UNSIGNED_BYTE, lightmaps);
 
- 	if (!gl_texsort.value)
- 		GL_SelectTexture(GL_TEXTURE0);
+	GL_SelectTexture(GL_TEXTURE0);
 
 }
 

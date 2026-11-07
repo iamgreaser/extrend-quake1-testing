@@ -190,10 +190,6 @@ void R_Init (void)
 	Cvar_RegisterVariable (&r_speeds);
 
 	Cvar_RegisterVariable (&gl_finish);
-	Cvar_RegisterVariable (&gl_texsort);
-
-	//if (gl_mtexable)
-	Cvar_SetValue ("gl_texsort", 0.0);
 
 	Cvar_RegisterVariable (&gl_cull);
 	Cvar_RegisterVariable (&gl_smoothmodels);

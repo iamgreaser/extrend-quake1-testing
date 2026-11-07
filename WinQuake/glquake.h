@@ -235,11 +235,12 @@ void GL_EnableMultitexture(void);
 typedef struct texatlas_s {
 	unsigned int width;
 	unsigned int height;
+	unsigned int extramips;
 	GLuint gltex;
 	unsigned short *allocated; // [width]
 } texatlas_t;
 
-void Atlas_Init(texatlas_t *atlas, unsigned int width, unsigned int height);
+void Atlas_Init(texatlas_t *atlas, unsigned int width, unsigned int height, unsigned int extramips);
 void Atlas_Clear(texatlas_t *atlas);
 void Atlas_AllocBlock(texatlas_t *atlas, int w, int h, int *x, int *y);
 

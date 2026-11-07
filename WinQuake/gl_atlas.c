@@ -2,8 +2,6 @@
 
 #include "quakedef.h"
 
-#define EXPECTED_EXTRA_MIP_LEVELS 3
-
 /*
 ===============
 Atlas_Init
@@ -11,7 +9,7 @@ Atlas_Init
 Creates a texture atlas to fill with subtextures.
 ===============
 */
-void Atlas_Init(texatlas_t *atlas, unsigned int width, unsigned int height) {
+void Atlas_Init(texatlas_t *atlas, unsigned int width, unsigned int height, unsigned int extramips) {
 	if (atlas->gltex != 0) {
 		glDeleteTextures(1, &(atlas->gltex));
 		atlas->gltex = 0;
@@ -21,6 +19,7 @@ void Atlas_Init(texatlas_t *atlas, unsigned int width, unsigned int height) {
 	memset(atlas, 0, sizeof(*atlas));
 	atlas->width = width;
 	atlas->height = height;
+	atlas->extramips = extramips;
 	glGenTextures(1, &(atlas->gltex));
 	atlas->allocated = malloc(sizeof(atlas->allocated[0])*atlas->width);
 	memset(atlas->allocated, 0, sizeof(atlas->allocated[0])*atlas->width);
@@ -52,7 +51,7 @@ void Atlas_AllocBlock(texatlas_t *atlas, int w, int h, int *x, int *y)
 
 	best = atlas->height;
 
-	for (i=0 ; i<atlas->width-w ; i+=(1<<EXPECTED_EXTRA_MIP_LEVELS))
+	for (i=0 ; i<atlas->width-w ; i+=(1<<atlas->extramips))
 	{
 		best2 = 0;
 
@@ -71,7 +70,7 @@ void Atlas_AllocBlock(texatlas_t *atlas, int w, int h, int *x, int *y)
 	}
 
 	// Expand for Y mipmap alignment
-	best = (best + ((1<<EXPECTED_EXTRA_MIP_LEVELS)-1) & ~((1<<EXPECTED_EXTRA_MIP_LEVELS)-1));
+	best = (best + ((1<<atlas->extramips)-1) & ~((1<<atlas->extramips)-1));
 
 	if (best + h > atlas->height)
 		Sys_Error ("Atlas_AllocBlock: full");

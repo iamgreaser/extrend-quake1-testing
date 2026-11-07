@@ -214,7 +214,6 @@ void R_DrawSequentialPoly (msurface_t *s)
 	float		*v;
 	int			i;
 	texture_t	*t;
-	vec3_t		nv, dir;
 	float		ss, ss2, length;
 	float		s1, t1;
 
@@ -314,21 +313,22 @@ void R_DrawSequentialPoly (msurface_t *s)
 	GL_EnableMultitexture();
 	GL_Bind (lightmap_atlas.gltex);
 	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_BLEND);
-	GLSL_UseShader(sprog_dlight);
-	glUniform1i(glGetUniformLocation(sprog_dlight, "tex_main"), 0);
-	glUniform1i(glGetUniformLocation(sprog_dlight, "tex_lightmap"), 1);
+	GLSL_UseShader(sprog_dlight_underwater);
+	glUniform1i(glGetUniformLocation(sprog_dlight_underwater, "tex_main"), 0);
+	glUniform1i(glGetUniformLocation(sprog_dlight_underwater, "tex_lightmap"), 1);
+	glUniform1f(glGetUniformLocation(sprog_dlight_underwater, "distortion_angle"), fmod(realtime, M_PI*2.0));
+	glUniform4f(glGetUniformLocation(sprog_dlight_underwater, "light_scale"),
+		d_lightstylevalue[s->styles[0]]/256.0f,
+		d_lightstylevalue[s->styles[1]]/256.0f,
+		d_lightstylevalue[s->styles[2]]/256.0f,
+		d_lightstylevalue[s->styles[3]]/256.0f);
 	glBegin (GL_TRIANGLE_FAN);
 	v = p->verts[0];
 	for (i=0 ; i<p->numverts ; i++, v+= VERTEXSIZE)
 	{
 		glMultiTexCoord2f (GL_TEXTURE0, v[3], v[4]);
 		glMultiTexCoord2f (GL_TEXTURE1, v[5], v[6]);
-
-		nv[0] = v[0] + 8*sin(v[1]*0.05+realtime)*sin(v[2]*0.05+realtime);
-		nv[1] = v[1] + 8*sin(v[0]*0.05+realtime)*sin(v[2]*0.05+realtime);
-		nv[2] = v[2];
-
-		glVertex3fv (nv);
+		glVertex3fv (v);
 	}
 	glEnd ();
 	GLSL_DefaultShader();

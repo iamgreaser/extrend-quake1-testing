@@ -2,6 +2,8 @@
 
 #include "quakedef.h"
 
+#define EXPECTED_EXTRA_MIP_LEVELS 3
+
 /*
 ===============
 Atlas_Init
@@ -50,7 +52,7 @@ void Atlas_AllocBlock(texatlas_t *atlas, int w, int h, int *x, int *y)
 
 	best = atlas->height;
 
-	for (i=0 ; i<atlas->width-w ; i++)
+	for (i=0 ; i<atlas->width-w ; i+=(1<<EXPECTED_EXTRA_MIP_LEVELS))
 	{
 		best2 = 0;
 
@@ -67,6 +69,9 @@ void Atlas_AllocBlock(texatlas_t *atlas, int w, int h, int *x, int *y)
 			*y = best = best2;
 		}
 	}
+
+	// Expand for Y mipmap alignment
+	best = (best + ((1<<EXPECTED_EXTRA_MIP_LEVELS)-1) & ~((1<<EXPECTED_EXTRA_MIP_LEVELS)-1));
 
 	if (best + h > atlas->height)
 		Sys_Error ("Atlas_AllocBlock: full");

@@ -274,6 +274,7 @@ void R_DrawSequentialPoly (msurface_t *s)
 	{
 		GL_DisableMultitexture();
 		GL_Bind (s->texinfo->texture->gl_texturenum);
+		Sys_Error("This shouldn't reach here, probably? (water)");
 		EmitWaterPolys (s);
 		return;
 	}
@@ -293,7 +294,7 @@ void R_DrawSequentialPoly (msurface_t *s)
 		speedscale[1] = realtime*16;
 		speedscale[1] -= (int)speedscale[1] & ~127 ;
 
-		Sys_Error("This shouldn't reach here, probably?");
+		Sys_Error("This shouldn't reach here, probably? (sky)");
 		EmitSkyPolys (s);
 
 		glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);

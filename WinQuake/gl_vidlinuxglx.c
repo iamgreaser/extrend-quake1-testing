@@ -86,8 +86,6 @@ int		texture_mode = GL_LINEAR;
 //int		texture_mode = GL_LINEAR_MIPMAP_NEAREST;
 //int		texture_mode = GL_LINEAR_MIPMAP_LINEAR;
 
-int		texture_extension_number = 1;
-
 float		gldepthmin, gldepthmax;
 
 const char *gl_vendor;

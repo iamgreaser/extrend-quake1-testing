@@ -59,75 +59,6 @@ msurface_t  *waterchain = NULL;
 
 void R_RenderDynamicLightmaps (msurface_t *fa);
 
-/*
-===============
-R_AddDynamicLights
-===============
-*/
-#if 0
-void R_AddDynamicLights (msurface_t *surf)
-{
-	int			lnum;
-	int			sd, td;
-	float		dist, rad, minlight;
-	vec3_t		impact, local;
-	int			s, t;
-	int			i;
-	int			smax, tmax;
-	mtexinfo_t	*tex;
-
-	smax = (surf->extents[0]>>4)+1;
-	tmax = (surf->extents[1]>>4)+1;
-	tex = surf->texinfo;
-
-	for (lnum=0 ; lnum<MAX_DLIGHTS ; lnum++)
-	{
-		if ( !(surf->dlightbits & (1<<lnum) ) )
-			continue;		// not lit by this light
-
-		rad = cl_dlights[lnum].radius;
-		dist = DotProduct (cl_dlights[lnum].origin, surf->plane->normal) -
-				surf->plane->dist;
-		rad -= fabs(dist);
-		minlight = cl_dlights[lnum].minlight;
-		if (rad < minlight)
-			continue;
-		minlight = rad - minlight;
-
-		for (i=0 ; i<3 ; i++)
-		{
-			impact[i] = cl_dlights[lnum].origin[i] -
-					surf->plane->normal[i]*dist;
-		}
-
-		local[0] = DotProduct (impact, tex->vecs[0]) + tex->vecs[0][3];
-		local[1] = DotProduct (impact, tex->vecs[1]) + tex->vecs[1][3];
-
-		local[0] -= surf->texturemins[0];
-		local[1] -= surf->texturemins[1];
-		
-		for (t = 0 ; t<tmax ; t++)
-		{
-			td = local[1] - t*16;
-			if (td < 0)
-				td = -td;
-			for (s=0 ; s<smax ; s++)
-			{
-				sd = local[0] - s*16;
-				if (sd < 0)
-					sd = -sd;
-				if (sd > td)
-					dist = sd + (td>>1);
-				else
-					dist = td + (sd>>1);
-				if (dist < minlight)
-					blocklights[t*smax + s] += (rad - dist)*256;
-			}
-		}
-	}
-}
-#endif
-
 
 /*
 ===============
@@ -179,29 +110,20 @@ void R_BuildLightMap (msurface_t *surf, byte *dest, int stride)
 	}
 
 // add all the lightmaps
-	if (lightmap)
-		for (maps = 0 ; maps < MAXLIGHTMAPS && surf->styles[maps] != 255 ;
-			 maps++)
-		{
-			scale = d_lightstylevalue[surf->styles[maps]];
-			surf->cached_light[maps] = scale;	// 8.8 fraction
-			for (i=0 ; i<size ; i++)
+	if (lightmap) {
+		for (maps = 0 ; maps < MAXLIGHTMAPS && surf->styles[maps] != 255 ; maps++) {
+			for (i=0 ; i<size ; i++) {
 				blocklights[i][maps] = lightmap[i] * 256;
+			}
 			lightmap += size;	// skip to next lightmap
 		}
-
-// add all the dynamic lights
-// TODO: Reimplement this in a shader if we care --GM
-	//if (surf->dlightframe == r_framecount)
-	//	R_AddDynamicLights (surf);
+	}
 
 // bound, invert, and shift
 	stride -= (smax<<2);
 	bl = blocklights[0];
-	for (i=0 ; i<tmax ; i++, dest += stride)
-	{
-		for (j=0 ; j<smax ; j++)
-		{
+	for (i=0 ; i<tmax ; i++, dest += stride) {
+		for (j=0 ; j<smax ; j++) {
 			for (maps = 0; maps < MAXLIGHTMAPS; maps++) {
 				t = *bl++;
 				t >>= 7;
@@ -1296,10 +1218,8 @@ void GL_BuildLightmaps (void)
 
 	r_framecount = 1;		// no dlightcache
 
-	if (!lightmap_texture)
-	{
-		lightmap_texture = texture_extension_number;
-		texture_extension_number += 1;
+	if (!lightmap_texture) {
+		glGenTextures(1, &lightmap_texture);
 	}
 
 	for (j=1 ; j<MAX_MODELS ; j++)

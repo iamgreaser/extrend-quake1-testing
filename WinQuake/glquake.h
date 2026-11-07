@@ -54,7 +54,6 @@ extern	DELTEXFUNCPTR delTexFunc;
 extern	TEXSUBIMAGEPTR TexSubImage2DFunc;
 #endif
 
-extern	int texture_extension_number;
 extern	int		texture_mode;
 
 extern	float	gldepthmin, gldepthmax;
@@ -183,7 +182,8 @@ extern	qboolean	envmap;
 extern	int	currenttexture;
 extern	int	cnttextures[2];
 extern	int	particletexture;
-extern	int	playertextures;
+#define MAX_PLAYERTEXTURES 16
+extern	int	playertextures[MAX_PLAYERTEXTURES];
 
 extern	int	skytexturenum;		// index in cl.loadmodel, not gl texture object
 

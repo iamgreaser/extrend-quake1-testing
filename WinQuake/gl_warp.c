@@ -27,7 +27,7 @@ extern int		skytexturenum;
 
 int		solidskytexture;
 int		alphaskytexture;
-float	speedscale;		// for top sky and bottom sky
+float	speedscale[2];		// for top sky and bottom sky
 
 msurface_t	*warpface;
 
@@ -252,47 +252,17 @@ void EmitSkyPolys (msurface_t *fa)
 			dir[0] *= length;
 			dir[1] *= length;
 
-			s = (speedscale + dir[0]) * (1.0/128);
-			t = (speedscale + dir[1]) * (1.0/128);
+			s = (speedscale[0] + dir[0]) * (1.0/128);
+			t = (speedscale[0] + dir[1]) * (1.0/128);
+			glMultiTexCoord2f (GL_TEXTURE0, s, t);
+			s = (speedscale[1] + dir[0]) * (1.0/128);
+			t = (speedscale[1] + dir[1]) * (1.0/128);
+			glMultiTexCoord2f (GL_TEXTURE1, s, t);
 
-			glTexCoord2f (s, t);
 			glVertex3fv (v);
 		}
 		glEnd ();
 	}
-}
-
-/*
-===============
-EmitBothSkyLayers
-
-Does a sky warp on the pre-fragmented glpoly_t chain
-This will be called for brushmodels, the world
-will have them chained together.
-===============
-*/
-void EmitBothSkyLayers (msurface_t *fa)
-{
-	int			i;
-	int			lindex;
-	float		*vec;
-
-	GL_DisableMultitexture();
-
-	GL_Bind (solidskytexture);
-	speedscale = realtime*8;
-	speedscale -= (int)speedscale & ~127 ;
-
-	EmitSkyPolys (fa);
-
-	glEnable (GL_BLEND);
-	GL_Bind (alphaskytexture);
-	speedscale = realtime*16;
-	speedscale -= (int)speedscale & ~127 ;
-
-	EmitSkyPolys (fa);
-
-	glDisable (GL_BLEND);
 }
 
 /*
@@ -305,24 +275,20 @@ void R_DrawSkyChain (msurface_t *s)
 	msurface_t	*fa;
 
 	GL_DisableMultitexture();
-
-	// used when gl_texsort is on
-	GL_Bind(solidskytexture);
-	speedscale = realtime*8;
-	speedscale -= (int)speedscale & ~127 ;
-
-	for (fa=s ; fa ; fa=fa->texturechain)
-		EmitSkyPolys (fa);
-
-	glEnable (GL_BLEND);
+	GL_Bind (solidskytexture);
+	GL_EnableMultitexture();
 	GL_Bind (alphaskytexture);
-	speedscale = realtime*16;
-	speedscale -= (int)speedscale & ~127 ;
+	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_DECAL);
+	speedscale[0] = realtime*8;
+	speedscale[0] -= (int)speedscale[0] & ~127 ;
+	speedscale[1] = realtime*16;
+	speedscale[1] -= (int)speedscale[1] & ~127 ;
 
 	for (fa=s ; fa ; fa=fa->texturechain)
 		EmitSkyPolys (fa);
 
-	glDisable (GL_BLEND);
+	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
+	GL_DisableMultitexture();
 }
 
 /*

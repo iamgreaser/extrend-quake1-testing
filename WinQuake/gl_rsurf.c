@@ -22,7 +22,6 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "quakedef.h"
 #include "r_local.h"
 
-extern void EmitBothSkyLayers (msurface_t *fa);
 extern void EmitSkyPolys (msurface_t *fa);
 extern void EmitWaterPolys (msurface_t *fa);
 
@@ -45,8 +44,6 @@ unsigned		blocklights[18*18][4];
 #define	MAX_LIGHTMAPS	1
 int			active_lightmaps;
 
-glpoly_t	*lightmap_polys;
-
 // the lightmap texture data needs to be kept in
 // main memory so texsubimage can update properly
 byte		lightmaps[4*BLOCK_WIDTH*BLOCK_HEIGHT];
@@ -54,8 +51,6 @@ byte		lightmaps[4*BLOCK_WIDTH*BLOCK_HEIGHT];
 // For gl_texsort 0
 msurface_t  *skychain = NULL;
 msurface_t  *waterchain = NULL;
-
-void R_RenderDynamicLightmaps (msurface_t *fa);
 
 
 /*
@@ -71,9 +66,7 @@ void R_BuildLightMap (msurface_t *surf, byte *dest, int stride)
 	int			t;
 	int			i, j, size;
 	byte		*lightmap;
-	unsigned	scale;
 	int			maps;
-	int			lightadj[4];
 	unsigned	*bl;
 
 	surf->cached_dlight = (surf->dlightframe == r_framecount);
@@ -183,7 +176,7 @@ texture_t *R_TextureAnimation (texture_t *base)
 
 extern	int		solidskytexture;
 extern	int		alphaskytexture;
-extern	float	speedscale;		// for top sky and bottom sky
+extern	float	speedscale[2];		// for top sky and bottom sky
 
 void DrawGLWaterPoly (glpoly_t *p);
 void DrawGLWaterPolyLightmap (glpoly_t *p);
@@ -234,8 +227,6 @@ void R_DrawSequentialPoly (msurface_t *s)
 
 	if (! (s->flags & (SURF_DRAWSKY|SURF_DRAWTURB|SURF_UNDERWATER) ) )
 	{
-		R_RenderDynamicLightmaps (s);
-
 		p = s->polys;
 
 		t = R_TextureAnimation (s->texinfo->texture);
@@ -297,26 +288,25 @@ void R_DrawSequentialPoly (msurface_t *s)
 	{
 		GL_DisableMultitexture();
 		GL_Bind (solidskytexture);
-		speedscale = realtime*8;
-		speedscale -= (int)speedscale & ~127;
-
-		EmitSkyPolys (s);
-
-		glEnable (GL_BLEND);
+		GL_EnableMultitexture();
 		GL_Bind (alphaskytexture);
-		speedscale = realtime*16;
-		speedscale -= (int)speedscale & ~127;
+		glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_DECAL);
+		speedscale[0] = realtime*8;
+		speedscale[0] -= (int)speedscale[0] & ~127 ;
+		speedscale[1] = realtime*16;
+		speedscale[1] -= (int)speedscale[1] & ~127 ;
+
+		Sys_Error("This shouldn't reach here, probably?");
 		EmitSkyPolys (s);
 
-		glDisable (GL_BLEND);
+		glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
+		GL_DisableMultitexture();
 		return;
 	}
 
 	//
 	// underwater warped with lightmap
 	//
-	R_RenderDynamicLightmaps (s);
-
 	p = s->polys;
 
 	t = R_TextureAnimation (s->texinfo->texture);
@@ -358,7 +348,6 @@ void DrawGLWaterPoly (glpoly_t *p)
 {
 	int		i;
 	float	*v;
-	float	s, t, os, ot;
 	vec3_t	nv;
 
 	GL_DisableMultitexture();
@@ -382,7 +371,6 @@ void DrawGLWaterPolyLightmap (glpoly_t *p)
 {
 	int		i;
 	float	*v;
-	float	s, t, os, ot;
 	vec3_t	nv;
 
 	GL_DisableMultitexture();
@@ -409,9 +397,6 @@ DrawGLPoly
 */
 void DrawGLPoly (glpoly_t *p)
 {
-	int		i;
-	float	*v;
-
 	glVertexPointer(3, GL_FLOAT, sizeof(float)*VERTEXSIZE, &p->verts[0][0]);
 	glEnableClientState(GL_VERTEX_ARRAY);
 	glTexCoordPointer(2, GL_FLOAT, sizeof(float)*VERTEXSIZE, &p->verts[0][3]);
@@ -423,28 +408,6 @@ void DrawGLPoly (glpoly_t *p)
 	glDisableClientState(GL_VERTEX_ARRAY);
 }
 
-
-/*
-================
-R_RenderDynamicLightmaps
-Multitexture
-================
-*/
-void R_RenderDynamicLightmaps (msurface_t *fa)
-{
-	texture_t	*t;
-	byte		*base;
-	int			maps;
-	int smax, tmax;
-
-	c_brush_polys++;
-
-	if (fa->flags & ( SURF_DRAWSKY | SURF_DRAWTURB) )
-		return;
-		
-	fa->polys->chain = lightmap_polys;
-	lightmap_polys = fa->polys;
-}
 
 /*
 ================
@@ -545,7 +508,6 @@ void R_DrawBrushModel (entity_t *e)
 		return;
 
 	glColor3f (1,1,1);
-	lightmap_polys = NULL;
 
 	VectorSubtract (r_refdef.vieworg, e->origin, modelorg);
 	if (rotated)
@@ -748,7 +710,6 @@ void R_DrawWorld (void)
 	currenttexture = -1;
 
 	glColor3f (1,1,1);
-	lightmap_polys = NULL;
 
 	R_RecursiveWorldNode (cl.worldmodel->nodes);
 
@@ -1007,4 +968,3 @@ void GL_BuildLightmaps (void)
 	GL_SelectTexture(GL_TEXTURE0);
 
 }
-

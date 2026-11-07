@@ -210,9 +210,6 @@ extern	cvar_t	gl_flashblend;
 extern	cvar_t	gl_nocolors;
 extern	cvar_t	gl_doubleeyes;
 
-extern	int		gl_solid_format;
-extern	int		gl_alpha_format;
-
 extern	cvar_t	gl_max_size;
 extern	cvar_t	gl_playermip;
 

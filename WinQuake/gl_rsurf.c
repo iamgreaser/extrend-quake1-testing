@@ -36,7 +36,8 @@ const int lightmap_bytes = 4;
 
 texatlas_t lightmap_atlas;
 
-unsigned		blocklights[18*18][4];
+#define MAX_LIGHTMAP_WIDTH 18
+#define MAX_LIGHTMAP_HEIGHT 18
 
 #define	BLOCK_WIDTH	1024
 #define	BLOCK_HEIGHT	1024
@@ -46,7 +47,7 @@ int			active_lightmaps;
 
 // the lightmap texture data needs to be kept in
 // main memory so texsubimage can update properly
-byte		lightmaps[4*BLOCK_WIDTH*BLOCK_HEIGHT];
+byte		lightmap_buf[MAXLIGHTMAPS*MAX_LIGHTMAP_WIDTH*MAX_LIGHTMAP_HEIGHT];
 
 // For gl_texsort 0
 msurface_t  *skychain = NULL;
@@ -57,72 +58,39 @@ msurface_t  *waterchain = NULL;
 ===============
 R_BuildLightMap
 
-Combine and scale multiple lightmaps into the 8.8 format in blocklights
+Prepare our light maps to be combined in a GLSL shader program
 ===============
 */
-void R_BuildLightMap (msurface_t *surf, byte *dest, int stride)
+void R_BuildLightMap (msurface_t *surf, byte *dest, int smax, int tmax)
 {
-	int			smax, tmax;
 	int			t;
 	int			i, j, size;
-	byte		*lightmap;
 	int			maps;
-	unsigned	*bl;
 
 	surf->cached_dlight = (surf->dlightframe == r_framecount);
 
-	smax = (surf->extents[0]>>4)+1;
-	tmax = (surf->extents[1]>>4)+1;
 	if (smax > 18 || tmax > 18) {
 		Sys_Error("lightmap size too large: %d x %d\n", smax, tmax);
 	}
 	size = smax*tmax;
-	lightmap = surf->samples;
 
-// set to full bright if no light data
+	memset(dest, 0, size*MAXLIGHTMAPS);
 	if (r_fullbright.value || !cl.worldmodel->lightdata) {
-		stride -= (smax<<2);
-		for (i=0 ; i<tmax ; i++, dest += stride) {
-			for (j=0 ; j<smax ; j++) {
-				dest[0] = 255;
-				dest[1] = 0;
-				dest[2] = 0;
-				dest[3] = 0;
-			}
+		// set to full bright if no light data
+		for (i=0 ; i<size ; i++) {
+			dest[(i*MAXLIGHTMAPS)+0] = 255;
 		}
-		return;
-	}
-
-// clear to no light
-	for (i=0 ; i<size ; i++) {
-		for (maps = 0 ; maps < 4; maps++) {
-			blocklights[i][maps] = 0;
-		}
-	}
-
-// add all the lightmaps
-	if (lightmap) {
-		for (maps = 0 ; maps < MAXLIGHTMAPS && surf->styles[maps] != 255 ; maps++) {
-			for (i=0 ; i<size ; i++) {
-				blocklights[i][maps] = lightmap[i] * 256;
-			}
-			lightmap += size;	// skip to next lightmap
-		}
-	}
-
-// bound, invert, and shift
-	stride -= (smax<<2);
-	bl = blocklights[0];
-	for (i=0 ; i<tmax ; i++, dest += stride) {
-		for (j=0 ; j<smax ; j++) {
-			for (maps = 0; maps < MAXLIGHTMAPS; maps++) {
-				t = *bl++;
-				t >>= 7;
-				if (t > 255)
+	} else {
+		for (i=0 ; i<size ; i++) {
+			for (maps = 0 ; maps < MAXLIGHTMAPS && surf->styles[maps] != 255; maps++) {
+				// bound, invert, and shift
+				t = surf->samples[(size*maps)+i];
+				t <<= 1;
+				if (t > 255) {
 					t = 255;
-				dest[maps] = t;
+				}
+				dest[i*MAXLIGHTMAPS + maps] = t;
 			}
-			dest += 4;
 		}
 	}
 }
@@ -835,9 +803,8 @@ void GL_CreateSurfaceLightmap (msurface_t *surf)
 	tmax = (surf->extents[1]>>4)+1;
 
 	Atlas_AllocBlock (&lightmap_atlas, smax, tmax, &surf->light_s, &surf->light_t);
-	base = lightmaps;
-	base += (surf->light_t * BLOCK_WIDTH + surf->light_s) * lightmap_bytes;
-	R_BuildLightMap (surf, base, BLOCK_WIDTH*lightmap_bytes);
+	R_BuildLightMap (surf, lightmap_buf, smax, tmax);
+	glTexSubImage2D (GL_TEXTURE_2D, 0, surf->light_s, surf->light_t, smax, tmax, GL_RGBA, GL_UNSIGNED_BYTE, lightmap_buf);
 }
 
 
@@ -862,6 +829,9 @@ void GL_BuildLightmaps (void)
 		Atlas_Clear(&lightmap_atlas);
 	}
 
+	GL_SelectTexture(GL_TEXTURE1);
+	GL_Bind(lightmap_atlas.gltex);
+
 	for (j=1 ; j<MAX_MODELS ; j++) {
 		m = cl.model_precache[j];
 		if (!m)
@@ -880,14 +850,6 @@ void GL_BuildLightmaps (void)
 			BuildSurfaceDisplayList (m->surfaces + i);
 		}
 	}
-
-	GL_SelectTexture(GL_TEXTURE1);
-
-	//
-	// upload all lightmaps that were filled
-	//
-	GL_Bind(lightmap_atlas.gltex);
-	glTexSubImage2D (GL_TEXTURE_2D, 0, 0, 0, BLOCK_WIDTH, BLOCK_HEIGHT, GL_RGBA, GL_UNSIGNED_BYTE, lightmaps);
 
 	GL_SelectTexture(GL_TEXTURE0);
 

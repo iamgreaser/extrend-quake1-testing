@@ -763,21 +763,28 @@ Fills a box of pixels with a single color
 */
 void Draw_Fill (int x, int y, int w, int h, int c)
 {
-	glDisable (GL_TEXTURE_2D);
-	glColor3f (host_basepal[c*3]/255.0,
+	glBindVertexArray(vao_2dflat);
+
+	GLSL_UseShader(sprog_2dflat);
+
+	glUniformMatrix4fv(sprog_2dflat_uniforms.mtx_proj, 1, GL_FALSE, r_proj_2d_matrix);
+	glUniform4f(sprog_2dflat_uniforms.color,
+		host_basepal[c*3]/255.0,
 		host_basepal[c*3+1]/255.0,
-		host_basepal[c*3+2]/255.0);
+		host_basepal[c*3+2]/255.0,
+		1.0f);
 
-	glBegin (GL_QUADS);
+	va_2dflat[0][0] = x; va_2dflat[0][1] = y;
+	va_2dflat[1][0] = x+w; va_2dflat[1][1] = y;
+	va_2dflat[2][0] = x; va_2dflat[2][1] = y+h;
+	va_2dflat[3][0] = x+w; va_2dflat[3][1] = y+h;
+	glBindBuffer(GL_ARRAY_BUFFER, vbo_2dflat);
+	glBufferData(GL_ARRAY_BUFFER, sizeof(va_2dflat), &va_2dflat[0][0], GL_STREAM_DRAW);
+	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 
-	glVertex2f (x,y);
-	glVertex2f (x+w, y);
-	glVertex2f (x+w, y+h);
-	glVertex2f (x, y+h);
-
-	glEnd ();
-	glColor3f (1,1,1);
-	glEnable (GL_TEXTURE_2D);
+	GLSL_DefaultShader();
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindVertexArray(0);
 }
 //=============================================================================
 
@@ -790,19 +797,29 @@ Draw_FadeScreen
 void Draw_FadeScreen (void)
 {
 	glEnable (GL_BLEND);
-	glDisable (GL_TEXTURE_2D);
-	glColor4f (0, 0, 0, 0.8);
-	glBegin (GL_QUADS);
 
-	glVertex2f (0,0);
-	glVertex2f (vid.width, 0);
-	glVertex2f (vid.width, vid.height);
-	glVertex2f (0, vid.height);
+	glBindVertexArray(vao_2dflat);
 
-	glEnd ();
-	glColor4f (1,1,1,1);
-	glEnable (GL_TEXTURE_2D);
+	GLSL_UseShader(sprog_2dflat);
+
+	glUniformMatrix4fv(sprog_2dflat_uniforms.mtx_proj, 1, GL_FALSE, r_proj_2d_matrix);
+	glUniform4f(sprog_2dflat_uniforms.color, 0.0f, 0.0f, 0.0f, 0.8f);
+
+	va_2dflat[0][0] = 0; va_2dflat[0][1] = 0;
+	va_2dflat[1][0] = 0+vid.width; va_2dflat[1][1] = 0;
+	va_2dflat[2][0] = 0; va_2dflat[2][1] = 0+vid.height;
+	va_2dflat[3][0] = 0+vid.width; va_2dflat[3][1] = 0+vid.height;
+	glBindBuffer(GL_ARRAY_BUFFER, vbo_2dflat);
+	glBufferData(GL_ARRAY_BUFFER, sizeof(va_2dflat), &va_2dflat[0][0], GL_STREAM_DRAW);
+	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+	GLSL_DefaultShader();
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindVertexArray(0);
+
 	glDisable (GL_BLEND);
+
+	glColor4f (1,1,1,1);
 
 	Sbar_Changed();
 }

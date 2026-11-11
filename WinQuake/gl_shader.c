@@ -17,6 +17,13 @@ GLuint vao_2dtex = 0;
 GLuint vbo_2dtex = 0;
 float va_2dtex[4][4];
 
+GLenum sprog_2dflat;
+struct sprog_2dflat_attribs_s sprog_2dflat_attribs;
+struct sprog_2dflat_uniforms_s sprog_2dflat_uniforms;
+GLuint vao_2dflat = 0;
+GLuint vbo_2dflat = 0;
+float va_2dflat[4][2];
+
 // forcing GL 3.2+ shaders for now to avoid deprecated crap
 void GLSL_Init(void) {
 	sprog_dlight = GLSL_CreateShaderProgram(
@@ -136,6 +143,49 @@ void GLSL_Init(void) {
 	glVertexAttribPointer(sprog_2dtex_attribs.i_tc, 2, GL_FLOAT, GL_FALSE, sizeof(va_2dtex[0]), (void *)(sizeof(float)*2));
 	glEnableVertexAttribArray(sprog_2dtex_attribs.i_vertex);
 	glEnableVertexAttribArray(sprog_2dtex_attribs.i_tc);
+
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindVertexArray(0);
+
+	sprog_2dflat = GLSL_CreateShaderProgram(
+		"2dflat",
+	// Vertex
+		"#version 150\n"
+		"uniform mat4 mtx_proj;\n"
+		"in vec4 i_vertex;\n"
+		"out vec4 v_vertex;\n"
+		"void main() {\n"
+		"  gl_Position = mtx_proj * i_vertex;\n"
+		"}\n"
+		,
+	// Fragment
+		"#version 150\n"
+		"uniform vec4 color;\n"
+		"in vec4 v_vertex;\n"
+		"void main() {\n"
+		"  gl_FragColor = color;\n"
+		"}\n"
+		);
+
+	extern struct sprog_2dflat_attribs_s {
+		GLint i_vertex;
+	} sprog_2dflat_attribs;
+	extern struct sprog_2dflat_uniforms_s {
+		GLint mtx_proj;
+		GLint color;
+	} sprog_2dflat_uniforms;
+
+	sprog_2dflat_attribs.i_vertex = glGetAttribLocation(sprog_2dflat, "i_vertex");
+
+	sprog_2dflat_uniforms.mtx_proj = glGetUniformLocation(sprog_2dflat, "mtx_proj");
+	sprog_2dflat_uniforms.color = glGetUniformLocation(sprog_2dflat, "color");
+
+	glGenVertexArrays(1, &vao_2dflat);
+	glGenBuffers(1, &vbo_2dflat);
+	glBindVertexArray(vao_2dflat);
+	glBindBuffer(GL_ARRAY_BUFFER, vbo_2dflat);
+	glVertexAttribPointer(sprog_2dflat_attribs.i_vertex, 2, GL_FLOAT, GL_FALSE, sizeof(va_2dflat[0]), (void *)(sizeof(float)*0));
+	glEnableVertexAttribArray(sprog_2dflat_attribs.i_vertex);
 
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);

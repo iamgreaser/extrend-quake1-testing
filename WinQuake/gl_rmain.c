@@ -661,6 +661,8 @@ R_PolyBlend
 */
 void R_PolyBlend (void)
 {
+	int w, h;
+
 	if (!gl_polyblend.value)
 		return;
 	if (!v_blend[3])
@@ -671,25 +673,30 @@ void R_PolyBlend (void)
 	glDisable (GL_ALPHA_TEST);
 	glEnable (GL_BLEND);
 	glDisable (GL_DEPTH_TEST);
-	glDisable (GL_TEXTURE_2D);
 
-    glLoadIdentity ();
+	glBindVertexArray(vao_2dflat);
 
-    glRotatef (-90,  1, 0, 0);	    // put Z going up
-    glRotatef (90,  0, 0, 1);	    // put Z going up
+	GLSL_UseShader(sprog_2dflat);
 
-	glColor4fv (v_blend);
+	glUniformMatrix4fv(sprog_2dflat_uniforms.mtx_proj, 1, GL_FALSE, r_proj_2d_matrix);
+	glUniform4fv(sprog_2dflat_uniforms.color, 1, v_blend);
 
-	glBegin (GL_QUADS);
+	w = vid.width;
+	h = vid.height;
+	va_2dflat[0][0] = 0; va_2dflat[0][1] = 0;
+	va_2dflat[1][0] = 0+w; va_2dflat[1][1] = 0;
+	va_2dflat[2][0] = 0; va_2dflat[2][1] = 0+h;
+	va_2dflat[3][0] = 0+w; va_2dflat[3][1] = 0+h;
+	glBindBuffer(GL_ARRAY_BUFFER, vbo_2dflat);
+	glBufferData(GL_ARRAY_BUFFER, sizeof(va_2dflat), &va_2dflat[0][0], GL_STREAM_DRAW);
+	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 
-	glVertex3f (10, 100, 100);
-	glVertex3f (10, -100, 100);
-	glVertex3f (10, -100, -100);
-	glVertex3f (10, 100, -100);
-	glEnd ();
+	GLSL_DefaultShader();
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindVertexArray(0);
 
+	glEnable (GL_DEPTH_TEST);
 	glDisable (GL_BLEND);
-	glEnable (GL_TEXTURE_2D);
 	glEnable (GL_ALPHA_TEST);
 }
 

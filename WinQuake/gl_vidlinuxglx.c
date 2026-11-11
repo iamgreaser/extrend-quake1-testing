@@ -40,6 +40,9 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 //include <X11/extensions/xf86dga.h>
 //include <X11/extensions/xf86vmode.h>
 
+// eventually this will be set to 0 once that's working
+#define GL_USE_COMPAT 1
+
 #define WARP_WIDTH              320
 #define WARP_HEIGHT             200
 
@@ -625,11 +628,14 @@ void VID_Init(unsigned char *palette)
 	};
 	int ctx_attribs[] = {
 		GLX_CONTEXT_MAJOR_VERSION_ARB, 3,
-		GLX_CONTEXT_MINOR_VERSION_ARB, 0,
-		//GLX_CONTEXT_FLAGS_ARB, 0,
+		GLX_CONTEXT_MINOR_VERSION_ARB, 2,
+		GLX_CONTEXT_FLAGS_ARB, 0,
 		GLX_CONTEXT_PROFILE_MASK_ARB,
+#if GL_USE_COMPAT
 			GLX_CONTEXT_COMPATIBILITY_PROFILE_BIT_ARB,
-			//GLX_CONTEXT_CORE_PROFILE_BIT_ARB,
+#else
+			GLX_CONTEXT_CORE_PROFILE_BIT_ARB,
+#endif
 		None
 	};
 	char	gldir[MAX_OSPATH];

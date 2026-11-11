@@ -8,7 +8,10 @@ struct sprog_dlight_uniforms_s sprog_dlight_uniforms;
 
 GLuint GLSL_CreateShaderProgram(const char *name, const char *v_code, const char *f_code);
 
-// forcing GL 3.3 shaders for now to avoid deprecated crap
+GLuint kludge_vao_dlight = 0;
+GLuint kludge_vbo_dlight = 0;
+
+// forcing GL 3.2+ shaders for now to avoid deprecated crap
 void GLSL_Init(void) {
 	sprog_dlight = GLSL_CreateShaderProgram(
 		"dlight",
@@ -61,6 +64,20 @@ void GLSL_Init(void) {
 	sprog_dlight_uniforms.tex_main = glGetUniformLocation(sprog_dlight, "tex_main");
 	sprog_dlight_uniforms.tex_lightmap = glGetUniformLocation(sprog_dlight, "tex_lightmap");
 	sprog_dlight_uniforms.light_scale = glGetUniformLocation(sprog_dlight, "light_scale");
+
+	glGenVertexArrays(1, &kludge_vao_dlight);
+	glGenBuffers(1, &kludge_vbo_dlight);
+	glBindVertexArray(kludge_vao_dlight);
+	glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_dlight);
+	glVertexAttribPointer(sprog_dlight_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, sizeof(float)*VERTEXSIZE, (void *)(sizeof(float)*0));
+	glVertexAttribPointer(sprog_dlight_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, sizeof(float)*VERTEXSIZE, (void *)(sizeof(float)*3));
+	glVertexAttribPointer(sprog_dlight_attribs.i_tc_lightmap, 2, GL_FLOAT, GL_FALSE, sizeof(float)*VERTEXSIZE, (void *)(sizeof(float)*5));
+	glEnableVertexAttribArray(sprog_dlight_attribs.i_vertex);
+	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_main);
+	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_lightmap);
+
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindVertexArray(0);
 }
 
 void GLSL_EnsureShaderCompile(GLuint sobj, const char *name, const char *stage) {

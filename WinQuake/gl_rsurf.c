@@ -53,6 +53,8 @@ byte		lightmap_buf[MAXLIGHTMAPS*MAX_LIGHTMAP_WIDTH*MAX_LIGHTMAP_HEIGHT];
 msurface_t  *skychain = NULL;
 msurface_t  *waterchain = NULL;
 
+extern GLuint kludge_vao_dlight;
+extern GLuint kludge_vbo_dlight;
 
 /*
 ===============
@@ -194,6 +196,11 @@ void R_DrawSequentialPoly (msurface_t *s)
 		p = s->polys;
 
 		t = R_TextureAnimation (s->texinfo->texture);
+
+		glBindVertexArray(kludge_vao_dlight);
+		glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_dlight);
+		glBufferData(GL_ARRAY_BUFFER, sizeof(float)*VERTEXSIZE*p->numverts, &p->verts[0], GL_STREAM_DRAW);
+
 		// Binds world to texture env 0
 		GL_SelectTexture(GL_TEXTURE0);
 		GL_Bind (t->gl_texturenum);
@@ -214,20 +221,13 @@ void R_DrawSequentialPoly (msurface_t *s)
 			d_lightstylevalue[s->styles[2]]/256.0f,
 			d_lightstylevalue[s->styles[3]]/256.0f);
 
-		glVertexAttribPointer(sprog_dlight_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, sizeof(float)*VERTEXSIZE, &p->verts[0][0]);
-		glEnableVertexAttribArray(sprog_dlight_attribs.i_vertex);
-		glVertexAttribPointer(sprog_dlight_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, sizeof(float)*VERTEXSIZE, &p->verts[0][3]);
-		glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_main);
-		glVertexAttribPointer(sprog_dlight_attribs.i_tc_lightmap, 2, GL_FLOAT, GL_FALSE, sizeof(float)*VERTEXSIZE, &p->verts[0][5]);
-		glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_lightmap);
-
 		glDrawArrays(GL_TRIANGLE_FAN, 0, p->numverts);
 
-		glDisableVertexAttribArray(sprog_dlight_attribs.i_tc_lightmap);
-		glDisableVertexAttribArray(sprog_dlight_attribs.i_tc_main);
-		glDisableVertexAttribArray(sprog_dlight_attribs.i_vertex);
-
 		GLSL_DefaultShader();
+
+		glBindBuffer(GL_ARRAY_BUFFER, 0);
+		glBindVertexArray(0);
+
 		return;
 	}
 
@@ -273,6 +273,11 @@ void R_DrawSequentialPoly (msurface_t *s)
 	p = s->polys;
 
 	t = R_TextureAnimation (s->texinfo->texture);
+
+	glBindVertexArray(kludge_vao_dlight);
+	glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_dlight);
+	glBufferData(GL_ARRAY_BUFFER, sizeof(float)*VERTEXSIZE*p->numverts, &p->verts[0], GL_STREAM_DRAW);
+
 	GL_SelectTexture(GL_TEXTURE0);
 	GL_Bind (t->gl_texturenum);
 	GL_EnableMultitexture();
@@ -292,21 +297,12 @@ void R_DrawSequentialPoly (msurface_t *s)
 		d_lightstylevalue[s->styles[2]]/256.0f,
 		d_lightstylevalue[s->styles[3]]/256.0f);
 
-	glVertexAttribPointer(sprog_dlight_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, sizeof(float)*VERTEXSIZE, &p->verts[0][0]);
-	glEnableVertexAttribArray(sprog_dlight_attribs.i_vertex);
-	glVertexAttribPointer(sprog_dlight_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, sizeof(float)*VERTEXSIZE, &p->verts[0][3]);
-	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_main);
-	glVertexAttribPointer(sprog_dlight_attribs.i_tc_lightmap, 2, GL_FLOAT, GL_FALSE, sizeof(float)*VERTEXSIZE, &p->verts[0][5]);
-	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_lightmap);
-
 	glDrawArrays(GL_TRIANGLE_FAN, 0, p->numverts);
-
-	glDisableVertexAttribArray(sprog_dlight_attribs.i_tc_lightmap);
-	glDisableVertexAttribArray(sprog_dlight_attribs.i_tc_main);
-	glDisableVertexAttribArray(sprog_dlight_attribs.i_vertex);
 
 	GLSL_DefaultShader();
 
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindVertexArray(0);
 }
 
 

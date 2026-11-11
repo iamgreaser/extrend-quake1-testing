@@ -3,39 +3,64 @@
 #include "quakedef.h"
 
 GLenum sprog_dlight;
+struct sprog_dlight_attribs_s sprog_dlight_attribs;
+struct sprog_dlight_uniforms_s sprog_dlight_uniforms;
 
 GLuint GLSL_CreateShaderProgram(const char *name, const char *v_code, const char *f_code);
 
+// forcing GL 3.3 shaders for now to avoid deprecated crap
 void GLSL_Init(void) {
 	sprog_dlight = GLSL_CreateShaderProgram(
 		"dlight",
 	// Vertex
-		"#version 120\n"
+		"#version 150\n"
+		"uniform mat4 mtx_proj;\n"
+		"uniform mat4 mtx_mv;\n"
 		"uniform float distortion_angle;\n"
 		"uniform float distortion_strength;\n"
+		"in vec4 i_vertex;\n"
+		"in vec2 i_tc_main;\n"
+		"in vec2 i_tc_lightmap;\n"
+		"out vec4 v_vertex;\n"
+		"out vec2 v_tc_main;\n"
+		"out vec2 v_tc_lightmap;\n"
 		"void main() {\n"
-		"  vec4 v = gl_Vertex;\n"
+		"  vec4 v = i_vertex;\n"
 		"  v.xy += vec2(\n"
 		"    distortion_strength*sin(v.y*0.05+distortion_angle)*sin(v.z*0.05+distortion_angle),\n"
 		"    distortion_strength*sin(v.x*0.05+distortion_angle)*sin(v.z*0.05+distortion_angle));\n"
-		"  gl_Position = gl_ProjectionMatrix * gl_ModelViewMatrix * v;\n"
-		"  gl_FrontColor = gl_Color;\n"
-		"  gl_TexCoord[0] = gl_MultiTexCoord0;\n"
-		"  gl_TexCoord[1] = gl_MultiTexCoord1;\n"
+		"  gl_Position = mtx_proj * mtx_mv * v;\n"
+		"  v_tc_main = i_tc_main;\n"
+		"  v_tc_lightmap = i_tc_lightmap;\n"
 		"}\n"
 		,
 	// Fragment
-		"#version 120\n"
+		"#version 150\n"
 		"uniform sampler2D tex_main;\n"
 		"uniform sampler2D tex_lightmap;\n"
 		"uniform vec4 light_scale;\n"
+		"in vec4 v_vertex;\n"
+		"in vec2 v_tc_main;\n"
+		"in vec2 v_tc_lightmap;\n"
 		"void main() {\n"
-		"  vec4 t_main = texture2D(tex_main, gl_TexCoord[0].st);\n"
-		"  float t_light = min(1.0, dot(texture2D(tex_lightmap, gl_TexCoord[1].st), light_scale));\n"
-		"  //vec3 t_light = vec3(gl_TexCoord[1].st, 0.5)\n"
-		"  gl_FragColor = gl_Color * t_main * vec4(vec3(t_light), 1.0);\n"
+		"  vec4 t_main = texture2D(tex_main, v_tc_main);\n"
+		"  float t_light = min(1.0, dot(texture2D(tex_lightmap, v_tc_lightmap), light_scale));\n"
+		"  //vec3 t_light = vec3(v_tc_lightmap, 0.5)\n"
+		"  gl_FragColor = t_main * vec4(vec3(t_light), 1.0);\n"
 		"}\n"
 		);
+
+	sprog_dlight_attribs.i_vertex = glGetAttribLocation(sprog_dlight, "i_vertex");
+	sprog_dlight_attribs.i_tc_main = glGetAttribLocation(sprog_dlight, "i_tc_main");
+	sprog_dlight_attribs.i_tc_lightmap = glGetAttribLocation(sprog_dlight, "i_tc_lightmap");
+
+	sprog_dlight_uniforms.mtx_proj = glGetUniformLocation(sprog_dlight, "mtx_proj");
+	sprog_dlight_uniforms.mtx_mv = glGetUniformLocation(sprog_dlight, "mtx_mv");
+	sprog_dlight_uniforms.distortion_angle = glGetUniformLocation(sprog_dlight, "distortion_angle");
+	sprog_dlight_uniforms.distortion_strength = glGetUniformLocation(sprog_dlight, "distortion_strength");
+	sprog_dlight_uniforms.tex_main = glGetUniformLocation(sprog_dlight, "tex_main");
+	sprog_dlight_uniforms.tex_lightmap = glGetUniformLocation(sprog_dlight, "tex_lightmap");
+	sprog_dlight_uniforms.light_scale = glGetUniformLocation(sprog_dlight, "light_scale");
 }
 
 void GLSL_EnsureShaderCompile(GLuint sobj, const char *name, const char *stage) {

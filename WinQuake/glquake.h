@@ -213,6 +213,7 @@ extern	cvar_t	gl_doubleeyes;
 extern	cvar_t	gl_max_size;
 extern	cvar_t	gl_playermip;
 
+extern	float	mat_proj_3d[16];
 extern	float	r_world_matrix[16];
 
 extern	const char *gl_vendor;
@@ -246,3 +247,17 @@ void GLSL_DefaultShader(void);
 void GLSL_UseShader(GLuint sprog);
 
 extern GLenum sprog_dlight;
+extern struct sprog_dlight_attribs_s {
+	GLint i_vertex;
+	GLint i_tc_main;
+	GLint i_tc_lightmap;
+} sprog_dlight_attribs;
+extern struct sprog_dlight_uniforms_s {
+	GLint mtx_proj;
+	GLint mtx_mv;
+	GLint distortion_angle;
+	GLint distortion_strength;
+	GLint tex_main;
+	GLint tex_lightmap;
+	GLint light_scale;
+} sprog_dlight_uniforms;

@@ -202,31 +202,30 @@ void R_DrawSequentialPoly (msurface_t *s)
 		GL_Bind (lightmap_atlas.gltex);
 
 		GLSL_UseShader(sprog_dlight);
-		glUniform1i(glGetUniformLocation(sprog_dlight, "tex_main"), 0);
-		glUniform1i(glGetUniformLocation(sprog_dlight, "tex_lightmap"), 1);
-		glUniform1f(glGetUniformLocation(sprog_dlight, "distortion_strength"), 0.0f);
-		glUniform4f(glGetUniformLocation(sprog_dlight, "light_scale"),
+
+		glUniformMatrix4fv(sprog_dlight_uniforms.mtx_proj, 1, GL_FALSE, mat_proj_3d);
+		glUniformMatrix4fv(sprog_dlight_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
+		glUniform1i(sprog_dlight_uniforms.tex_main, 0);
+		glUniform1i(sprog_dlight_uniforms.tex_lightmap, 1);
+		glUniform1f(sprog_dlight_uniforms.distortion_strength, 0.0f);
+		glUniform4f(sprog_dlight_uniforms.light_scale,
 			d_lightstylevalue[s->styles[0]]/256.0f,
 			d_lightstylevalue[s->styles[1]]/256.0f,
 			d_lightstylevalue[s->styles[2]]/256.0f,
 			d_lightstylevalue[s->styles[3]]/256.0f);
 
-		glVertexPointer(3, GL_FLOAT, sizeof(float)*VERTEXSIZE, &p->verts[0][0]);
-		glEnableClientState(GL_VERTEX_ARRAY);
-		glClientActiveTexture(GL_TEXTURE0);
-		glTexCoordPointer(2, GL_FLOAT, sizeof(float)*VERTEXSIZE, &p->verts[0][3]);
-		glEnableClientState(GL_TEXTURE_COORD_ARRAY);
-		glClientActiveTexture(GL_TEXTURE1);
-		glTexCoordPointer(2, GL_FLOAT, sizeof(float)*VERTEXSIZE, &p->verts[0][5]);
-		glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+		glVertexAttribPointer(sprog_dlight_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, sizeof(float)*VERTEXSIZE, &p->verts[0][0]);
+		glEnableVertexAttribArray(sprog_dlight_attribs.i_vertex);
+		glVertexAttribPointer(sprog_dlight_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, sizeof(float)*VERTEXSIZE, &p->verts[0][3]);
+		glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_main);
+		glVertexAttribPointer(sprog_dlight_attribs.i_tc_lightmap, 2, GL_FLOAT, GL_FALSE, sizeof(float)*VERTEXSIZE, &p->verts[0][5]);
+		glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_lightmap);
 
 		glDrawArrays(GL_TRIANGLE_FAN, 0, p->numverts);
 
-		glClientActiveTexture(GL_TEXTURE1);
-		glDisableClientState(GL_TEXTURE_COORD_ARRAY);
-		glClientActiveTexture(GL_TEXTURE0);
-		glDisableClientState(GL_TEXTURE_COORD_ARRAY);
-		glDisableClientState(GL_VERTEX_ARRAY);
+		glDisableVertexAttribArray(sprog_dlight_attribs.i_tc_lightmap);
+		glDisableVertexAttribArray(sprog_dlight_attribs.i_tc_main);
+		glDisableVertexAttribArray(sprog_dlight_attribs.i_vertex);
 
 		GLSL_DefaultShader();
 		return;
@@ -278,26 +277,36 @@ void R_DrawSequentialPoly (msurface_t *s)
 	GL_Bind (t->gl_texturenum);
 	GL_EnableMultitexture();
 	GL_Bind (lightmap_atlas.gltex);
+
 	GLSL_UseShader(sprog_dlight);
-	glUniform1i(glGetUniformLocation(sprog_dlight, "tex_main"), 0);
-	glUniform1i(glGetUniformLocation(sprog_dlight, "tex_lightmap"), 1);
-	glUniform1f(glGetUniformLocation(sprog_dlight, "distortion_angle"), fmod(realtime, M_PI*2.0));
-	glUniform1f(glGetUniformLocation(sprog_dlight, "distortion_strength"), 8.0f);
-	glUniform4f(glGetUniformLocation(sprog_dlight, "light_scale"),
+
+	glUniformMatrix4fv(sprog_dlight_uniforms.mtx_proj, 1, GL_FALSE, mat_proj_3d);
+	glUniformMatrix4fv(sprog_dlight_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
+	glUniform1i(sprog_dlight_uniforms.tex_main, 0);
+	glUniform1i(sprog_dlight_uniforms.tex_lightmap, 1);
+	glUniform1f(sprog_dlight_uniforms.distortion_angle, fmod(realtime, M_PI*2.0));
+	glUniform1f(sprog_dlight_uniforms.distortion_strength, 8.0f);
+	glUniform4f(sprog_dlight_uniforms.light_scale,
 		d_lightstylevalue[s->styles[0]]/256.0f,
 		d_lightstylevalue[s->styles[1]]/256.0f,
 		d_lightstylevalue[s->styles[2]]/256.0f,
 		d_lightstylevalue[s->styles[3]]/256.0f);
-	glBegin (GL_TRIANGLE_FAN);
-	v = p->verts[0];
-	for (i=0 ; i<p->numverts ; i++, v+= VERTEXSIZE)
-	{
-		glMultiTexCoord2f (GL_TEXTURE0, v[3], v[4]);
-		glMultiTexCoord2f (GL_TEXTURE1, v[5], v[6]);
-		glVertex3fv (v);
-	}
-	glEnd ();
+
+	glVertexAttribPointer(sprog_dlight_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, sizeof(float)*VERTEXSIZE, &p->verts[0][0]);
+	glEnableVertexAttribArray(sprog_dlight_attribs.i_vertex);
+	glVertexAttribPointer(sprog_dlight_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, sizeof(float)*VERTEXSIZE, &p->verts[0][3]);
+	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_main);
+	glVertexAttribPointer(sprog_dlight_attribs.i_tc_lightmap, 2, GL_FLOAT, GL_FALSE, sizeof(float)*VERTEXSIZE, &p->verts[0][5]);
+	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_lightmap);
+
+	glDrawArrays(GL_TRIANGLE_FAN, 0, p->numverts);
+
+	glDisableVertexAttribArray(sprog_dlight_attribs.i_tc_lightmap);
+	glDisableVertexAttribArray(sprog_dlight_attribs.i_tc_main);
+	glDisableVertexAttribArray(sprog_dlight_attribs.i_vertex);
+
 	GLSL_DefaultShader();
+
 }
 
 

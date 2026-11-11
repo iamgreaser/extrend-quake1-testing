@@ -22,6 +22,8 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "quakedef.h"
 #include "r_local.h"
 
+float mat_proj_3d[16];
+
 extern void R_DrawBrushModel (entity_t *e);
 extern void R_DrawWaterSurfaces (void);
 extern void R_DrawWorld (void);
@@ -876,7 +878,6 @@ void MYgluPerspective( GLdouble fovy, GLdouble aspect,
 		     GLdouble zNear, GLdouble zFar )
 {
    GLdouble xmin, xmax, ymin, ymax;
-   float pmat[16];
 
    ymax = zNear * tan( fovy * M_PI / 360.0 );
    ymin = -ymax;
@@ -886,26 +887,26 @@ void MYgluPerspective( GLdouble fovy, GLdouble aspect,
 
    // Handle as per glFrustum() defined in the OpenGL 1.0 specification
    //glFrustum( xmin, xmax, ymin, ymax, zNear, zFar );
-   pmat[(0*4)+0] = (2.0f*zNear)/(xmax-xmin);
-   pmat[(1*4)+0] = 0.0f;
-   pmat[(2*4)+0] = (xmax+xmin)/(xmax-xmin);
-   pmat[(3*4)+0] = 0.0f;
+   mat_proj_3d[(0*4)+0] = (2.0f*zNear)/(xmax-xmin);
+   mat_proj_3d[(1*4)+0] = 0.0f;
+   mat_proj_3d[(2*4)+0] = (xmax+xmin)/(xmax-xmin);
+   mat_proj_3d[(3*4)+0] = 0.0f;
 
-   pmat[(0*4)+1] = 0.0f;
-   pmat[(1*4)+1] = (2.0f*zNear)/(ymax-ymin);
-   pmat[(2*4)+1] = (ymax+ymin)/(ymax-ymin);
-   pmat[(3*4)+1] = 0.0f;
+   mat_proj_3d[(0*4)+1] = 0.0f;
+   mat_proj_3d[(1*4)+1] = (2.0f*zNear)/(ymax-ymin);
+   mat_proj_3d[(2*4)+1] = (ymax+ymin)/(ymax-ymin);
+   mat_proj_3d[(3*4)+1] = 0.0f;
 
-   pmat[(0*4)+2] = 0.0f;
-   pmat[(1*4)+2] = 0.0f;
-   pmat[(2*4)+2] = -((zFar+zNear)/(zFar-zNear));
-   pmat[(3*4)+2] = -((2.0f*zFar*zNear)/(zFar-zNear));
+   mat_proj_3d[(0*4)+2] = 0.0f;
+   mat_proj_3d[(1*4)+2] = 0.0f;
+   mat_proj_3d[(2*4)+2] = -((zFar+zNear)/(zFar-zNear));
+   mat_proj_3d[(3*4)+2] = -((2.0f*zFar*zNear)/(zFar-zNear));
 
-   pmat[(0*4)+3] = 0.0f;
-   pmat[(1*4)+3] = 0.0f;
-   pmat[(2*4)+3] = -1.0f;
-   pmat[(3*4)+3] = 0.0f;
-   glLoadMatrixf(pmat);
+   mat_proj_3d[(0*4)+3] = 0.0f;
+   mat_proj_3d[(1*4)+3] = 0.0f;
+   mat_proj_3d[(2*4)+3] = -1.0f;
+   mat_proj_3d[(3*4)+3] = 0.0f;
+   glLoadMatrixf(mat_proj_3d);
 }
 
 

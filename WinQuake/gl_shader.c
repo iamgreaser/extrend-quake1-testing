@@ -10,6 +10,12 @@ struct sprog_dlight_uniforms_s sprog_dlight_uniforms;
 GLuint kludge_vao_dlight = 0;
 GLuint kludge_vbo_dlight = 0;
 
+GLenum sprog_water;
+struct sprog_water_attribs_s sprog_water_attribs;
+struct sprog_water_uniforms_s sprog_water_uniforms;
+GLuint kludge_vao_water = 0;
+GLuint kludge_vbo_water = 0;
+
 GLenum sprog_sky;
 struct sprog_sky_attribs_s sprog_sky_attribs;
 struct sprog_sky_uniforms_s sprog_sky_uniforms;
@@ -99,6 +105,56 @@ void GLSL_Init(void) {
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_vertex);
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_main);
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_lightmap);
+
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindVertexArray(0);
+
+	sprog_water = GLSL_CreateShaderProgram(
+		"water",
+	// Vertex
+		"#version 150\n"
+		"uniform mat4 mtx_proj;\n"
+		"uniform mat4 mtx_mv;\n"
+		"uniform float distortion_angle;\n"
+		"in vec4 i_vertex;\n"
+		"in vec2 i_tc_main;\n"
+		"out vec2 v_tc_main;\n"
+		"void main() {\n"
+		"  vec2 tc = i_tc_main;\n"
+		"  tc += vec2(\n"
+		"    sin(tc.y*0.125+distortion_angle),\n"
+		"    sin(tc.x*0.125+distortion_angle))*8.0;\n"
+		"  tc /= 64.0;\n"
+		"  gl_Position = mtx_proj * mtx_mv * i_vertex;\n"
+		"  v_tc_main = tc;\n"
+		"}\n"
+		,
+	// Fragment
+		"#version 150\n"
+		"uniform sampler2D tex_main;\n"
+		"in vec2 v_tc_main;\n"
+		"void main() {\n"
+		"  vec4 t_main = texture2D(tex_main, v_tc_main);\n"
+		"  gl_FragColor = t_main;\n"
+		"}\n"
+		);
+
+	sprog_water_attribs.i_vertex = glGetAttribLocation(sprog_water, "i_vertex");
+	sprog_water_attribs.i_tc_main = glGetAttribLocation(sprog_water, "i_tc_main");
+
+	sprog_water_uniforms.mtx_proj = glGetUniformLocation(sprog_water, "mtx_proj");
+	sprog_water_uniforms.mtx_mv = glGetUniformLocation(sprog_water, "mtx_mv");
+	sprog_water_uniforms.distortion_angle = glGetUniformLocation(sprog_water, "distortion_angle");
+	sprog_water_uniforms.tex_main = glGetUniformLocation(sprog_water, "tex_main");
+
+	glGenVertexArrays(1, &kludge_vao_water);
+	glGenBuffers(1, &kludge_vbo_water);
+	glBindVertexArray(kludge_vao_water);
+	glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_water);
+	glVertexAttribPointer(sprog_water_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, sizeof(float)*VERTEXSIZE, (void *)(sizeof(float)*0));
+	glVertexAttribPointer(sprog_water_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, sizeof(float)*VERTEXSIZE, (void *)(sizeof(float)*3));
+	glEnableVertexAttribArray(sprog_water_attribs.i_vertex);
+	glEnableVertexAttribArray(sprog_water_attribs.i_tc_main);
 
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);

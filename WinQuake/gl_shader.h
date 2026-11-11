@@ -19,6 +19,19 @@ extern struct sprog_dlight_uniforms_s {
 	GLint light_scale;
 } sprog_dlight_uniforms;
 
+extern GLenum sprog_water;
+extern struct sprog_water_attribs_s {
+	GLint i_vertex;
+	GLint i_tc_main;
+} sprog_water_attribs;
+extern struct sprog_water_uniforms_s {
+	GLint mtx_proj;
+	GLint mtx_mv;
+	GLint distortion_angle;
+	GLint tex_main;
+	GLint light_scale;
+} sprog_water_uniforms;
+
 extern GLenum sprog_sky;
 extern struct sprog_sky_attribs_s {
 	GLint i_vertex;

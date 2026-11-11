@@ -21,6 +21,8 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include "quakedef.h"
 
+extern GLuint kludge_vao_water;
+extern GLuint kludge_vbo_water;
 extern GLuint kludge_vao_sky;
 extern GLuint kludge_vbo_sky;
 
@@ -179,14 +181,6 @@ void GL_SubdivideSurface (msurface_t *fa)
 //=========================================================
 
 
-
-// speed up sin calculations - Ed
-float	turbsin[] =
-{
-	#include "gl_warp_sin.h"
-};
-#define TURBSCALE (256.0 / (2 * M_PI))
-
 /*
 =============
 EmitWaterPolys
@@ -197,30 +191,27 @@ Does a water warp on the pre-fragmented glpoly_t chain
 void EmitWaterPolys (msurface_t *fa)
 {
 	glpoly_t	*p;
-	float		*v;
-	int			i;
-	float		s, t, os, ot;
 
+	glBindVertexArray(kludge_vao_water);
+
+	GLSL_UseShader(sprog_water);
+
+	glUniformMatrix4fv(sprog_water_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
+	glUniformMatrix4fv(sprog_water_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
+	glUniform1i(sprog_water_uniforms.tex_main, 0);
+	glUniform1f(sprog_water_uniforms.distortion_angle, realtime);
 
 	for (p=fa->polys ; p ; p=p->next)
 	{
-		glBegin (GL_TRIANGLE_FAN);
-		for (i=0,v=p->verts[0] ; i<p->numverts ; i++, v+=VERTEXSIZE)
-		{
-			os = v[3];
-			ot = v[4];
-
-			s = os + turbsin[(int)((ot*0.125+realtime) * TURBSCALE) & 255];
-			s *= (1.0/64);
-
-			t = ot + turbsin[(int)((os*0.125+realtime) * TURBSCALE) & 255];
-			t *= (1.0/64);
-
-			glTexCoord2f (s, t);
-			glVertex3fv (v);
-		}
-		glEnd ();
+		glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_water);
+		glBufferData(GL_ARRAY_BUFFER, sizeof(float)*VERTEXSIZE*p->numverts, &p->verts[0], GL_STREAM_DRAW);
+		glDrawArrays(GL_TRIANGLE_FAN, 0, p->numverts);
 	}
+
+	GLSL_DefaultShader();
+
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindVertexArray(0);
 }
 
 
@@ -234,11 +225,6 @@ EmitSkyPolys
 void EmitSkyPolys (msurface_t *fa)
 {
 	glpoly_t	*p;
-	float		*v;
-	int			i;
-	float	s, t;
-	vec3_t	dir;
-	float	length;
 	int	tex_main[2] = {0, 1};
 
 	glBindVertexArray(kludge_vao_sky);

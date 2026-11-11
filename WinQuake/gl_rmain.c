@@ -192,7 +192,6 @@ R_DrawSpriteModel
 */
 void R_DrawSpriteModel (entity_t *e)
 {
-	vec3_t	point;
 	mspriteframe_t	*frame;
 	float		*up, *right;
 	vec3_t		v_forward, v_right, v_up;
@@ -217,32 +216,37 @@ void R_DrawSpriteModel (entity_t *e)
 
 	glColor3f (1,1,1);
 
+	glEnable (GL_ALPHA_TEST);
+
+	glBindVertexArray(vao_3dtex);
+
+	GLSL_UseShader(sprog_3dtex);
+
 	glBindTexture(GL_TEXTURE_2D, frame->gl_texturenum);
 
-	glEnable (GL_ALPHA_TEST);
-	glBegin (GL_QUADS);
+	glUniformMatrix4fv(sprog_3dtex_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
+	glUniformMatrix4fv(sprog_3dtex_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
+	glUniform1i(sprog_dlight_uniforms.tex_main, 0);
 
-	glTexCoord2f (0, 1);
-	VectorMA (e->origin, frame->down, up, point);
-	VectorMA (point, frame->left, right, point);
-	glVertex3fv (point);
+	va_3dtex[0][3] = 0.0f; va_3dtex[0][4] = 1.0f;
+	VectorMA (e->origin, frame->down, up, &va_3dtex[0][0]);
+	VectorMA (&va_3dtex[0][0], frame->left, right, &va_3dtex[0][0]);
+	va_3dtex[1][3] = 0.0f; va_3dtex[1][4] = 0.0f;
+	VectorMA (e->origin, frame->up, up, &va_3dtex[1][0]);
+	VectorMA (&va_3dtex[1][0], frame->left, right, &va_3dtex[1][0]);
+	va_3dtex[2][3] = 1.0f; va_3dtex[2][4] = 1.0f;
+	VectorMA (e->origin, frame->down, up, &va_3dtex[2][0]);
+	VectorMA (&va_3dtex[2][0], frame->right, right, &va_3dtex[2][0]);
+	va_3dtex[3][3] = 1.0f; va_3dtex[3][4] = 0.0f;
+	VectorMA (e->origin, frame->up, up, &va_3dtex[3][0]);
+	VectorMA (&va_3dtex[3][0], frame->right, right, &va_3dtex[3][0]);
+	glBindBuffer(GL_ARRAY_BUFFER, vbo_3dtex);
+	glBufferData(GL_ARRAY_BUFFER, sizeof(va_3dtex), &va_3dtex[0][0], GL_STREAM_DRAW);
+	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 
-	glTexCoord2f (0, 0);
-	VectorMA (e->origin, frame->up, up, point);
-	VectorMA (point, frame->left, right, point);
-	glVertex3fv (point);
-
-	glTexCoord2f (1, 0);
-	VectorMA (e->origin, frame->up, up, point);
-	VectorMA (point, frame->right, right, point);
-	glVertex3fv (point);
-
-	glTexCoord2f (1, 1);
-	VectorMA (e->origin, frame->down, up, point);
-	VectorMA (point, frame->right, right, point);
-	glVertex3fv (point);
-	
-	glEnd ();
+	GLSL_DefaultShader();
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindVertexArray(0);
 
 	glDisable (GL_ALPHA_TEST);
 }

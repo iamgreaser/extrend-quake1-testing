@@ -17,6 +17,13 @@ GLuint vao_2dtex = 0;
 GLuint vbo_2dtex = 0;
 float va_2dtex[4][4];
 
+GLenum sprog_3dtex;
+struct sprog_3dtex_attribs_s sprog_3dtex_attribs;
+struct sprog_3dtex_uniforms_s sprog_3dtex_uniforms;
+GLuint vao_3dtex = 0;
+GLuint vbo_3dtex = 0;
+float va_3dtex[4][5];
+
 GLenum sprog_2dflat;
 struct sprog_2dflat_attribs_s sprog_2dflat_attribs;
 struct sprog_2dflat_uniforms_s sprog_2dflat_uniforms;
@@ -118,16 +125,6 @@ void GLSL_Init(void) {
 		"}\n"
 		);
 
-	extern struct sprog_2dtex_attribs_s {
-		GLint i_vertex;
-		GLint i_tc;
-	} sprog_2dtex_attribs;
-	extern struct sprog_2dtex_uniforms_s {
-		GLint mtx_proj;
-		GLint tex_main;
-		GLint color;
-	} sprog_2dtex_uniforms;
-
 	sprog_2dtex_attribs.i_vertex = glGetAttribLocation(sprog_2dtex, "i_vertex");
 	sprog_2dtex_attribs.i_tc = glGetAttribLocation(sprog_2dtex, "i_tc");
 
@@ -143,6 +140,51 @@ void GLSL_Init(void) {
 	glVertexAttribPointer(sprog_2dtex_attribs.i_tc, 2, GL_FLOAT, GL_FALSE, sizeof(va_2dtex[0]), (void *)(sizeof(float)*2));
 	glEnableVertexAttribArray(sprog_2dtex_attribs.i_vertex);
 	glEnableVertexAttribArray(sprog_2dtex_attribs.i_tc);
+
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindVertexArray(0);
+
+	sprog_3dtex = GLSL_CreateShaderProgram(
+		"3dtex",
+	// Vertex
+		"#version 150\n"
+		"uniform mat4 mtx_proj;\n"
+		"uniform mat4 mtx_mv;\n"
+		"in vec4 i_vertex;\n"
+		"in vec2 i_tc;\n"
+		"out vec4 v_vertex;\n"
+		"out vec2 v_tc;\n"
+		"void main() {\n"
+		"  gl_Position = mtx_proj * mtx_mv * i_vertex;\n"
+		"  v_tc = i_tc;\n"
+		"}\n"
+		,
+	// Fragment
+		"#version 150\n"
+		"uniform sampler2D tex_main;\n"
+		"in vec4 v_vertex;\n"
+		"in vec2 v_tc;\n"
+		"void main() {\n"
+		"  vec4 t_main = texture2D(tex_main, v_tc);\n"
+		"  gl_FragColor = t_main;\n"
+		"}\n"
+		);
+
+	sprog_3dtex_attribs.i_vertex = glGetAttribLocation(sprog_3dtex, "i_vertex");
+	sprog_3dtex_attribs.i_tc = glGetAttribLocation(sprog_3dtex, "i_tc");
+
+	sprog_3dtex_uniforms.mtx_proj = glGetUniformLocation(sprog_3dtex, "mtx_proj");
+	sprog_3dtex_uniforms.mtx_mv = glGetUniformLocation(sprog_3dtex, "mtx_mv");
+	sprog_3dtex_uniforms.tex_main = glGetUniformLocation(sprog_3dtex, "tex_main");
+
+	glGenVertexArrays(1, &vao_3dtex);
+	glGenBuffers(1, &vbo_3dtex);
+	glBindVertexArray(vao_3dtex);
+	glBindBuffer(GL_ARRAY_BUFFER, vbo_3dtex);
+	glVertexAttribPointer(sprog_3dtex_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, sizeof(va_3dtex[0]), (void *)(sizeof(float)*0));
+	glVertexAttribPointer(sprog_3dtex_attribs.i_tc, 2, GL_FLOAT, GL_FALSE, sizeof(va_3dtex[0]), (void *)(sizeof(float)*3));
+	glEnableVertexAttribArray(sprog_3dtex_attribs.i_vertex);
+	glEnableVertexAttribArray(sprog_3dtex_attribs.i_tc);
 
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
@@ -166,14 +208,6 @@ void GLSL_Init(void) {
 		"  gl_FragColor = color;\n"
 		"}\n"
 		);
-
-	extern struct sprog_2dflat_attribs_s {
-		GLint i_vertex;
-	} sprog_2dflat_attribs;
-	extern struct sprog_2dflat_uniforms_s {
-		GLint mtx_proj;
-		GLint color;
-	} sprog_2dflat_uniforms;
 
 	sprog_2dflat_attribs.i_vertex = glGetAttribLocation(sprog_2dflat, "i_vertex");
 

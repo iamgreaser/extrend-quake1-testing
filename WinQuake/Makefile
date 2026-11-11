@@ -146,7 +146,8 @@ GLQUAKE_OBJS= \
 	$(BUILDDIR)/glquake/snd_mix.o \
 	$(BUILDDIR)/glquake/snd_linux.o \
 	\
-	$(BUILDDIR)/glquake/glad.o \
+	$(BUILDDIR)/glquake/glad_gl.o \
+	$(BUILDDIR)/glquake/glad_glx.o \
 	#
 
 GLX_OBJS=$(BUILDDIR)/glquake/gl_vidlinuxglx.o
@@ -154,7 +155,10 @@ GLX_OBJS=$(BUILDDIR)/glquake/gl_vidlinuxglx.o
 $(BUILDDIR)/bin/glquake.glx : $(GLQUAKE_OBJS) $(GLX_OBJS)
 	$(CC) $(CFLAGS) -o $@ $(GLQUAKE_OBJS) $(GLX_OBJS) $(GLLDFLAGS) $(LDFLAGS)
 
-$(BUILDDIR)/glquake/glad.o :      $(MOUNT_DIR)/glad/src/gl.c
+$(BUILDDIR)/glquake/glad_gl.o :      $(MOUNT_DIR)/glad/src/gl.c
+	$(DO_GL_CC)
+
+$(BUILDDIR)/glquake/glad_glx.o :      $(MOUNT_DIR)/glad/src/glx.c
 	$(DO_GL_CC)
 
 $(BUILDDIR)/glquake/cl_demo.o :      $(MOUNT_DIR)/cl_demo.c

@@ -27,11 +27,14 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include <dlfcn.h>
 
-#include "quakedef.h"
+#include <glad/gl.h>
+#include <glad/glx.h>
 
 #include <X11/X.h>
 #include <X11/keysym.h>
 #include <X11/cursorfont.h>
+
+#include "quakedef.h"
 
 // DGA is bitrotten, don't use it --GM
 //include <X11/extensions/xf86dga.h>
@@ -514,7 +517,7 @@ GL_Init
 void GL_Init (void)
 {
 	// Assuming GLX 1.4
-	if (!gladLoadGL((void *)glXGetProcAddress)) {
+	if (!gladLoaderLoadGL()) {
 		Sys_Error("could not initialise the GLAD OpenGL extension loader\n");
 	}
 
@@ -612,12 +615,21 @@ void VID_Init(unsigned char *palette)
 {
 	int i;
 	int attrib[] = {
-		GLX_RGBA,
+		GLX_RENDER_TYPE, GLX_RGBA_BIT,
 		GLX_RED_SIZE, 1,
 		GLX_GREEN_SIZE, 1,
 		GLX_BLUE_SIZE, 1,
-		GLX_DOUBLEBUFFER,
+		GLX_DOUBLEBUFFER, True,
 		GLX_DEPTH_SIZE, 1,
+		None
+	};
+	int ctx_attribs[] = {
+		GLX_CONTEXT_MAJOR_VERSION_ARB, 3,
+		GLX_CONTEXT_MINOR_VERSION_ARB, 0,
+		//GLX_CONTEXT_FLAGS_ARB, 0,
+		GLX_CONTEXT_PROFILE_MASK_ARB,
+			GLX_CONTEXT_COMPATIBILITY_PROFILE_BIT_ARB,
+			//GLX_CONTEXT_CORE_PROFILE_BIT_ARB,
 		None
 	};
 	char	gldir[MAX_OSPATH];
@@ -625,7 +637,9 @@ void VID_Init(unsigned char *palette)
 	XSetWindowAttributes attr;
 	unsigned long mask;
 	Window root;
-	XVisualInfo *visinfo;
+	int glxfbconfig_count = 0;
+	//XVisualInfo *visinfo;
+	GLXFBConfig *glxfbconfig;
 	qboolean fullscreen = true;
 	int MajorVersion, MinorVersion;
 	int actualWidth, actualHeight;
@@ -687,9 +701,20 @@ void VID_Init(unsigned char *palette)
 	//	vidmode_ext = true;
 	//}
 
-	visinfo = glXChooseVisual(dpy, scrnum, attrib);
-	if (!visinfo) {
-		fprintf(stderr, "qkHack: Error couldn't get an RGB, Double-buffered, Depth visual\n");
+	// Assuming GLX 1.4
+	if (!gladLoaderLoadGLX(dpy, scrnum)) {
+		Sys_Error("could not initialise the GLAD OpenGL extension loader\n");
+	}
+
+	//visinfo = glXChooseVisual(dpy, scrnum, attrib);
+	//if (!visinfo) {
+	//	fprintf(stderr, "qkHack: Error couldn't get an RGB, Double-buffered, Depth visual\n");
+	//	exit(1);
+	//}
+
+	glxfbconfig = glXChooseFBConfig(dpy, scrnum, attrib, &glxfbconfig_count);
+	if (glxfbconfig == NULL || glxfbconfig_count < 1) {
+		fprintf(stderr, "Error couldn't get a suitable GLXFBConfig\n");
 		exit(1);
 	}
 
@@ -738,7 +763,7 @@ void VID_Init(unsigned char *palette)
 	/* window attributes */
 	attr.background_pixel = 0;
 	attr.border_pixel = 0;
-	attr.colormap = XCreateColormap(dpy, root, visinfo->visual, AllocNone);
+	attr.colormap = XCreateColormap(dpy, root, DefaultVisual(dpy, scrnum), AllocNone);
 	attr.event_mask = X_MASK;
 	if (vidmode_active) {
 		mask = CWBackPixel | CWColormap | CWSaveUnder | CWBackingStore | 
@@ -750,8 +775,8 @@ void VID_Init(unsigned char *palette)
 		mask = CWBackPixel | CWBorderPixel | CWColormap | CWEventMask;
 
 	win = XCreateWindow(dpy, root, 0, 0, width, height,
-						0, visinfo->depth, InputOutput,
-						visinfo->visual, mask, &attr);
+						0, DefaultDepth(dpy, scrnum), InputOutput,
+						DefaultVisual(dpy, scrnum), mask, &attr);
 	XMapWindow(dpy, win);
 
 	if (vidmode_active) {
@@ -765,7 +790,7 @@ void VID_Init(unsigned char *palette)
 
 	XFlush(dpy);
 
-	ctx = glXCreateContext(dpy, visinfo, NULL, True);
+	ctx = glXCreateContextAttribsARB(dpy, glxfbconfig[0], NULL, True, ctx_attribs);
 
 	glXMakeCurrent(dpy, win, ctx);
 

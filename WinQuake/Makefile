@@ -113,7 +113,6 @@ GLQUAKE_OBJS= \
 	$(BUILDDIR)/glquake/gl_rsurf.o \
 	$(BUILDDIR)/glquake/gl_screen.o \
 	$(BUILDDIR)/glquake/gl_shader.o \
-	$(BUILDDIR)/glquake/gl_test.o \
 	$(BUILDDIR)/glquake/gl_warp.o \
 	\
 	$(BUILDDIR)/glquake/host.o \

@@ -168,7 +168,7 @@ void R_DrawSequentialPoly (msurface_t *s)
 	// normal lightmaped poly
 	//
 
-	if (! (s->flags & (SURF_DRAWSKY|SURF_DRAWTURB|SURF_UNDERWATER) ) )
+	if (! (s->flags & (SURF_DRAWSKY|SURF_DRAWTURB) ) )
 	{
 		p = s->polys;
 
@@ -190,7 +190,8 @@ void R_DrawSequentialPoly (msurface_t *s)
 		glUniformMatrix4fv(sprog_dlight_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
 		glUniform1i(sprog_dlight_uniforms.tex_main, 0);
 		glUniform1i(sprog_dlight_uniforms.tex_lightmap, 1);
-		glUniform1f(sprog_dlight_uniforms.distortion_strength, 0.0f);
+		glUniform1f(sprog_dlight_uniforms.distortion_angle, fmod(realtime, M_PI*2.0));
+		glUniform1f(sprog_dlight_uniforms.distortion_strength, s->flags & SURF_UNDERWATER ? 8.0f : 0.0f);
 		glUniform4f(sprog_dlight_uniforms.light_scale,
 			d_lightstylevalue[s->styles[0]]/256.0f,
 			d_lightstylevalue[s->styles[1]]/256.0f,
@@ -240,42 +241,6 @@ void R_DrawSequentialPoly (msurface_t *s)
 		glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
 		return;
 	}
-
-	//
-	// underwater warped with lightmap
-	//
-	p = s->polys;
-
-	t = R_TextureAnimation (s->texinfo->texture);
-
-	glBindVertexArray(vao_dlight);
-	glBindBuffer(GL_ARRAY_BUFFER, vbo_dlight);
-
-	glActiveTexture(GL_TEXTURE0 + 1);
-	glBindTexture(GL_TEXTURE_2D, lightmap_atlas.gltex);
-	glActiveTexture(GL_TEXTURE0 + 0);
-	glBindTexture(GL_TEXTURE_2D, t->gl_texturenum);
-
-	GLSL_UseShader(sprog_dlight);
-
-	glUniformMatrix4fv(sprog_dlight_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
-	glUniformMatrix4fv(sprog_dlight_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
-	glUniform1i(sprog_dlight_uniforms.tex_main, 0);
-	glUniform1i(sprog_dlight_uniforms.tex_lightmap, 1);
-	glUniform1f(sprog_dlight_uniforms.distortion_angle, fmod(realtime, M_PI*2.0));
-	glUniform1f(sprog_dlight_uniforms.distortion_strength, 8.0f);
-	glUniform4f(sprog_dlight_uniforms.light_scale,
-		d_lightstylevalue[s->styles[0]]/256.0f,
-		d_lightstylevalue[s->styles[1]]/256.0f,
-		d_lightstylevalue[s->styles[2]]/256.0f,
-		d_lightstylevalue[s->styles[3]]/256.0f);
-
-	glDrawArrays(GL_TRIANGLE_FAN, p->firstvert, p->numverts);
-
-	GLSL_DefaultShader();
-
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
-	glBindVertexArray(0);
 }
 
 

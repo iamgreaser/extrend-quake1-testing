@@ -276,9 +276,10 @@ void R_DrawSkyChain (msurface_t *s)
 
 	glActiveTexture(GL_TEXTURE0 + 1);
 	glBindTexture(GL_TEXTURE_2D, alphaskytexture);
+	glEnable(GL_TEXTURE_2D);
+	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_DECAL);
 	glActiveTexture(GL_TEXTURE0 + 0);
 	glBindTexture(GL_TEXTURE_2D, solidskytexture);
-	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_DECAL);
 	speedscale[0] = realtime*8;
 	speedscale[0] -= (int)speedscale[0] & ~127 ;
 	speedscale[1] = realtime*16;
@@ -287,7 +288,10 @@ void R_DrawSkyChain (msurface_t *s)
 	for (fa=s ; fa ; fa=fa->texturechain)
 		EmitSkyPolys (fa);
 
+	glActiveTexture(GL_TEXTURE0 + 1);
 	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
+	glDisable(GL_TEXTURE_2D);
+	glActiveTexture(GL_TEXTURE0 + 0);
 }
 
 /*

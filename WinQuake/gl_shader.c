@@ -2,14 +2,20 @@
 
 #include "quakedef.h"
 
+GLuint GLSL_CreateShaderProgram(const char *name, const char *v_code, const char *f_code);
+
 GLenum sprog_dlight;
 struct sprog_dlight_attribs_s sprog_dlight_attribs;
 struct sprog_dlight_uniforms_s sprog_dlight_uniforms;
-
-GLuint GLSL_CreateShaderProgram(const char *name, const char *v_code, const char *f_code);
-
 GLuint kludge_vao_dlight = 0;
 GLuint kludge_vbo_dlight = 0;
+
+GLenum sprog_2dtex;
+struct sprog_2dtex_attribs_s sprog_2dtex_attribs;
+struct sprog_2dtex_uniforms_s sprog_2dtex_uniforms;
+GLuint vao_2dtex = 0;
+GLuint vbo_2dtex = 0;
+float va_2dtex[4][4];
 
 // forcing GL 3.2+ shaders for now to avoid deprecated crap
 void GLSL_Init(void) {
@@ -75,6 +81,61 @@ void GLSL_Init(void) {
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_vertex);
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_main);
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_lightmap);
+
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindVertexArray(0);
+
+	sprog_2dtex = GLSL_CreateShaderProgram(
+		"2dtex",
+	// Vertex
+		"#version 150\n"
+		"uniform mat4 mtx_proj;\n"
+		"in vec4 i_vertex;\n"
+		"in vec2 i_tc;\n"
+		"out vec4 v_vertex;\n"
+		"out vec2 v_tc;\n"
+		"void main() {\n"
+		"  gl_Position = mtx_proj * i_vertex;\n"
+		"  v_tc = i_tc;\n"
+		"}\n"
+		,
+	// Fragment
+		"#version 150\n"
+		"uniform sampler2D tex_main;\n"
+		"uniform vec4 color;\n"
+		"in vec4 v_vertex;\n"
+		"in vec2 v_tc;\n"
+		"void main() {\n"
+		"  vec4 t_main = texture2D(tex_main, v_tc);\n"
+		"  gl_FragColor = t_main * color;\n"
+		"}\n"
+		);
+
+	extern struct sprog_2dtex_attribs_s {
+		GLint i_vertex;
+		GLint i_tc;
+	} sprog_2dtex_attribs;
+	extern struct sprog_2dtex_uniforms_s {
+		GLint mtx_proj;
+		GLint tex_main;
+		GLint color;
+	} sprog_2dtex_uniforms;
+
+	sprog_2dtex_attribs.i_vertex = glGetAttribLocation(sprog_2dtex, "i_vertex");
+	sprog_2dtex_attribs.i_tc = glGetAttribLocation(sprog_2dtex, "i_tc");
+
+	sprog_2dtex_uniforms.mtx_proj = glGetUniformLocation(sprog_2dtex, "mtx_proj");
+	sprog_2dtex_uniforms.tex_main = glGetUniformLocation(sprog_2dtex, "tex_main");
+	sprog_2dtex_uniforms.color = glGetUniformLocation(sprog_2dtex, "color");
+
+	glGenVertexArrays(1, &vao_2dtex);
+	glGenBuffers(1, &vbo_2dtex);
+	glBindVertexArray(vao_2dtex);
+	glBindBuffer(GL_ARRAY_BUFFER, vbo_2dtex);
+	glVertexAttribPointer(sprog_2dtex_attribs.i_vertex, 2, GL_FLOAT, GL_FALSE, sizeof(va_2dtex[0]), (void *)(sizeof(float)*0));
+	glVertexAttribPointer(sprog_2dtex_attribs.i_tc, 2, GL_FLOAT, GL_FALSE, sizeof(va_2dtex[0]), (void *)(sizeof(float)*2));
+	glEnableVertexAttribArray(sprog_2dtex_attribs.i_vertex);
+	glEnableVertexAttribArray(sprog_2dtex_attribs.i_tc);
 
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);

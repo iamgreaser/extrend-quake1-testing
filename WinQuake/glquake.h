@@ -262,3 +262,17 @@ extern struct sprog_dlight_uniforms_s {
 	GLint tex_lightmap;
 	GLint light_scale;
 } sprog_dlight_uniforms;
+
+extern GLenum sprog_2dtex;
+extern struct sprog_2dtex_attribs_s {
+	GLint i_vertex;
+	GLint i_tc;
+} sprog_2dtex_attribs;
+extern struct sprog_2dtex_uniforms_s {
+	GLint mtx_proj;
+	GLint tex_main;
+	GLint color;
+} sprog_2dtex_uniforms;
+extern GLuint vao_2dtex;
+extern GLuint vbo_2dtex;
+extern float va_2dtex[4][4];

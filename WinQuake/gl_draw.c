@@ -474,18 +474,27 @@ void Draw_Character (int x, int y, int num)
 	fcol = col*0.0625;
 	size = 0.0625;
 
+	glBindVertexArray(vao_2dtex);
+	glBindBuffer(GL_ARRAY_BUFFER, vbo_2dtex);
+	glBufferData(GL_ARRAY_BUFFER, sizeof(va_2dtex), &va_2dtex[0][0], GL_STREAM_DRAW);
+
 	GL_Bind (char_texture);
 
-	glBegin (GL_QUADS);
-	glTexCoord2f (fcol, frow);
-	glVertex2f (x, y);
-	glTexCoord2f (fcol + size, frow);
-	glVertex2f (x+8, y);
-	glTexCoord2f (fcol + size, frow + size);
-	glVertex2f (x+8, y+8);
-	glTexCoord2f (fcol, frow + size);
-	glVertex2f (x, y+8);
-	glEnd ();
+	GLSL_UseShader(sprog_2dtex);
+
+	glUniformMatrix4fv(sprog_2dtex_uniforms.mtx_proj, 1, GL_FALSE, r_proj_2d_matrix);
+	glUniform1i(sprog_2dtex_uniforms.tex_main, 0);
+	glUniform4f(sprog_2dtex_uniforms.color, 1.0f, 1.0f, 1.0f, 1.0f);
+
+	va_2dtex[0][0] = x; va_2dtex[0][1] = y; va_2dtex[0][2] = fcol; va_2dtex[0][3] = frow;
+	va_2dtex[1][0] = x+8; va_2dtex[1][1] = y; va_2dtex[1][2] = fcol+size; va_2dtex[1][3] = frow;
+	va_2dtex[2][0] = x; va_2dtex[2][1] = y+8; va_2dtex[2][2] = fcol; va_2dtex[2][3] = frow+size;
+	va_2dtex[3][0] = x+8; va_2dtex[3][1] = y+8; va_2dtex[3][2] = fcol+size; va_2dtex[3][3] = frow+size;
+	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+	GLSL_DefaultShader();
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindVertexArray(0);
 }
 
 /*

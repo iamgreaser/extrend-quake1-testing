@@ -462,7 +462,7 @@ void Draw_Character (int x, int y, int num)
 	fcol = col*0.0625;
 	size = 0.0625;
 
-	glBindTexture(GL_TEXTURE_2D, char_texture);
+	glEnable(GL_BLEND);
 
 	glBindVertexArray(vao_2dtex);
 
@@ -484,6 +484,8 @@ void Draw_Character (int x, int y, int num)
 	GLSL_DefaultShader();
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
+
+	glDisable(GL_BLEND);
 }
 
 /*
@@ -529,7 +531,6 @@ void Draw_AlphaPic (int x, int y, qpic_t *pic, float alpha)
 	if (scrap_dirty)
 		Scrap_Upload ();
 	gl = (glpic_t *)pic->data;
-	glDisable(GL_ALPHA_TEST);
 	glEnable (GL_BLEND);
 //	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 //	glCullFace(GL_FRONT);
@@ -559,7 +560,6 @@ void Draw_AlphaPic (int x, int y, qpic_t *pic, float alpha)
 
 	glColor4f (1,1,1,1);
 
-	glEnable(GL_ALPHA_TEST);
 	glDisable (GL_BLEND);
 }
 
@@ -579,6 +579,8 @@ void Draw_Pic (int x, int y, qpic_t *pic)
 	if (scrap_dirty)
 		Scrap_Upload ();
 	gl = (glpic_t *)pic->data;
+
+	glEnable(GL_BLEND);
 
 	glColor4f (1,1,1,1);
 
@@ -604,6 +606,9 @@ void Draw_Pic (int x, int y, qpic_t *pic)
 	GLSL_DefaultShader();
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
+
+	glDisable(GL_BLEND);
+
 }
 
 
@@ -888,8 +893,6 @@ void GL_Set2D (void)
 	glDisable (GL_DEPTH_TEST);
 	glDisable (GL_CULL_FACE);
 	glDisable (GL_BLEND);
-	glEnable (GL_ALPHA_TEST);
-//	glDisable (GL_ALPHA_TEST);
 
 	glColor4f (1,1,1,1);
 }

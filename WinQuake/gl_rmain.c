@@ -216,7 +216,7 @@ void R_DrawSpriteModel (entity_t *e)
 
 	glColor3f (1,1,1);
 
-	glEnable (GL_ALPHA_TEST);
+	glEnable (GL_BLEND);
 
 	glBindVertexArray(vao_3dtex);
 
@@ -248,7 +248,7 @@ void R_DrawSpriteModel (entity_t *e)
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
 
-	glDisable (GL_ALPHA_TEST);
+	glDisable (GL_BLEND);
 }
 
 /*
@@ -664,7 +664,6 @@ void R_PolyBlend (void)
 	if (!v_blend[3])
 		return;
 
-	glDisable (GL_ALPHA_TEST);
 	glEnable (GL_BLEND);
 	glDisable (GL_DEPTH_TEST);
 
@@ -691,7 +690,6 @@ void R_PolyBlend (void)
 
 	glEnable (GL_DEPTH_TEST);
 	glDisable (GL_BLEND);
-	glEnable (GL_ALPHA_TEST);
 }
 
 
@@ -920,7 +918,6 @@ void R_SetupGL (void)
 		glDisable(GL_CULL_FACE);
 
 	glDisable(GL_BLEND);
-	glDisable(GL_ALPHA_TEST);
 	glEnable(GL_DEPTH_TEST);
 }
 

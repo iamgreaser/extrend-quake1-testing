@@ -274,10 +274,10 @@ void R_DrawSkyChain (msurface_t *s)
 {
 	msurface_t	*fa;
 
-	GL_DisableMultitexture();
-	GL_Bind (solidskytexture);
-	GL_EnableMultitexture();
-	GL_Bind (alphaskytexture);
+	glActiveTexture(GL_TEXTURE0 + 1);
+	glBindTexture(GL_TEXTURE_2D, alphaskytexture);
+	glActiveTexture(GL_TEXTURE0 + 0);
+	glBindTexture(GL_TEXTURE_2D, solidskytexture);
 	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_DECAL);
 	speedscale[0] = realtime*8;
 	speedscale[0] -= (int)speedscale[0] & ~127 ;
@@ -288,7 +288,6 @@ void R_DrawSkyChain (msurface_t *s)
 		EmitSkyPolys (fa);
 
 	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
-	GL_DisableMultitexture();
 }
 
 /*
@@ -333,7 +332,7 @@ void R_InitSky (texture_t *mt)
 	if (!solidskytexture) {
 		glGenTextures(1, &solidskytexture);
 	}
-	GL_Bind (solidskytexture );
+	glBindTexture(GL_TEXTURE_2D, solidskytexture );
 	glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA, 128, 128, 0, GL_RGBA, GL_UNSIGNED_BYTE, trans);
 	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -352,7 +351,7 @@ void R_InitSky (texture_t *mt)
 	if (!alphaskytexture) {
 		glGenTextures(1, &alphaskytexture);
 	}
-	GL_Bind(alphaskytexture);
+	glBindTexture(GL_TEXTURE_2D, alphaskytexture);
 	glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA, 128, 128, 0, GL_RGBA, GL_UNSIGNED_BYTE, trans);
 	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);

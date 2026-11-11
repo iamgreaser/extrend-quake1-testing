@@ -23,7 +23,6 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include "quakedef.h"
 
-cvar_t		gl_nobind = {"gl_nobind", "0"};
 cvar_t		gl_max_size = {"gl_max_size", "1024"};
 cvar_t		gl_picmip = {"gl_picmip", "0"};
 
@@ -62,16 +61,6 @@ gltexture_t	gltextures[MAX_GLTEXTURES];
 int			numgltextures;
 
 int GL_LoadPicTexture (qpic_t *pic);
-
-void GL_Bind (int texnum)
-{
-	if (gl_nobind.value)
-		texnum = char_texture;
-	if (currenttexture == texnum)
-		return;
-	currenttexture = texnum;
-	glBindTexture(GL_TEXTURE_2D, texnum);
-}
 
 
 /*
@@ -145,7 +134,7 @@ void Scrap_Upload (void)
 	scrap_uploads++;
 
 	for (texnum=0 ; texnum<MAX_SCRAPS ; texnum++) {
-		GL_Bind(scrap_texnum[texnum]);
+		glBindTexture(GL_TEXTURE_2D, scrap_texnum[texnum]);
 		GL_Upload8 (scrap_texels[texnum], BLOCK_WIDTH, BLOCK_HEIGHT, false, true);
 	}
 	scrap_dirty = false;
@@ -341,7 +330,7 @@ void Draw_TextureMode_f (void)
 	{
 		if (glt->mipmap)
 		{
-			GL_Bind (glt->texnum);
+			glBindTexture(GL_TEXTURE_2D, glt->texnum);
 			glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, gl_filter_min);
 			glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, gl_filter_max);
 		}
@@ -366,7 +355,6 @@ void Draw_Init (void)
 	int		f, fstep;
 
 
-	Cvar_RegisterVariable (&gl_nobind);
 	Cvar_RegisterVariable (&gl_max_size);
 	Cvar_RegisterVariable (&gl_picmip);
 
@@ -474,7 +462,7 @@ void Draw_Character (int x, int y, int num)
 	fcol = col*0.0625;
 	size = 0.0625;
 
-	GL_Bind (char_texture);
+	glBindTexture(GL_TEXTURE_2D, char_texture);
 
 	glBindVertexArray(vao_2dtex);
 
@@ -546,7 +534,7 @@ void Draw_AlphaPic (int x, int y, qpic_t *pic, float alpha)
 //	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 //	glCullFace(GL_FRONT);
 
-	GL_Bind (gl->texnum);
+	glBindTexture(GL_TEXTURE_2D, gl->texnum);
 
 	glBindVertexArray(vao_2dtex);
 
@@ -594,7 +582,7 @@ void Draw_Pic (int x, int y, qpic_t *pic)
 
 	glColor4f (1,1,1,1);
 
-	GL_Bind(gl->texnum);
+	glBindTexture(GL_TEXTURE_2D, gl->texnum);
 
 	glBindVertexArray(vao_2dtex);
 
@@ -654,7 +642,7 @@ void Draw_TransPicTranslate (int x, int y, qpic_t *pic, byte *translation)
 	byte			*src;
 	int				p;
 
-	GL_Bind (translate_texture);
+	glBindTexture(GL_TEXTURE_2D, translate_texture);
 
 	c = pic->width * pic->height;
 
@@ -729,7 +717,7 @@ refresh window.
 void Draw_TileClear (int x, int y, int w, int h)
 {
 	glColor3f (1,1,1);
-	GL_Bind (*(int *)draw_backtile->data);
+	glBindTexture(GL_TEXTURE_2D, *(int *)draw_backtile->data);
 
 	glBindVertexArray(vao_2dtex);
 
@@ -1138,7 +1126,7 @@ int GL_LoadTexture (char *identifier, int width, int height, byte *data, qboolea
 	glt->height = height;
 	glt->mipmap = mipmap;
 
-	GL_Bind(glt->texnum);
+	glBindTexture(GL_TEXTURE_2D, glt->texnum);
 
 	GL_Upload8 (data, width, height, mipmap, alpha);
 
@@ -1156,15 +1144,3 @@ int GL_LoadPicTexture (qpic_t *pic)
 }
 
 /****************************************/
-
-static GLenum oldtarget = GL_TEXTURE0;
-
-void GL_SelectTexture (GLenum target) 
-{
-	glActiveTexture(target);
-	if (target == oldtarget) 
-		return;
-	cnttextures[oldtarget-GL_TEXTURE0] = currenttexture;
-	currenttexture = cnttextures[target-GL_TEXTURE0];
-	oldtarget = target;
-}

@@ -179,8 +179,6 @@ extern	texture_t	*r_notexture_mip;
 extern	int		d_lightstylevalue[256];	// 8.8 fraction of base light value
 
 extern	qboolean	envmap;
-extern	int	currenttexture;
-extern	int	cnttextures[2];
 extern	int	particletexture;
 #define MAX_PLAYERTEXTURES 16
 extern	int	playertextures[MAX_PLAYERTEXTURES];
@@ -223,11 +221,6 @@ extern	const char *gl_version;
 extern	const char *gl_extensions;
 
 void R_TranslatePlayerSkin (int playernum);
-void GL_Bind (int texnum);
-
-// Multitexture
-void GL_DisableMultitexture(void);
-void GL_EnableMultitexture(void);
 
 // Texture atlases
 typedef struct texatlas_s {

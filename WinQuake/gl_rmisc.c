@@ -78,7 +78,7 @@ void R_InitParticleTexture (void)
 	// particle texture
 	//
 	glGenTextures(1, &particletexture);
-    GL_Bind(particletexture);
+    glBindTexture(GL_TEXTURE_2D, particletexture);
 
 	for (x=0 ; x<8 ; x++)
 	{
@@ -232,8 +232,6 @@ void R_TranslatePlayerSkin (int playernum)
 	byte		*inrow;
 	unsigned	frac, fracstep;
 
-	GL_DisableMultitexture();
-
 	top = cl.scores[playernum].colors & 0xf0;
 	bottom = (cl.scores[playernum].colors &15)<<4;
 
@@ -278,7 +276,7 @@ void R_TranslatePlayerSkin (int playernum)
 
 	// because this happens during gameplay, do it fast
 	// instead of sending it through gl_upload 8
-    GL_Bind(playertextures[playernum]);
+	glBindTexture(GL_TEXTURE_2D, playertextures[playernum]);
 
 	scaled_width = gl_max_size.value < 512 ? gl_max_size.value : 512;
 	scaled_height = gl_max_size.value < 256 ? gl_max_size.value : 256;

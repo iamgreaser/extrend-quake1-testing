@@ -150,26 +150,6 @@ extern	float	speedscale[2];		// for top sky and bottom sky
 
 qboolean mtexenabled = false;
 
-void GL_SelectTexture (GLenum target);
-
-void GL_DisableMultitexture(void) 
-{
-	if (!mtexenabled) {
-		return;
-	}
-
-	glDisable(GL_TEXTURE_2D);
-	GL_SelectTexture(GL_TEXTURE0);
-	mtexenabled = false;
-}
-
-void GL_EnableMultitexture(void) 
-{
-	GL_SelectTexture(GL_TEXTURE1);
-	glEnable(GL_TEXTURE_2D);
-	mtexenabled = true;
-}
-
 /*
 ================
 R_DrawSequentialPoly
@@ -201,12 +181,12 @@ void R_DrawSequentialPoly (msurface_t *s)
 		glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_dlight);
 		glBufferData(GL_ARRAY_BUFFER, sizeof(float)*VERTEXSIZE*p->numverts, &p->verts[0], GL_STREAM_DRAW);
 
-		// Binds world to texture env 0
-		GL_SelectTexture(GL_TEXTURE0);
-		GL_Bind (t->gl_texturenum);
 		// Binds lightmap to texenv 1
-		GL_EnableMultitexture(); // Same as SelectTexture (TEXTURE1)
-		GL_Bind (lightmap_atlas.gltex);
+		glActiveTexture(GL_TEXTURE0 + 1);
+		glBindTexture(GL_TEXTURE_2D, lightmap_atlas.gltex);
+		// Binds world to texture env 0
+		glActiveTexture(GL_TEXTURE0 + 0);
+		glBindTexture(GL_TEXTURE_2D, t->gl_texturenum);
 
 		GLSL_UseShader(sprog_dlight);
 
@@ -237,8 +217,7 @@ void R_DrawSequentialPoly (msurface_t *s)
 
 	if (s->flags & SURF_DRAWTURB)
 	{
-		GL_DisableMultitexture();
-		GL_Bind (s->texinfo->texture->gl_texturenum);
+		glBindTexture(GL_TEXTURE_2D, s->texinfo->texture->gl_texturenum);
 		Sys_Error("This shouldn't reach here, probably? (water)");
 		EmitWaterPolys (s);
 		return;
@@ -249,10 +228,10 @@ void R_DrawSequentialPoly (msurface_t *s)
 	//
 	if (s->flags & SURF_DRAWSKY)
 	{
-		GL_DisableMultitexture();
-		GL_Bind (solidskytexture);
-		GL_EnableMultitexture();
-		GL_Bind (alphaskytexture);
+		glActiveTexture(GL_TEXTURE0 + 1);
+		glBindTexture(GL_TEXTURE_2D, alphaskytexture);
+		glActiveTexture(GL_TEXTURE0 + 0);
+		glBindTexture(GL_TEXTURE_2D, solidskytexture);
 		glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_DECAL);
 		speedscale[0] = realtime*8;
 		speedscale[0] -= (int)speedscale[0] & ~127 ;
@@ -263,7 +242,6 @@ void R_DrawSequentialPoly (msurface_t *s)
 		EmitSkyPolys (s);
 
 		glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
-		GL_DisableMultitexture();
 		return;
 	}
 
@@ -278,10 +256,10 @@ void R_DrawSequentialPoly (msurface_t *s)
 	glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_dlight);
 	glBufferData(GL_ARRAY_BUFFER, sizeof(float)*VERTEXSIZE*p->numverts, &p->verts[0], GL_STREAM_DRAW);
 
-	GL_SelectTexture(GL_TEXTURE0);
-	GL_Bind (t->gl_texturenum);
-	GL_EnableMultitexture();
-	GL_Bind (lightmap_atlas.gltex);
+	glActiveTexture(GL_TEXTURE0 + 1);
+	glBindTexture(GL_TEXTURE_2D, lightmap_atlas.gltex);
+	glActiveTexture(GL_TEXTURE0 + 0);
+	glBindTexture(GL_TEXTURE_2D, t->gl_texturenum);
 
 	GLSL_UseShader(sprog_dlight);
 
@@ -333,7 +311,7 @@ void R_DrawWaterSurfaces (void)
 		return;
 
 	for ( s = waterchain ; s ; s=s->texturechain) {
-		GL_Bind (s->texinfo->texture->gl_texturenum);
+		glBindTexture(GL_TEXTURE_2D, s->texinfo->texture->gl_texturenum);
 		EmitWaterPolys (s);
 	}
 	
@@ -356,8 +334,6 @@ DrawTextureChains
 */
 void DrawTextureChains (void)
 {
-	GL_DisableMultitexture();
-
 	if (skychain) {
 		R_DrawSkyChain(skychain);
 		skychain = NULL;
@@ -382,7 +358,6 @@ void R_DrawBrushModel (entity_t *e)
 	float	old_mtx_mv[16];
 
 	currententity = e;
-	currenttexture = -1;
 
 	clmodel = e->model;
 
@@ -608,7 +583,6 @@ void R_DrawWorld (void)
 	VectorCopy (r_refdef.vieworg, modelorg);
 
 	currententity = &ent;
-	currenttexture = -1;
 
 	glColor3f (1,1,1);
 
@@ -838,8 +812,8 @@ void GL_BuildLightmaps (void)
 		Atlas_Clear(&lightmap_atlas);
 	}
 
-	GL_SelectTexture(GL_TEXTURE1);
-	GL_Bind(lightmap_atlas.gltex);
+	glActiveTexture(GL_TEXTURE0 + 1);
+	glBindTexture(GL_TEXTURE_2D, lightmap_atlas.gltex);
 
 	for (j=1 ; j<MAX_MODELS ; j++) {
 		m = cl.model_precache[j];
@@ -859,7 +833,6 @@ void GL_BuildLightmaps (void)
 			BuildSurfaceDisplayList (m->surfaces + i);
 		}
 	}
-
-	GL_SelectTexture(GL_TEXTURE0);
+	glActiveTexture(GL_TEXTURE0 + 0);
 
 }

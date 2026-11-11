@@ -31,6 +31,8 @@ typedef	int	fixed16_t;
 #define M_PI		3.14159265358979323846	// matches value in gcc v2 math.h
 #endif
 
+#define DEG2RAD( a ) ( a * M_PI ) / 180.0F
+
 struct mplane_s;
 
 extern vec3_t vec3_origin;

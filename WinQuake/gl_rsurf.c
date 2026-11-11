@@ -417,7 +417,7 @@ void R_DrawBrushModel (entity_t *e)
 e->angles[0] = -e->angles[0];	// stupid quake bug
 	R_RotateForEntity (e);
 e->angles[0] = -e->angles[0];	// stupid quake bug
-	glGetFloatv(GL_MODELVIEW_MATRIX, r_world_matrix);
+	//glGetFloatv(GL_MODELVIEW_MATRIX, r_world_matrix);
 
 	//
 	// draw texture

@@ -117,11 +117,65 @@ qboolean R_CullBox (vec3_t mins, vec3_t maxs)
 
 void R_RotateForEntity (entity_t *e)
 {
-    glTranslatef (e->origin[0],  e->origin[1],  e->origin[2]);
+	float s, c;
+	vec3_t point;
+	int i;
 
-    glRotatef (e->angles[1],  0, 0, 1);
-    glRotatef (-e->angles[0],  0, 1, 0);
-    glRotatef (e->angles[2],  1, 0, 0);
+	//glTranslatef (e->origin[0],  e->origin[1],  e->origin[2]);
+	r_world_matrix[(3*4)+0] += 0.0f
+		+ r_world_matrix[(0*4)+0]*e->origin[0]
+		+ r_world_matrix[(1*4)+0]*e->origin[1]
+		+ r_world_matrix[(2*4)+0]*e->origin[2]
+		;
+	r_world_matrix[(3*4)+1] += 0.0f
+		+ r_world_matrix[(0*4)+1]*e->origin[0]
+		+ r_world_matrix[(1*4)+1]*e->origin[1]
+		+ r_world_matrix[(2*4)+1]*e->origin[2]
+		;
+	r_world_matrix[(3*4)+2] += 0.0f
+		+ r_world_matrix[(0*4)+2]*e->origin[0]
+		+ r_world_matrix[(1*4)+2]*e->origin[1]
+		+ r_world_matrix[(2*4)+2]*e->origin[2]
+		;
+
+	//glRotatef (e->angles[1],  0, 0, 1);
+	s = sinf(DEG2RAD(e->angles[1]));
+	c = cosf(DEG2RAD(e->angles[1]));
+	for (i = 0; i < 3; i++) {
+		point[0] = r_world_matrix[(0*4)+i];
+		point[1] = r_world_matrix[(1*4)+i];
+		point[2] = r_world_matrix[(2*4)+i];
+		r_world_matrix[(0*4)+i] = (point[1]*s) + (point[0]*c);
+		r_world_matrix[(1*4)+i] = (point[1]*c) - (point[0]*s);
+		r_world_matrix[(2*4)+i] = point[2];
+	}
+
+	//glRotatef (-e->angles[0],  0, 1, 0);
+	s = sinf(DEG2RAD(-e->angles[0]));
+	c = cosf(DEG2RAD(-e->angles[0]));
+	for (i = 0; i < 3; i++) {
+		point[0] = r_world_matrix[(0*4)+i];
+		point[1] = r_world_matrix[(1*4)+i];
+		point[2] = r_world_matrix[(2*4)+i];
+		r_world_matrix[(0*4)+i] = (point[0]*c) - (point[2]*s);
+		r_world_matrix[(1*4)+i] = point[1];
+		r_world_matrix[(2*4)+i] = (point[0]*s) + (point[2]*c);
+	}
+
+	//glRotatef (e->angles[2],  1, 0, 0);
+	// TODO: CONFIRM THAT THIS WORKS CORRECTLY!
+	s = sinf(DEG2RAD(e->angles[2]));
+	c = cosf(DEG2RAD(e->angles[2]));
+	for (i = 0; i < 3; i++) {
+		point[0] = r_world_matrix[(0*4)+i];
+		point[1] = r_world_matrix[(1*4)+i];
+		point[2] = r_world_matrix[(2*4)+i];
+		r_world_matrix[(0*4)+i] = point[0];
+		r_world_matrix[(1*4)+i] = (point[2]*s) + (point[1]*c);
+		r_world_matrix[(2*4)+i] = (point[2]*c) - (point[1]*s);
+	}
+
+	glLoadMatrixf(r_world_matrix);
 }
 
 /*
@@ -490,6 +544,7 @@ void R_DrawAliasModel (entity_t *e)
 	Q_memcpy(old_mtx_mv, r_world_matrix, sizeof(old_mtx_mv));
 	R_RotateForEntity (e);
 
+	// FIXME: Need to be converted to GL Core-compatible code
 	if (!strcmp (clmodel->name, "progs/eyes.mdl") && gl_doubleeyes.value) {
 		glTranslatef (paliashdr->scale_origin[0], paliashdr->scale_origin[1], paliashdr->scale_origin[2] - (22 + 8));
 // double size of eyes, since they are really hard to see in gl

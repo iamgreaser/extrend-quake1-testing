@@ -179,7 +179,7 @@ void R_DrawSequentialPoly (msurface_t *s)
 
 		glBindVertexArray(kludge_vao_dlight);
 		glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_dlight);
-		glBufferData(GL_ARRAY_BUFFER, sizeof(float)*VERTEXSIZE*p->numverts, &p->verts[0], GL_STREAM_DRAW);
+		glBufferData(GL_ARRAY_BUFFER, VERTEXSTRIDE*p->numverts, &p->verts[0], GL_STREAM_DRAW);
 
 		// Binds lightmap to texenv 1
 		glActiveTexture(GL_TEXTURE0 + 1);
@@ -254,7 +254,7 @@ void R_DrawSequentialPoly (msurface_t *s)
 
 	glBindVertexArray(kludge_vao_dlight);
 	glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_dlight);
-	glBufferData(GL_ARRAY_BUFFER, sizeof(float)*VERTEXSIZE*p->numverts, &p->verts[0], GL_STREAM_DRAW);
+	glBufferData(GL_ARRAY_BUFFER, VERTEXSTRIDE*p->numverts, &p->verts[0], GL_STREAM_DRAW);
 
 	glActiveTexture(GL_TEXTURE0 + 1);
 	glBindTexture(GL_TEXTURE_2D, lightmap_atlas.gltex);
@@ -676,7 +676,7 @@ void BuildSurfaceDisplayList (msurface_t *fa)
 	//
 	// draw texture
 	//
-	poly = Hunk_Alloc (sizeof(glpoly_t) + (lnumverts-4) * VERTEXSIZE*sizeof(float));
+	poly = Hunk_Alloc (sizeof(glpoly_t) + (lnumverts-4) * VERTEXSTRIDE);
 	poly->next = fa->polys;
 	poly->flags = fa->flags;
 	fa->polys = poly;
@@ -702,9 +702,9 @@ void BuildSurfaceDisplayList (msurface_t *fa)
 		t = DotProduct (vec, fa->texinfo->vecs[1]) + fa->texinfo->vecs[1][3];
 		t /= fa->texinfo->texture->height;
 
-		VectorCopy (vec, poly->verts[i]);
-		poly->verts[i][3] = s;
-		poly->verts[i][4] = t;
+		VectorCopy (vec, poly->verts[i].v);
+		poly->verts[i].tc[0][0] = s;
+		poly->verts[i].tc[0][1] = t;
 
 		//
 		// lightmap texture coordinates
@@ -721,8 +721,8 @@ void BuildSurfaceDisplayList (msurface_t *fa)
 		t += 8;
 		t /= BLOCK_HEIGHT*16; //fa->texinfo->texture->height;
 
-		poly->verts[i][5] = s;
-		poly->verts[i][6] = t;
+		poly->verts[i].tc[1][0] = s;
+		poly->verts[i].tc[1][1] = t;
 	}
 
 	//
@@ -733,16 +733,16 @@ void BuildSurfaceDisplayList (msurface_t *fa)
 		for (i = 0 ; i < lnumverts ; ++i)
 		{
 			vec3_t v1, v2;
-			float *prev, *this, *next;
+			glpolyvert_t *prev, *this, *next;
 			float f;
 
-			prev = poly->verts[(i + lnumverts - 1) % lnumverts];
-			this = poly->verts[i];
-			next = poly->verts[(i + 1) % lnumverts];
+			prev = &poly->verts[(i + lnumverts - 1) % lnumverts];
+			this = &poly->verts[i];
+			next = &poly->verts[(i + 1) % lnumverts];
 
-			VectorSubtract( this, prev, v1 );
+			VectorSubtract( this->v, prev->v, v1 );
 			VectorNormalize( v1 );
-			VectorSubtract( next, prev, v2 );
+			VectorSubtract( next->v, prev->v, v2 );
 			VectorNormalize( v2 );
 
 			// skip co-linear points
@@ -754,9 +754,7 @@ void BuildSurfaceDisplayList (msurface_t *fa)
 				int j;
 				for (j = i + 1; j < lnumverts; ++j)
 				{
-					int k;
-					for (k = 0; k < VERTEXSIZE; ++k)
-						poly->verts[j - 1][k] = poly->verts[j][k];
+					Q_memcpy(&poly->verts[j - 1], &poly->verts[j], sizeof(poly->verts[0]));
 				}
 				--lnumverts;
 				++nColinElim;

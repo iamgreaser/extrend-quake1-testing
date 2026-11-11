@@ -99,9 +99,9 @@ void GLSL_Init(void) {
 	glGenBuffers(1, &kludge_vbo_dlight);
 	glBindVertexArray(kludge_vao_dlight);
 	glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_dlight);
-	glVertexAttribPointer(sprog_dlight_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, sizeof(float)*VERTEXSIZE, (void *)(sizeof(float)*0));
-	glVertexAttribPointer(sprog_dlight_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, sizeof(float)*VERTEXSIZE, (void *)(sizeof(float)*3));
-	glVertexAttribPointer(sprog_dlight_attribs.i_tc_lightmap, 2, GL_FLOAT, GL_FALSE, sizeof(float)*VERTEXSIZE, (void *)(sizeof(float)*5));
+	glVertexAttribPointer(sprog_dlight_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->v));
+	glVertexAttribPointer(sprog_dlight_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[0]));
+	glVertexAttribPointer(sprog_dlight_attribs.i_tc_lightmap, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[1]));
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_vertex);
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_main);
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_lightmap);
@@ -151,8 +151,8 @@ void GLSL_Init(void) {
 	glGenBuffers(1, &kludge_vbo_water);
 	glBindVertexArray(kludge_vao_water);
 	glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_water);
-	glVertexAttribPointer(sprog_water_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, sizeof(float)*VERTEXSIZE, (void *)(sizeof(float)*0));
-	glVertexAttribPointer(sprog_water_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, sizeof(float)*VERTEXSIZE, (void *)(sizeof(float)*3));
+	glVertexAttribPointer(sprog_water_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->v));
+	glVertexAttribPointer(sprog_water_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[0]));
 	glEnableVertexAttribArray(sprog_water_attribs.i_vertex);
 	glEnableVertexAttribArray(sprog_water_attribs.i_tc_main);
 
@@ -201,7 +201,7 @@ void GLSL_Init(void) {
 	glGenBuffers(1, &kludge_vbo_sky);
 	glBindVertexArray(kludge_vao_sky);
 	glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_sky);
-	glVertexAttribPointer(sprog_sky_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, sizeof(float)*VERTEXSIZE, (void *)(sizeof(float)*0));
+	glVertexAttribPointer(sprog_sky_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->v));
 	glEnableVertexAttribArray(sprog_sky_attribs.i_vertex);
 
 	glBindBuffer(GL_ARRAY_BUFFER, 0);

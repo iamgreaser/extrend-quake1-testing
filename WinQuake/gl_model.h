@@ -110,7 +110,13 @@ typedef struct
 	int			flags;
 } mtexinfo_t;
 
-#define	VERTEXSIZE	7
+
+typedef struct glpolyvert_s
+{
+	float v[3];
+	float tc[2][2];
+} glpolyvert_t;
+#define	VERTEXSTRIDE	(sizeof(glpolyvert_t))
 
 typedef struct glpoly_s
 {
@@ -118,7 +124,7 @@ typedef struct glpoly_s
 	struct	glpoly_s	*chain;
 	int		numverts;
 	int		flags;			// for SURF_UNDERWATER
-	float	verts[4][VERTEXSIZE];	// variable sized (xyz s1t1 s2t2)
+	glpolyvert_t	verts[4];	// variable sized (xyz s1t1 s2t2)
 } glpoly_t;
 
 typedef struct msurface_s

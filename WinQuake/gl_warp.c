@@ -125,17 +125,17 @@ void SubdividePolygon (int numverts, float *verts)
 		return;
 	}
 
-	poly = Hunk_Alloc (sizeof(glpoly_t) + (numverts-4) * VERTEXSIZE*sizeof(float));
+	poly = Hunk_Alloc (sizeof(glpoly_t) + (numverts-4) * VERTEXSTRIDE);
 	poly->next = warpface->polys;
 	warpface->polys = poly;
 	poly->numverts = numverts;
 	for (i=0 ; i<numverts ; i++, verts+= 3)
 	{
-		VectorCopy (verts, poly->verts[i]);
+		VectorCopy (verts, poly->verts[i].v);
 		s = DotProduct (verts, warpface->texinfo->vecs[0]);
 		t = DotProduct (verts, warpface->texinfo->vecs[1]);
-		poly->verts[i][3] = s;
-		poly->verts[i][4] = t;
+		poly->verts[i].tc[0][0] = s;
+		poly->verts[i].tc[0][1] = t;
 	}
 }
 
@@ -204,7 +204,7 @@ void EmitWaterPolys (msurface_t *fa)
 	for (p=fa->polys ; p ; p=p->next)
 	{
 		glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_water);
-		glBufferData(GL_ARRAY_BUFFER, sizeof(float)*VERTEXSIZE*p->numverts, &p->verts[0], GL_STREAM_DRAW);
+		glBufferData(GL_ARRAY_BUFFER, VERTEXSTRIDE*p->numverts, &p->verts[0], GL_STREAM_DRAW);
 		glDrawArrays(GL_TRIANGLE_FAN, 0, p->numverts);
 	}
 
@@ -240,7 +240,7 @@ void EmitSkyPolys (msurface_t *fa)
 	for (p=fa->polys ; p ; p=p->next)
 	{
 		glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_sky);
-		glBufferData(GL_ARRAY_BUFFER, sizeof(float)*VERTEXSIZE*p->numverts, &p->verts[0], GL_STREAM_DRAW);
+		glBufferData(GL_ARRAY_BUFFER, VERTEXSTRIDE*p->numverts, &p->verts[0], GL_STREAM_DRAW);
 		glDrawArrays(GL_TRIANGLE_FAN, 0, p->numverts);
 	}
 

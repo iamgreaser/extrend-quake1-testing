@@ -53,9 +53,6 @@ byte		lightmap_buf[MAXLIGHTMAPS*MAX_LIGHTMAP_WIDTH*MAX_LIGHTMAP_HEIGHT];
 msurface_t  *skychain = NULL;
 msurface_t  *waterchain = NULL;
 
-extern GLuint kludge_vao_dlight;
-extern GLuint kludge_vbo_dlight;
-
 /*
 ===============
 R_BuildLightMap
@@ -177,9 +174,8 @@ void R_DrawSequentialPoly (msurface_t *s)
 
 		t = R_TextureAnimation (s->texinfo->texture);
 
-		glBindVertexArray(kludge_vao_dlight);
-		glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_dlight);
-		glBufferData(GL_ARRAY_BUFFER, VERTEXSTRIDE*p->numverts, &p->verts[0], GL_STREAM_DRAW);
+		glBindVertexArray(vao_dlight);
+		glBindBuffer(GL_ARRAY_BUFFER, vbo_dlight);
 
 		// Binds lightmap to texenv 1
 		glActiveTexture(GL_TEXTURE0 + 1);
@@ -201,7 +197,7 @@ void R_DrawSequentialPoly (msurface_t *s)
 			d_lightstylevalue[s->styles[2]]/256.0f,
 			d_lightstylevalue[s->styles[3]]/256.0f);
 
-		glDrawArrays(GL_TRIANGLE_FAN, 0, p->numverts);
+		glDrawArrays(GL_TRIANGLE_FAN, p->firstvert, p->numverts);
 
 		GLSL_DefaultShader();
 
@@ -252,9 +248,8 @@ void R_DrawSequentialPoly (msurface_t *s)
 
 	t = R_TextureAnimation (s->texinfo->texture);
 
-	glBindVertexArray(kludge_vao_dlight);
-	glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_dlight);
-	glBufferData(GL_ARRAY_BUFFER, VERTEXSTRIDE*p->numverts, &p->verts[0], GL_STREAM_DRAW);
+	glBindVertexArray(vao_dlight);
+	glBindBuffer(GL_ARRAY_BUFFER, vbo_dlight);
 
 	glActiveTexture(GL_TEXTURE0 + 1);
 	glBindTexture(GL_TEXTURE_2D, lightmap_atlas.gltex);
@@ -275,7 +270,7 @@ void R_DrawSequentialPoly (msurface_t *s)
 		d_lightstylevalue[s->styles[2]]/256.0f,
 		d_lightstylevalue[s->styles[3]]/256.0f);
 
-	glDrawArrays(GL_TRIANGLE_FAN, 0, p->numverts);
+	glDrawArrays(GL_TRIANGLE_FAN, p->firstvert, p->numverts);
 
 	GLSL_DefaultShader();
 
@@ -654,7 +649,7 @@ int	nColinElim;
 BuildSurfaceDisplayList
 ================
 */
-void BuildSurfaceDisplayList (msurface_t *fa)
+void BuildSurfaceDisplayList (msurface_t *fa, int *pnextvert)
 {
 	int			i, lindex, lnumverts, s_axis, t_axis;
 	float		dist, lastdist, lzi, scale, u, v, frac;
@@ -681,6 +676,7 @@ void BuildSurfaceDisplayList (msurface_t *fa)
 	poly->flags = fa->flags;
 	fa->polys = poly;
 	poly->numverts = lnumverts;
+	poly->firstvert = *pnextvert;
 
 	for (i=0 ; i<lnumverts ; i++)
 	{
@@ -764,7 +760,8 @@ void BuildSurfaceDisplayList (msurface_t *fa)
 		}
 	}
 	poly->numverts = lnumverts;
-
+	glBufferSubData(GL_ARRAY_BUFFER, VERTEXSTRIDE*poly->firstvert, VERTEXSTRIDE*poly->numverts, poly->verts);
+	*pnextvert += poly->numverts;
 }
 
 /*
@@ -801,6 +798,10 @@ void GL_BuildLightmaps (void)
 {
 	int		i, j;
 	model_t	*m;
+	int	vertex_count = 0;
+	int	max_surf_vertex_count = 0;
+	glpolyvert_t	*rawvertbuf = NULL;
+	int	nextvert = 0;
 
 	r_framecount = 1;		// no dlightcache
 
@@ -824,13 +825,43 @@ void GL_BuildLightmaps (void)
 		for (i=0 ; i<m->numsurfaces ; i++)
 		{
 			GL_CreateSurfaceLightmap (m->surfaces + i);
+		}
+
+		for (i=0 ; i<m->numsurfaces ; i++)
+		{
 			if ( m->surfaces[i].flags & SURF_DRAWTURB )
 				continue;
 			if ( m->surfaces[i].flags & SURF_DRAWSKY )
 				continue;
-			BuildSurfaceDisplayList (m->surfaces + i);
+			vertex_count += m->surfaces[i].numedges;
+			if (m->surfaces[i].numedges > max_surf_vertex_count) {
+				max_surf_vertex_count = m->surfaces[i].numedges;
+			}
 		}
 	}
+	Sys_Printf("world vertices: %d\n", vertex_count);
+	Sys_Printf("world vertices needed per surface: %d\n", max_surf_vertex_count);
+	glBindBuffer(GL_ARRAY_BUFFER, vbo_dlight);
+	glBufferData(GL_ARRAY_BUFFER, VERTEXSTRIDE*vertex_count, NULL, GL_STATIC_DRAW);
+
+	for (j=1 ; j<MAX_MODELS ; j++) {
+		m = cl.model_precache[j];
+		if (!m)
+			break;
+		if (m->name[0] == '*')
+			continue;
+		r_pcurrentvertbase = m->vertexes;
+		currentmodel = m;
+		for (i=0 ; i<m->numsurfaces ; i++)
+		{
+			if ( m->surfaces[i].flags & SURF_DRAWTURB )
+				continue;
+			if ( m->surfaces[i].flags & SURF_DRAWSKY )
+				continue;
+			BuildSurfaceDisplayList (m->surfaces + i, &nextvert);
+		}
+	}
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glActiveTexture(GL_TEXTURE0 + 0);
 
 }

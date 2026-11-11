@@ -18,6 +18,8 @@ extern struct sprog_dlight_uniforms_s {
 	GLint tex_lightmap;
 	GLint light_scale;
 } sprog_dlight_uniforms;
+extern GLuint vao_dlight;
+extern GLuint vbo_dlight;
 
 extern GLenum sprog_water;
 extern struct sprog_water_attribs_s {

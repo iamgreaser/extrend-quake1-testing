@@ -7,8 +7,8 @@ GLuint GLSL_CreateShaderProgram(const char *name, const char *v_code, const char
 GLenum sprog_dlight;
 struct sprog_dlight_attribs_s sprog_dlight_attribs;
 struct sprog_dlight_uniforms_s sprog_dlight_uniforms;
-GLuint kludge_vao_dlight = 0;
-GLuint kludge_vbo_dlight = 0;
+GLuint vao_dlight = 0;
+GLuint vbo_dlight = 0;
 
 GLenum sprog_water;
 struct sprog_water_attribs_s sprog_water_attribs;
@@ -95,10 +95,10 @@ void GLSL_Init(void) {
 	sprog_dlight_uniforms.tex_lightmap = glGetUniformLocation(sprog_dlight, "tex_lightmap");
 	sprog_dlight_uniforms.light_scale = glGetUniformLocation(sprog_dlight, "light_scale");
 
-	glGenVertexArrays(1, &kludge_vao_dlight);
-	glGenBuffers(1, &kludge_vbo_dlight);
-	glBindVertexArray(kludge_vao_dlight);
-	glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_dlight);
+	glGenVertexArrays(1, &vao_dlight);
+	glGenBuffers(1, &vbo_dlight);
+	glBindVertexArray(vao_dlight);
+	glBindBuffer(GL_ARRAY_BUFFER, vbo_dlight);
 	glVertexAttribPointer(sprog_dlight_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->v));
 	glVertexAttribPointer(sprog_dlight_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[0]));
 	glVertexAttribPointer(sprog_dlight_attribs.i_tc_lightmap, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[1]));

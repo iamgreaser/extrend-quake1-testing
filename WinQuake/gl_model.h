@@ -124,7 +124,8 @@ typedef struct glpoly_s
 	struct	glpoly_s	*chain;
 	int		numverts;
 	int		flags;			// for SURF_UNDERWATER
-	glpolyvert_t	verts[4];	// variable sized (xyz s1t1 s2t2)
+	int		firstvert;
+	glpolyvert_t	verts[4];	// variable sized (xyz s1t1 s2t2) - still currently needed for sky and water turbulent surfaces!
 } glpoly_t;
 
 typedef struct msurface_s

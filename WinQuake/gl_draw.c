@@ -474,13 +474,12 @@ void Draw_Character (int x, int y, int num)
 	fcol = col*0.0625;
 	size = 0.0625;
 
-	glBindVertexArray(vao_2dtex);
-	glBindBuffer(GL_ARRAY_BUFFER, vbo_2dtex);
-	glBufferData(GL_ARRAY_BUFFER, sizeof(va_2dtex), &va_2dtex[0][0], GL_STREAM_DRAW);
-
 	GL_Bind (char_texture);
 
+	glBindVertexArray(vao_2dtex);
+
 	GLSL_UseShader(sprog_2dtex);
+	glBindTexture(GL_TEXTURE_2D, char_texture);
 
 	glUniformMatrix4fv(sprog_2dtex_uniforms.mtx_proj, 1, GL_FALSE, r_proj_2d_matrix);
 	glUniform1i(sprog_2dtex_uniforms.tex_main, 0);
@@ -490,6 +489,8 @@ void Draw_Character (int x, int y, int num)
 	va_2dtex[1][0] = x+8; va_2dtex[1][1] = y; va_2dtex[1][2] = fcol+size; va_2dtex[1][3] = frow;
 	va_2dtex[2][0] = x; va_2dtex[2][1] = y+8; va_2dtex[2][2] = fcol; va_2dtex[2][3] = frow+size;
 	va_2dtex[3][0] = x+8; va_2dtex[3][1] = y+8; va_2dtex[3][2] = fcol+size; va_2dtex[3][3] = frow+size;
+	glBindBuffer(GL_ARRAY_BUFFER, vbo_2dtex);
+	glBufferData(GL_ARRAY_BUFFER, sizeof(va_2dtex), &va_2dtex[0][0], GL_STREAM_DRAW);
 	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 
 	GLSL_DefaultShader();
@@ -544,19 +545,32 @@ void Draw_AlphaPic (int x, int y, qpic_t *pic, float alpha)
 	glEnable (GL_BLEND);
 //	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 //	glCullFace(GL_FRONT);
-	glColor4f (1,1,1,alpha);
+
 	GL_Bind (gl->texnum);
-	glBegin (GL_QUADS);
-	glTexCoord2f (gl->sl, gl->tl);
-	glVertex2f (x, y);
-	glTexCoord2f (gl->sh, gl->tl);
-	glVertex2f (x+pic->width, y);
-	glTexCoord2f (gl->sh, gl->th);
-	glVertex2f (x+pic->width, y+pic->height);
-	glTexCoord2f (gl->sl, gl->th);
-	glVertex2f (x, y+pic->height);
-	glEnd ();
+
+	glBindVertexArray(vao_2dtex);
+
+	GLSL_UseShader(sprog_2dtex);
+	glBindTexture(GL_TEXTURE_2D, gl->texnum);
+
+	glUniformMatrix4fv(sprog_2dtex_uniforms.mtx_proj, 1, GL_FALSE, r_proj_2d_matrix);
+	glUniform1i(sprog_2dtex_uniforms.tex_main, 0);
+	glUniform4f(sprog_2dtex_uniforms.color, 1.0f, 1.0f, 1.0f, alpha);
+
+	va_2dtex[0][0] = x; va_2dtex[0][1] = y; va_2dtex[0][2] = gl->sl; va_2dtex[0][3] = gl->tl;
+	va_2dtex[1][0] = x+pic->width; va_2dtex[1][1] = y; va_2dtex[1][2] = gl->sh; va_2dtex[1][3] = gl->tl;
+	va_2dtex[2][0] = x; va_2dtex[2][1] = y+pic->height; va_2dtex[2][2] = gl->sl; va_2dtex[2][3] = gl->th;
+	va_2dtex[3][0] = x+pic->width; va_2dtex[3][1] = y+pic->height; va_2dtex[3][2] = gl->sh; va_2dtex[3][3] = gl->th;
+	glBindBuffer(GL_ARRAY_BUFFER, vbo_2dtex);
+	glBufferData(GL_ARRAY_BUFFER, sizeof(va_2dtex), &va_2dtex[0][0], GL_STREAM_DRAW);
+	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+	GLSL_DefaultShader();
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindVertexArray(0);
+
 	glColor4f (1,1,1,1);
+
 	glEnable(GL_ALPHA_TEST);
 	glDisable (GL_BLEND);
 }
@@ -577,18 +591,31 @@ void Draw_Pic (int x, int y, qpic_t *pic)
 	if (scrap_dirty)
 		Scrap_Upload ();
 	gl = (glpic_t *)pic->data;
+
 	glColor4f (1,1,1,1);
-	GL_Bind (gl->texnum);
-	glBegin (GL_QUADS);
-	glTexCoord2f (gl->sl, gl->tl);
-	glVertex2f (x, y);
-	glTexCoord2f (gl->sh, gl->tl);
-	glVertex2f (x+pic->width, y);
-	glTexCoord2f (gl->sh, gl->th);
-	glVertex2f (x+pic->width, y+pic->height);
-	glTexCoord2f (gl->sl, gl->th);
-	glVertex2f (x, y+pic->height);
-	glEnd ();
+
+	GL_Bind(gl->texnum);
+
+	glBindVertexArray(vao_2dtex);
+
+	GLSL_UseShader(sprog_2dtex);
+	glBindTexture(GL_TEXTURE_2D, gl->texnum);
+
+	glUniformMatrix4fv(sprog_2dtex_uniforms.mtx_proj, 1, GL_FALSE, r_proj_2d_matrix);
+	glUniform1i(sprog_2dtex_uniforms.tex_main, 0);
+	glUniform4f(sprog_2dtex_uniforms.color, 1.0f, 1.0f, 1.0f, 1.0f);
+
+	va_2dtex[0][0] = x; va_2dtex[0][1] = y; va_2dtex[0][2] = gl->sl; va_2dtex[0][3] = gl->tl;
+	va_2dtex[1][0] = x+pic->width; va_2dtex[1][1] = y; va_2dtex[1][2] = gl->sh; va_2dtex[1][3] = gl->tl;
+	va_2dtex[2][0] = x; va_2dtex[2][1] = y+pic->height; va_2dtex[2][2] = gl->sl; va_2dtex[2][3] = gl->th;
+	va_2dtex[3][0] = x+pic->width; va_2dtex[3][1] = y+pic->height; va_2dtex[3][2] = gl->sh; va_2dtex[3][3] = gl->th;
+	glBindBuffer(GL_ARRAY_BUFFER, vbo_2dtex);
+	glBufferData(GL_ARRAY_BUFFER, sizeof(va_2dtex), &va_2dtex[0][0], GL_STREAM_DRAW);
+	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+	GLSL_DefaultShader();
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindVertexArray(0);
 }
 
 
@@ -651,16 +678,26 @@ void Draw_TransPicTranslate (int x, int y, qpic_t *pic, byte *translation)
 	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
 	glColor3f (1,1,1);
-	glBegin (GL_QUADS);
-	glTexCoord2f (0, 0);
-	glVertex2f (x, y);
-	glTexCoord2f (1, 0);
-	glVertex2f (x+pic->width, y);
-	glTexCoord2f (1, 1);
-	glVertex2f (x+pic->width, y+pic->height);
-	glTexCoord2f (0, 1);
-	glVertex2f (x, y+pic->height);
-	glEnd ();
+
+	glBindVertexArray(vao_2dtex);
+
+	glBindTexture(GL_TEXTURE_2D, translate_texture);
+
+	glUniformMatrix4fv(sprog_2dtex_uniforms.mtx_proj, 1, GL_FALSE, r_proj_2d_matrix);
+	glUniform1i(sprog_2dtex_uniforms.tex_main, 0);
+	glUniform4f(sprog_2dtex_uniforms.color, 1.0f, 1.0f, 1.0f, 1.0f);
+
+	va_2dtex[0][0] = x; va_2dtex[0][1] = y; va_2dtex[0][2] = 0.0f; va_2dtex[0][3] = 0.0f;
+	va_2dtex[1][0] = x+pic->width; va_2dtex[1][1] = y; va_2dtex[1][2] = 1.0f; va_2dtex[1][3] = 0.0f;
+	va_2dtex[2][0] = x; va_2dtex[2][1] = y+pic->height; va_2dtex[2][2] = 0.0f; va_2dtex[2][3] = 1.0f;
+	va_2dtex[3][0] = x+pic->width; va_2dtex[3][1] = y+pic->height; va_2dtex[3][2] = 1.0f; va_2dtex[3][3] = 1.0f;
+	glBindBuffer(GL_ARRAY_BUFFER, vbo_2dtex);
+	glBufferData(GL_ARRAY_BUFFER, sizeof(va_2dtex), &va_2dtex[0][0], GL_STREAM_DRAW);
+	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+	GLSL_DefaultShader();
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindVertexArray(0);
 }
 
 
@@ -693,16 +730,27 @@ void Draw_TileClear (int x, int y, int w, int h)
 {
 	glColor3f (1,1,1);
 	GL_Bind (*(int *)draw_backtile->data);
-	glBegin (GL_QUADS);
-	glTexCoord2f (x/64.0, y/64.0);
-	glVertex2f (x, y);
-	glTexCoord2f ( (x+w)/64.0, y/64.0);
-	glVertex2f (x+w, y);
-	glTexCoord2f ( (x+w)/64.0, (y+h)/64.0);
-	glVertex2f (x+w, y+h);
-	glTexCoord2f ( x/64.0, (y+h)/64.0 );
-	glVertex2f (x, y+h);
-	glEnd ();
+
+	glBindVertexArray(vao_2dtex);
+
+	GLSL_UseShader(sprog_2dtex);
+	glBindTexture(GL_TEXTURE_2D, *(int *)draw_backtile->data);
+
+	glUniformMatrix4fv(sprog_2dtex_uniforms.mtx_proj, 1, GL_FALSE, r_proj_2d_matrix);
+	glUniform1i(sprog_2dtex_uniforms.tex_main, 0);
+	glUniform4f(sprog_2dtex_uniforms.color, 1.0f, 1.0f, 1.0f, 1.0f);
+
+	va_2dtex[0][0] = x; va_2dtex[0][1] = y; va_2dtex[0][2] = x/64.0f; va_2dtex[0][3] = y/64.0f;
+	va_2dtex[1][0] = x+w; va_2dtex[1][1] = y; va_2dtex[1][2] = (x+w)/64.0f; va_2dtex[1][3] = y/64.0f;
+	va_2dtex[2][0] = x; va_2dtex[2][1] = y+h; va_2dtex[2][2] = x/64.0f; va_2dtex[2][3] = (y+h)/64.0f;
+	va_2dtex[3][0] = x+w; va_2dtex[3][1] = y+h; va_2dtex[3][2] = (x+w)/64.0f; va_2dtex[3][3] = (y+h)/64.0f;
+	glBindBuffer(GL_ARRAY_BUFFER, vbo_2dtex);
+	glBufferData(GL_ARRAY_BUFFER, sizeof(va_2dtex), &va_2dtex[0][0], GL_STREAM_DRAW);
+	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+	GLSL_DefaultShader();
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindVertexArray(0);
 }
 
 

@@ -383,6 +383,7 @@ void R_DrawBrushModel (entity_t *e)
 	mplane_t	*pplane;
 	model_t		*clmodel;
 	qboolean	rotated;
+	float	old_mtx_mv[16];
 
 	currententity = e;
 	currenttexture = -1;
@@ -441,9 +442,11 @@ void R_DrawBrushModel (entity_t *e)
 	}
 
     glPushMatrix ();
+	Q_memcpy(old_mtx_mv, r_world_matrix, sizeof(old_mtx_mv));
 e->angles[0] = -e->angles[0];	// stupid quake bug
 	R_RotateForEntity (e);
 e->angles[0] = -e->angles[0];	// stupid quake bug
+	glGetFloatv(GL_MODELVIEW_MATRIX, r_world_matrix);
 
 	//
 	// draw texture
@@ -463,6 +466,7 @@ e->angles[0] = -e->angles[0];	// stupid quake bug
 		}
 	}
 
+	Q_memcpy(r_world_matrix, old_mtx_mv, sizeof(r_world_matrix));
 	glPopMatrix ();
 }
 

@@ -489,6 +489,7 @@ void R_DrawAliasModel (entity_t *e)
 	int			index;
 	float		s, t, an;
 	int			anim;
+	float	old_mtx_mv[16];
 
 	clmodel = currententity->model;
 
@@ -569,6 +570,7 @@ void R_DrawAliasModel (entity_t *e)
 	GL_DisableMultitexture();
 
     glPushMatrix ();
+	Q_memcpy(old_mtx_mv, r_world_matrix, sizeof(old_mtx_mv));
 	R_RotateForEntity (e);
 
 	if (!strcmp (clmodel->name, "progs/eyes.mdl") && gl_doubleeyes.value) {
@@ -599,6 +601,8 @@ void R_DrawAliasModel (entity_t *e)
 	if (gl_affinemodels.value)
 		glHint (GL_PERSPECTIVE_CORRECTION_HINT, GL_FASTEST);
 
+	glGetFloatv(GL_MODELVIEW_MATRIX, r_world_matrix);
+
 	R_SetupAliasFrame (currententity->frame, paliashdr);
 
 	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
@@ -607,19 +611,23 @@ void R_DrawAliasModel (entity_t *e)
 	if (gl_affinemodels.value)
 		glHint (GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
 
+	Q_memcpy(r_world_matrix, old_mtx_mv, sizeof(r_world_matrix));
 	glPopMatrix ();
 
 	if (r_shadows.value)
 	{
+		Q_memcpy(old_mtx_mv, r_world_matrix, sizeof(old_mtx_mv));
 		glPushMatrix ();
 		R_RotateForEntity (e);
 		glDisable (GL_TEXTURE_2D);
 		glEnable (GL_BLEND);
 		glColor4f (0,0,0,0.5);
+		glGetFloatv(GL_MODELVIEW_MATRIX, r_world_matrix);
 		GL_DrawAliasShadow (paliashdr, lastposenum);
 		glEnable (GL_TEXTURE_2D);
 		glDisable (GL_BLEND);
 		glColor4f (1,1,1,1);
+		Q_memcpy(r_world_matrix, old_mtx_mv, sizeof(r_world_matrix));
 		glPopMatrix ();
 	}
 

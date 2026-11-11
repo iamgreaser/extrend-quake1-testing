@@ -210,7 +210,7 @@ void R_DrawSequentialPoly (msurface_t *s)
 
 		GLSL_UseShader(sprog_dlight);
 
-		glUniformMatrix4fv(sprog_dlight_uniforms.mtx_proj, 1, GL_FALSE, mat_proj_3d);
+		glUniformMatrix4fv(sprog_dlight_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
 		glUniformMatrix4fv(sprog_dlight_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
 		glUniform1i(sprog_dlight_uniforms.tex_main, 0);
 		glUniform1i(sprog_dlight_uniforms.tex_lightmap, 1);
@@ -285,7 +285,7 @@ void R_DrawSequentialPoly (msurface_t *s)
 
 	GLSL_UseShader(sprog_dlight);
 
-	glUniformMatrix4fv(sprog_dlight_uniforms.mtx_proj, 1, GL_FALSE, mat_proj_3d);
+	glUniformMatrix4fv(sprog_dlight_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
 	glUniformMatrix4fv(sprog_dlight_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
 	glUniform1i(sprog_dlight_uniforms.tex_main, 0);
 	glUniform1i(sprog_dlight_uniforms.tex_lightmap, 1);

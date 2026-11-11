@@ -212,8 +212,10 @@ extern	cvar_t	gl_doubleeyes;
 extern	cvar_t	gl_max_size;
 extern	cvar_t	gl_playermip;
 
-extern	float	mat_proj_3d[16];
 extern	float	r_world_matrix[16];
+
+extern	float	r_proj_2d_matrix[16];
+extern	float	r_proj_3d_matrix[16];
 
 extern	const char *gl_vendor;
 extern	const char *gl_renderer;

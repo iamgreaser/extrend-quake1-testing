@@ -791,7 +791,6 @@ Setup as if the screen was 320*200
 */
 void GL_Set2D (void)
 {
-	float pmat[16];
 	float zNear, zFar;
 	glViewport (glx, gly, glwidth, glheight);
 
@@ -800,26 +799,26 @@ void GL_Set2D (void)
 	//glOrtho  (0, vid.width, vid.height, 0, -99999, 99999);
 	zNear = -99999.0f;
 	zFar  =  99999.0f;
-	pmat[(0*4)+0] = 2.0f/(vid.width-0.0f);
-	pmat[(1*4)+0] = 0.0f;
-	pmat[(2*4)+0] = 0.0f;
-	pmat[(3*4)+0] = -((vid.width+0.0f)/(vid.width-0.0f));
+	r_proj_2d_matrix[(0*4)+0] = 2.0f/(vid.width-0.0f);
+	r_proj_2d_matrix[(1*4)+0] = 0.0f;
+	r_proj_2d_matrix[(2*4)+0] = 0.0f;
+	r_proj_2d_matrix[(3*4)+0] = -((vid.width+0.0f)/(vid.width-0.0f));
 
-	pmat[(0*4)+1] = 0.0f;
-	pmat[(1*4)+1] = 2.0f/(0.0f-vid.height);
-	pmat[(2*4)+1] = 0.0f;
-	pmat[(3*4)+1] = -((0.0f+vid.height)/(0.0f-vid.height));
+	r_proj_2d_matrix[(0*4)+1] = 0.0f;
+	r_proj_2d_matrix[(1*4)+1] = 2.0f/(0.0f-vid.height);
+	r_proj_2d_matrix[(2*4)+1] = 0.0f;
+	r_proj_2d_matrix[(3*4)+1] = -((0.0f+vid.height)/(0.0f-vid.height));
 
-	pmat[(0*4)+2] = 0.0f;
-	pmat[(1*4)+2] = 0.0f;
-	pmat[(2*4)+2] = -(2.0f/(zFar-zNear));
-	pmat[(3*4)+2] = -((zFar+zNear)/(zFar-zNear));
+	r_proj_2d_matrix[(0*4)+2] = 0.0f;
+	r_proj_2d_matrix[(1*4)+2] = 0.0f;
+	r_proj_2d_matrix[(2*4)+2] = -(2.0f/(zFar-zNear));
+	r_proj_2d_matrix[(3*4)+2] = -((zFar+zNear)/(zFar-zNear));
 
-	pmat[(0*4)+3] = 0.0f;
-	pmat[(1*4)+3] = 0.0f;
-	pmat[(2*4)+3] = 0.0f;
-	pmat[(3*4)+3] = 1.0f;
-	glLoadMatrixf(pmat);
+	r_proj_2d_matrix[(0*4)+3] = 0.0f;
+	r_proj_2d_matrix[(1*4)+3] = 0.0f;
+	r_proj_2d_matrix[(2*4)+3] = 0.0f;
+	r_proj_2d_matrix[(3*4)+3] = 1.0f;
+	glLoadMatrixf(r_proj_2d_matrix);
 
 	glMatrixMode(GL_MODELVIEW);
 	glLoadIdentity ();

@@ -626,16 +626,20 @@ void VID_Init(unsigned char *palette)
 		GLX_DEPTH_SIZE, 1,
 		None
 	};
-	int ctx_attribs[] = {
+	int ctx_attribs_compat[] = {
 		GLX_CONTEXT_MAJOR_VERSION_ARB, 3,
 		GLX_CONTEXT_MINOR_VERSION_ARB, 2,
 		GLX_CONTEXT_FLAGS_ARB, 0,
 		GLX_CONTEXT_PROFILE_MASK_ARB,
-#if GL_USE_COMPAT
 			GLX_CONTEXT_COMPATIBILITY_PROFILE_BIT_ARB,
-#else
+		None
+	};
+	int ctx_attribs_core[] = {
+		GLX_CONTEXT_MAJOR_VERSION_ARB, 3,
+		GLX_CONTEXT_MINOR_VERSION_ARB, 2,
+		GLX_CONTEXT_FLAGS_ARB, 0,
+		GLX_CONTEXT_PROFILE_MASK_ARB,
 			GLX_CONTEXT_CORE_PROFILE_BIT_ARB,
-#endif
 		None
 	};
 	char	gldir[MAX_OSPATH];
@@ -796,7 +800,11 @@ void VID_Init(unsigned char *palette)
 
 	XFlush(dpy);
 
-	ctx = glXCreateContextAttribsARB(dpy, glxfbconfig[0], NULL, True, ctx_attribs);
+	if (COM_CheckParm("-glcore") != 0) {
+		ctx = glXCreateContextAttribsARB(dpy, glxfbconfig[0], NULL, True, ctx_attribs_core);
+	} else {
+		ctx = glXCreateContextAttribsARB(dpy, glxfbconfig[0], NULL, True, ctx_attribs_compat);
+	}
 
 	glXMakeCurrent(dpy, win, ctx);
 

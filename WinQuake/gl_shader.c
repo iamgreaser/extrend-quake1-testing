@@ -10,6 +10,12 @@ struct sprog_dlight_uniforms_s sprog_dlight_uniforms;
 GLuint kludge_vao_dlight = 0;
 GLuint kludge_vbo_dlight = 0;
 
+GLenum sprog_sky;
+struct sprog_sky_attribs_s sprog_sky_attribs;
+struct sprog_sky_uniforms_s sprog_sky_uniforms;
+GLuint kludge_vao_sky = 0;
+GLuint kludge_vbo_sky = 0;
+
 GLenum sprog_2dtex;
 struct sprog_2dtex_attribs_s sprog_2dtex_attribs;
 struct sprog_2dtex_uniforms_s sprog_2dtex_uniforms;
@@ -44,7 +50,6 @@ void GLSL_Init(void) {
 		"in vec4 i_vertex;\n"
 		"in vec2 i_tc_main;\n"
 		"in vec2 i_tc_lightmap;\n"
-		"out vec4 v_vertex;\n"
 		"out vec2 v_tc_main;\n"
 		"out vec2 v_tc_lightmap;\n"
 		"void main() {\n"
@@ -62,7 +67,6 @@ void GLSL_Init(void) {
 		"uniform sampler2D tex_main;\n"
 		"uniform sampler2D tex_lightmap;\n"
 		"uniform vec4 light_scale;\n"
-		"in vec4 v_vertex;\n"
 		"in vec2 v_tc_main;\n"
 		"in vec2 v_tc_lightmap;\n"
 		"void main() {\n"
@@ -99,6 +103,54 @@ void GLSL_Init(void) {
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
 
+	sprog_sky = GLSL_CreateShaderProgram(
+		"sky",
+	// Vertex
+		"#version 150\n"
+		"uniform mat4 mtx_proj;\n"
+		"uniform mat4 mtx_mv;\n"
+		"uniform vec3 r_origin;\n"
+		"uniform float speedscale[2];\n"
+		"in vec4 i_vertex;\n"
+		"out vec2 v_tc_main[2];\n"
+		"void main() {\n"
+		"  vec3 dir = i_vertex.xyz - r_origin;\n"
+		"  dir.z *= 3.0; // flatten the sphere\n"
+		"  dir = 6.0*63.0*normalize(dir);\n"
+		"  v_tc_main[0] = (vec2(speedscale[0]) + dir.xy)/128.0;\n"
+		"  v_tc_main[1] = (vec2(speedscale[1]) + dir.xy)/128.0;\n"
+		"  gl_Position = mtx_proj * mtx_mv * i_vertex;\n"
+		"}\n"
+		,
+	// Fragment
+		"#version 150\n"
+		"uniform sampler2D tex_main[2];\n"
+		"in vec2 v_tc_main[2];\n"
+		"void main() {\n"
+		"  vec4 t_main0 = texture2D(tex_main[0], v_tc_main[0]);\n"
+		"  vec4 t_main1 = texture2D(tex_main[1], v_tc_main[1]);\n"
+		"  gl_FragColor = mix(t_main0, t_main1, t_main1.a);\n"
+		"}\n"
+		);
+
+	sprog_sky_attribs.i_vertex = glGetAttribLocation(sprog_sky, "i_vertex");
+
+	sprog_sky_uniforms.mtx_proj = glGetUniformLocation(sprog_sky, "mtx_proj");
+	sprog_sky_uniforms.mtx_mv = glGetUniformLocation(sprog_sky, "mtx_mv");
+	sprog_sky_uniforms.r_origin = glGetUniformLocation(sprog_sky, "r_origin");
+	sprog_sky_uniforms.speedscale = glGetUniformLocation(sprog_sky, "speedscale");
+	sprog_sky_uniforms.tex_main = glGetUniformLocation(sprog_sky, "tex_main");
+
+	glGenVertexArrays(1, &kludge_vao_sky);
+	glGenBuffers(1, &kludge_vbo_sky);
+	glBindVertexArray(kludge_vao_sky);
+	glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_sky);
+	glVertexAttribPointer(sprog_sky_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, sizeof(float)*VERTEXSIZE, (void *)(sizeof(float)*0));
+	glEnableVertexAttribArray(sprog_sky_attribs.i_vertex);
+
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindVertexArray(0);
+
 	sprog_2dtex = GLSL_CreateShaderProgram(
 		"2dtex",
 	// Vertex
@@ -106,7 +158,6 @@ void GLSL_Init(void) {
 		"uniform mat4 mtx_proj;\n"
 		"in vec4 i_vertex;\n"
 		"in vec2 i_tc;\n"
-		"out vec4 v_vertex;\n"
 		"out vec2 v_tc;\n"
 		"void main() {\n"
 		"  gl_Position = mtx_proj * i_vertex;\n"
@@ -117,7 +168,6 @@ void GLSL_Init(void) {
 		"#version 150\n"
 		"uniform sampler2D tex_main;\n"
 		"uniform vec4 color;\n"
-		"in vec4 v_vertex;\n"
 		"in vec2 v_tc;\n"
 		"void main() {\n"
 		"  vec4 t_main = texture2D(tex_main, v_tc);\n"
@@ -152,7 +202,6 @@ void GLSL_Init(void) {
 		"uniform mat4 mtx_mv;\n"
 		"in vec4 i_vertex;\n"
 		"in vec2 i_tc;\n"
-		"out vec4 v_vertex;\n"
 		"out vec2 v_tc;\n"
 		"void main() {\n"
 		"  gl_Position = mtx_proj * mtx_mv * i_vertex;\n"
@@ -162,7 +211,6 @@ void GLSL_Init(void) {
 	// Fragment
 		"#version 150\n"
 		"uniform sampler2D tex_main;\n"
-		"in vec4 v_vertex;\n"
 		"in vec2 v_tc;\n"
 		"void main() {\n"
 		"  vec4 t_main = texture2D(tex_main, v_tc);\n"
@@ -195,7 +243,6 @@ void GLSL_Init(void) {
 		"#version 150\n"
 		"uniform mat4 mtx_proj;\n"
 		"in vec4 i_vertex;\n"
-		"out vec4 v_vertex;\n"
 		"void main() {\n"
 		"  gl_Position = mtx_proj * i_vertex;\n"
 		"}\n"
@@ -203,7 +250,6 @@ void GLSL_Init(void) {
 	// Fragment
 		"#version 150\n"
 		"uniform vec4 color;\n"
-		"in vec4 v_vertex;\n"
 		"void main() {\n"
 		"  gl_FragColor = color;\n"
 		"}\n"

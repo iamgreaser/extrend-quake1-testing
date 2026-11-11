@@ -21,6 +21,9 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include "quakedef.h"
 
+extern GLuint kludge_vao_sky;
+extern GLuint kludge_vbo_sky;
+
 extern	model_t	*loadmodel;
 
 extern int		skytexturenum;
@@ -236,33 +239,29 @@ void EmitSkyPolys (msurface_t *fa)
 	float	s, t;
 	vec3_t	dir;
 	float	length;
+	int	tex_main[2] = {0, 1};
+
+	glBindVertexArray(kludge_vao_sky);
+
+	GLSL_UseShader(sprog_sky);
+
+	glUniformMatrix4fv(sprog_sky_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
+	glUniformMatrix4fv(sprog_sky_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
+	glUniform1iv(sprog_sky_uniforms.tex_main, 2, tex_main);
+	glUniform1fv(sprog_sky_uniforms.speedscale, 2, speedscale);
+	glUniform3fv(sprog_sky_uniforms.r_origin, 1, r_origin);
 
 	for (p=fa->polys ; p ; p=p->next)
 	{
-		glBegin (GL_TRIANGLE_FAN);
-		for (i=0,v=p->verts[0] ; i<p->numverts ; i++, v+=VERTEXSIZE)
-		{
-			VectorSubtract (v, r_origin, dir);
-			dir[2] *= 3;	// flatten the sphere
-
-			length = dir[0]*dir[0] + dir[1]*dir[1] + dir[2]*dir[2];
-			length = sqrt (length);
-			length = 6*63/length;
-
-			dir[0] *= length;
-			dir[1] *= length;
-
-			s = (speedscale[0] + dir[0]) * (1.0/128);
-			t = (speedscale[0] + dir[1]) * (1.0/128);
-			glMultiTexCoord2f (GL_TEXTURE0, s, t);
-			s = (speedscale[1] + dir[0]) * (1.0/128);
-			t = (speedscale[1] + dir[1]) * (1.0/128);
-			glMultiTexCoord2f (GL_TEXTURE1, s, t);
-
-			glVertex3fv (v);
-		}
-		glEnd ();
+		glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_sky);
+		glBufferData(GL_ARRAY_BUFFER, sizeof(float)*VERTEXSIZE*p->numverts, &p->verts[0], GL_STREAM_DRAW);
+		glDrawArrays(GL_TRIANGLE_FAN, 0, p->numverts);
 	}
+
+	GLSL_DefaultShader();
+
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindVertexArray(0);
 }
 
 /*

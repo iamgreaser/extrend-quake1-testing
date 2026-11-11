@@ -33,6 +33,8 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 //#include <GL/glext.h>
 #include <GL/glx.h>
 
+#include "gl_shader.h"
+
 void GL_BeginRendering (int *x, int *y, int *width, int *height);
 void GL_EndRendering (void);
 
@@ -234,64 +236,3 @@ typedef struct texatlas_s {
 void Atlas_Init(texatlas_t *atlas, unsigned int width, unsigned int height, unsigned int extramips);
 void Atlas_Clear(texatlas_t *atlas);
 void Atlas_AllocBlock(texatlas_t *atlas, int w, int h, int *x, int *y);
-
-// Shaders
-void GLSL_Init(void);
-void GLSL_DefaultShader(void);
-void GLSL_UseShader(GLuint sprog);
-
-extern GLenum sprog_dlight;
-extern struct sprog_dlight_attribs_s {
-	GLint i_vertex;
-	GLint i_tc_main;
-	GLint i_tc_lightmap;
-} sprog_dlight_attribs;
-extern struct sprog_dlight_uniforms_s {
-	GLint mtx_proj;
-	GLint mtx_mv;
-	GLint distortion_angle;
-	GLint distortion_strength;
-	GLint tex_main;
-	GLint tex_lightmap;
-	GLint light_scale;
-} sprog_dlight_uniforms;
-
-extern GLenum sprog_2dtex;
-extern struct sprog_2dtex_attribs_s {
-	GLint i_vertex;
-	GLint i_tc;
-} sprog_2dtex_attribs;
-extern struct sprog_2dtex_uniforms_s {
-	GLint mtx_proj;
-	GLint tex_main;
-	GLint color;
-} sprog_2dtex_uniforms;
-extern GLuint vao_2dtex;
-extern GLuint vbo_2dtex;
-extern float va_2dtex[4][4];
-
-extern GLenum sprog_3dtex;
-extern struct sprog_3dtex_attribs_s {
-	GLint i_vertex;
-	GLint i_tc;
-} sprog_3dtex_attribs;
-extern struct sprog_3dtex_uniforms_s {
-	GLint mtx_proj;
-	GLint mtx_mv;
-	GLint tex_main;
-} sprog_3dtex_uniforms;
-extern GLuint vao_3dtex;
-extern GLuint vbo_3dtex;
-extern float va_3dtex[4][5];
-
-extern GLenum sprog_2dflat;
-extern struct sprog_2dflat_attribs_s {
-	GLint i_vertex;
-} sprog_2dflat_attribs;
-extern struct sprog_2dflat_uniforms_s {
-	GLint mtx_proj;
-	GLint color;
-} sprog_2dflat_uniforms;
-extern GLuint vao_2dflat;
-extern GLuint vbo_2dflat;
-extern float va_2dflat[4][2];

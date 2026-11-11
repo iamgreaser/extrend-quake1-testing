@@ -1,0 +1,72 @@
+// Shaders
+void GLSL_Init(void);
+void GLSL_DefaultShader(void);
+void GLSL_UseShader(GLuint sprog);
+
+extern GLenum sprog_dlight;
+extern struct sprog_dlight_attribs_s {
+	GLint i_vertex;
+	GLint i_tc_main;
+	GLint i_tc_lightmap;
+} sprog_dlight_attribs;
+extern struct sprog_dlight_uniforms_s {
+	GLint mtx_proj;
+	GLint mtx_mv;
+	GLint distortion_angle;
+	GLint distortion_strength;
+	GLint tex_main;
+	GLint tex_lightmap;
+	GLint light_scale;
+} sprog_dlight_uniforms;
+
+extern GLenum sprog_sky;
+extern struct sprog_sky_attribs_s {
+	GLint i_vertex;
+} sprog_sky_attribs;
+extern struct sprog_sky_uniforms_s {
+	GLint mtx_proj;
+	GLint mtx_mv;
+	GLint r_origin;
+	GLint speedscale;
+	GLint tex_main;
+} sprog_sky_uniforms;
+
+extern GLenum sprog_2dtex;
+extern struct sprog_2dtex_attribs_s {
+	GLint i_vertex;
+	GLint i_tc;
+} sprog_2dtex_attribs;
+extern struct sprog_2dtex_uniforms_s {
+	GLint mtx_proj;
+	GLint tex_main;
+	GLint color;
+} sprog_2dtex_uniforms;
+extern GLuint vao_2dtex;
+extern GLuint vbo_2dtex;
+extern float va_2dtex[4][4];
+
+extern GLenum sprog_3dtex;
+extern struct sprog_3dtex_attribs_s {
+	GLint i_vertex;
+	GLint i_tc;
+} sprog_3dtex_attribs;
+extern struct sprog_3dtex_uniforms_s {
+	GLint mtx_proj;
+	GLint mtx_mv;
+	GLint tex_main;
+} sprog_3dtex_uniforms;
+extern GLuint vao_3dtex;
+extern GLuint vbo_3dtex;
+extern float va_3dtex[4][5];
+
+extern GLenum sprog_2dflat;
+extern struct sprog_2dflat_attribs_s {
+	GLint i_vertex;
+} sprog_2dflat_attribs;
+extern struct sprog_2dflat_uniforms_s {
+	GLint mtx_proj;
+	GLint color;
+} sprog_2dflat_uniforms;
+extern GLuint vao_2dflat;
+extern GLuint vbo_2dflat;
+extern float va_2dflat[4][2];

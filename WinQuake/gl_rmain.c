@@ -86,7 +86,6 @@ cvar_t	r_drawviewmodel = {"r_drawviewmodel","1"};
 cvar_t	r_speeds = {"r_speeds","0"};
 cvar_t	r_fullbright = {"r_fullbright","0"};
 cvar_t	r_lightmap = {"r_lightmap","0"};
-cvar_t	r_shadows = {"r_shadows","0"};
 cvar_t	r_wateralpha = {"r_wateralpha","1"};
 cvar_t	r_novis = {"r_novis","0"};
 
@@ -362,84 +361,6 @@ lastposenum = posenum;
 
 
 /*
-=============
-GL_DrawAliasShadow
-=============
-*/
-extern	vec3_t			lightspot;
-
-void GL_DrawAliasShadow (aliashdr_t *paliashdr, int posenum)
-{
-	float	s, t, l;
-	int		i, j;
-	int		index;
-	trivertx_t	*v, *verts;
-	int		list;
-	int		*order;
-	vec3_t	*point;
-	float	*normal;
-	float	height, lheight;
-	int		count;
-	GLenum draw_mode;
-
-	lheight = currententity->origin[2] - lightspot[2];
-
-	height = 0;
-	verts = (trivertx_t *)((byte *)paliashdr + paliashdr->posedata);
-	verts += posenum * paliashdr->poseverts;
-	order = (int *)((byte *)paliashdr + paliashdr->commands);
-
-	height = -lheight + 1.0;
-
-	glEnableClientState(GL_VERTEX_ARRAY);
-
-	while (1)
-	{
-		// get the vertex count and primitive type
-		count = *order++;
-		if (!count)
-			break;		// done
-		if (count < 0)
-		{
-			count = -count;
-			draw_mode = GL_TRIANGLE_FAN;
-		}
-		else
-			draw_mode = GL_TRIANGLE_STRIP;
-
-		if (count > aliasbuf_len) {
-			aliasbuf_len = count + 32;
-			Sys_Printf("resizing alias buffers -> %d/%d\n", count, aliasbuf_len);
-			aliasbuf = realloc(aliasbuf, sizeof(float)*6*aliasbuf_len);
-		}
-
-		// normals and vertexes come from the frame list
-		for (i = 0; i < count; i++) {
-			aliasbuf[(i*6)+0] = verts[i].v[0] * paliashdr->scale[0] + paliashdr->scale_origin[0];
-			aliasbuf[(i*6)+1] = verts[i].v[1] * paliashdr->scale[1] + paliashdr->scale_origin[1];
-			aliasbuf[(i*6)+2] = verts[i].v[2] * paliashdr->scale[2] + paliashdr->scale_origin[2];
-
-			aliasbuf[(i*6)+0] -= shadevector[0]*(aliasbuf[(i*6)+2]+lheight);
-			aliasbuf[(i*6)+1] -= shadevector[1]*(aliasbuf[(i*6)+2]+lheight);
-			aliasbuf[(i*6)+2] = height;
-			height -= 0.001;
-		}
-		glVertexPointer(3, GL_FLOAT, sizeof(float)*6, &aliasbuf[0]);
-		// texture coordinates come from the draw list
-		// (skipped for shadows)
-
-		glDrawArrays(draw_mode, 0, count);
-
-		order += 2*count;
-		verts += count;
-	}	
-
-	glDisableClientState(GL_VERTEX_ARRAY);
-}
-
-
-
-/*
 =================
 R_SetupAliasFrame
 
@@ -613,24 +534,6 @@ void R_DrawAliasModel (entity_t *e)
 
 	Q_memcpy(r_world_matrix, old_mtx_mv, sizeof(r_world_matrix));
 	glPopMatrix ();
-
-	if (r_shadows.value)
-	{
-		Q_memcpy(old_mtx_mv, r_world_matrix, sizeof(old_mtx_mv));
-		glPushMatrix ();
-		R_RotateForEntity (e);
-		glDisable (GL_TEXTURE_2D);
-		glEnable (GL_BLEND);
-		glColor4f (0,0,0,0.5);
-		glGetFloatv(GL_MODELVIEW_MATRIX, r_world_matrix);
-		GL_DrawAliasShadow (paliashdr, lastposenum);
-		glEnable (GL_TEXTURE_2D);
-		glDisable (GL_BLEND);
-		glColor4f (1,1,1,1);
-		Q_memcpy(r_world_matrix, old_mtx_mv, sizeof(r_world_matrix));
-		glPopMatrix ();
-	}
-
 }
 
 //==================================================================================

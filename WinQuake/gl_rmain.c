@@ -278,10 +278,6 @@ void R_DrawSpriteModel (entity_t *e)
 
 	glBindTexture(GL_TEXTURE_2D, frame->gl_texturenum);
 
-	glUniformMatrix4fv(sprog_3dtex_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
-	glUniformMatrix4fv(sprog_3dtex_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
-	glUniform1i(sprog_dlight_uniforms.tex_main, 0);
-
 	va_3dtex[0][3] = 0.0f; va_3dtex[0][4] = 1.0f;
 	VectorMA (e->origin, frame->down, up, &va_3dtex[0][0]);
 	VectorMA (&va_3dtex[0][0], frame->left, right, &va_3dtex[0][0]);
@@ -974,6 +970,24 @@ void R_SetupGL (void)
 
 	glDisable(GL_BLEND);
 	glEnable(GL_DEPTH_TEST);
+
+	GLSL_UseShader(sprog_3dtex);
+	glUniformMatrix4fv(sprog_3dtex_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
+	glUniformMatrix4fv(sprog_3dtex_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
+	GLSL_DefaultShader();
+
+	GLSL_UseShader(sprog_dlight);
+	glUniformMatrix4fv(sprog_dlight_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
+	glUniformMatrix4fv(sprog_dlight_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
+	glUniform1f(sprog_dlight_uniforms.distortion_angle, fmod(realtime, M_PI*2.0));
+	glUniform1iv(sprog_dlight_uniforms.light_style_table, sizeof(d_lightstylevalue)/sizeof(d_lightstylevalue[0]), d_lightstylevalue);
+	GLSL_DefaultShader();
+
+	GLSL_UseShader(sprog_water);
+	glUniformMatrix4fv(sprog_water_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
+	glUniformMatrix4fv(sprog_water_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
+	glUniform1f(sprog_water_uniforms.distortion_angle, realtime);
+	GLSL_DefaultShader();
 }
 
 /*

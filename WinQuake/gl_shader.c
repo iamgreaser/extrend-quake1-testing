@@ -43,6 +43,7 @@ GLuint vao_2dflat = 0;
 GLuint vbo_2dflat = 0;
 float va_2dflat[4][2];
 
+static int u_tex_main_2[2] = {0, 1};
 // forcing GL 3.2+ shaders for now to avoid deprecated crap
 void GLSL_Init(void) {
 	sprog_dlight = GLSL_CreateShaderProgram(
@@ -103,6 +104,7 @@ void GLSL_Init(void) {
 	sprog_dlight_uniforms.tex_lightmap = glGetUniformLocation(sprog_dlight, "tex_lightmap");
 	sprog_dlight_uniforms.light_style_table = glGetUniformLocation(sprog_dlight, "light_style_table");
 
+	GLSL_UseShader(sprog_dlight);
 	glGenVertexArrays(1, &vao_dlight);
 	glGenBuffers(1, &vbo_dlight);
 	glBindVertexArray(vao_dlight);
@@ -115,9 +117,12 @@ void GLSL_Init(void) {
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_main);
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_lightmap);
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_light_style);
+	glUniform1i(sprog_dlight_uniforms.tex_main, 0);
+	glUniform1i(sprog_dlight_uniforms.tex_lightmap, 1);
 
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
+	GLSL_DefaultShader();
 
 	sprog_water = GLSL_CreateShaderProgram(
 		"water",
@@ -157,6 +162,7 @@ void GLSL_Init(void) {
 	sprog_water_uniforms.distortion_angle = glGetUniformLocation(sprog_water, "distortion_angle");
 	sprog_water_uniforms.tex_main = glGetUniformLocation(sprog_water, "tex_main");
 
+	GLSL_UseShader(sprog_water);
 	glGenVertexArrays(1, &kludge_vao_water);
 	glGenBuffers(1, &kludge_vbo_water);
 	glBindVertexArray(kludge_vao_water);
@@ -165,9 +171,11 @@ void GLSL_Init(void) {
 	glVertexAttribPointer(sprog_water_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[0]));
 	glEnableVertexAttribArray(sprog_water_attribs.i_vertex);
 	glEnableVertexAttribArray(sprog_water_attribs.i_tc_main);
+	glUniform1i(sprog_water_uniforms.tex_main, 0);
 
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
+	GLSL_DefaultShader();
 
 	sprog_sky = GLSL_CreateShaderProgram(
 		"sky",
@@ -207,15 +215,18 @@ void GLSL_Init(void) {
 	sprog_sky_uniforms.speedscale = glGetUniformLocation(sprog_sky, "speedscale");
 	sprog_sky_uniforms.tex_main = glGetUniformLocation(sprog_sky, "tex_main");
 
+	GLSL_UseShader(sprog_sky);
 	glGenVertexArrays(1, &kludge_vao_sky);
 	glGenBuffers(1, &kludge_vbo_sky);
 	glBindVertexArray(kludge_vao_sky);
 	glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_sky);
 	glVertexAttribPointer(sprog_sky_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->v));
 	glEnableVertexAttribArray(sprog_sky_attribs.i_vertex);
+	glUniform1iv(sprog_sky_uniforms.tex_main, 2, u_tex_main_2);
 
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
+	GLSL_DefaultShader();
 
 	sprog_2dtex = GLSL_CreateShaderProgram(
 		"2dtex",
@@ -291,6 +302,7 @@ void GLSL_Init(void) {
 	sprog_3dtex_uniforms.mtx_mv = glGetUniformLocation(sprog_3dtex, "mtx_mv");
 	sprog_3dtex_uniforms.tex_main = glGetUniformLocation(sprog_3dtex, "tex_main");
 
+	GLSL_UseShader(sprog_3dtex);
 	glGenVertexArrays(1, &vao_3dtex);
 	glGenBuffers(1, &vbo_3dtex);
 	glBindVertexArray(vao_3dtex);
@@ -299,9 +311,11 @@ void GLSL_Init(void) {
 	glVertexAttribPointer(sprog_3dtex_attribs.i_tc, 2, GL_FLOAT, GL_FALSE, sizeof(va_3dtex[0]), (void *)(sizeof(float)*3));
 	glEnableVertexAttribArray(sprog_3dtex_attribs.i_vertex);
 	glEnableVertexAttribArray(sprog_3dtex_attribs.i_tc);
+	glUniform1i(sprog_3dtex_uniforms.tex_main, 0);
 
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
+	GLSL_DefaultShader();
 
 	sprog_2dflat = GLSL_CreateShaderProgram(
 		"2dflat",

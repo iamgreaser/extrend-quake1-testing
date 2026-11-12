@@ -186,13 +186,7 @@ void R_DrawSequentialPoly (msurface_t *s)
 
 		GLSL_UseShader(sprog_dlight);
 
-		glUniformMatrix4fv(sprog_dlight_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
-		glUniformMatrix4fv(sprog_dlight_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
-		glUniform1i(sprog_dlight_uniforms.tex_main, 0);
-		glUniform1i(sprog_dlight_uniforms.tex_lightmap, 1);
-		glUniform1f(sprog_dlight_uniforms.distortion_angle, fmod(realtime, M_PI*2.0));
 		glUniform1f(sprog_dlight_uniforms.distortion_strength, s->flags & SURF_UNDERWATER ? 8.0f : 0.0f);
-		glUniform1iv(sprog_dlight_uniforms.light_style_table, sizeof(d_lightstylevalue)/sizeof(d_lightstylevalue[0]), d_lightstylevalue);
 
 		glDrawArrays(GL_TRIANGLE_FAN, p->firstvert, p->numverts);
 
@@ -212,7 +206,7 @@ void R_DrawSequentialPoly (msurface_t *s)
 	{
 		glBindTexture(GL_TEXTURE_2D, s->texinfo->texture->gl_texturenum);
 		Sys_Error("This shouldn't reach here, probably? (water)");
-		EmitWaterPolys (s);
+		//EmitWaterPolys (s);
 		return;
 	}
 
@@ -232,7 +226,7 @@ void R_DrawSequentialPoly (msurface_t *s)
 		speedscale[1] -= (int)speedscale[1] & ~127 ;
 
 		Sys_Error("This shouldn't reach here, probably? (sky)");
-		EmitSkyPolys (s);
+		//EmitSkyPolys (s);
 
 		glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
 		return;
@@ -375,6 +369,11 @@ e->angles[0] = -e->angles[0];	// stupid quake bug
 e->angles[0] = -e->angles[0];	// stupid quake bug
 	//glGetFloatv(GL_MODELVIEW_MATRIX, r_world_matrix);
 
+	GLSL_UseShader(sprog_dlight);
+	glUniformMatrix4fv(sprog_dlight_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
+	glUniformMatrix4fv(sprog_dlight_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
+	GLSL_DefaultShader();
+
 	//
 	// draw texture
 	//
@@ -395,6 +394,11 @@ e->angles[0] = -e->angles[0];	// stupid quake bug
 
 	Q_memcpy(r_world_matrix, old_mtx_mv, sizeof(r_world_matrix));
 	glPopMatrix ();
+
+	GLSL_UseShader(sprog_dlight);
+	glUniformMatrix4fv(sprog_dlight_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
+	glUniformMatrix4fv(sprog_dlight_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
+	GLSL_DefaultShader();
 }
 
 /*

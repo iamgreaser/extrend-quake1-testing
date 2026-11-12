@@ -8,6 +8,7 @@ extern struct sprog_dlight_attribs_s {
 	GLint i_vertex;
 	GLint i_tc_main;
 	GLint i_tc_lightmap;
+	GLint i_light_style;
 } sprog_dlight_attribs;
 extern struct sprog_dlight_uniforms_s {
 	GLint mtx_proj;
@@ -16,7 +17,6 @@ extern struct sprog_dlight_uniforms_s {
 	GLint distortion_strength;
 	GLint tex_main;
 	GLint tex_lightmap;
-	GLint light_style;
 	GLint light_style_table;
 } sprog_dlight_uniforms;
 extern GLuint vao_dlight;

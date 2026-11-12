@@ -115,6 +115,7 @@ typedef struct glpolyvert_s
 {
 	float v[3];
 	float tc[2][2];
+	byte style[4];
 } glpolyvert_t;
 #define	VERTEXSTRIDE	(sizeof(glpolyvert_t))
 

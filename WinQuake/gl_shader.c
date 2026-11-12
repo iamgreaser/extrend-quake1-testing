@@ -53,11 +53,11 @@ void GLSL_Init(void) {
 		"uniform mat4 mtx_mv;\n"
 		"uniform float distortion_angle;\n"
 		"uniform float distortion_strength;\n"
-		"uniform ivec4 light_style;\n"
 		"uniform int light_style_table[256];\n"
 		"in vec4 i_vertex;\n"
 		"in vec2 i_tc_main;\n"
 		"in vec2 i_tc_lightmap;\n"
+		"in uvec4 i_light_style;\n"
 		"out vec2 v_tc_main;\n"
 		"out vec2 v_tc_lightmap;\n"
 		"out vec4 v_light_scale;\n"
@@ -68,10 +68,10 @@ void GLSL_Init(void) {
 		"    distortion_strength*sin(v.x*0.05+distortion_angle)*sin(v.z*0.05+distortion_angle));\n"
 		"  gl_Position = mtx_proj * mtx_mv * v;\n"
 		"  v_light_scale = vec4(\n"
-		"    float(light_style_table[light_style[0]])/256.0,\n"
-		"    float(light_style_table[light_style[1]])/256.0,\n"
-		"    float(light_style_table[light_style[2]])/256.0,\n"
-		"    float(light_style_table[light_style[3]])/256.0);\n"
+		"    float(light_style_table[i_light_style[0]])/256.0,\n"
+		"    float(light_style_table[i_light_style[1]])/256.0,\n"
+		"    float(light_style_table[i_light_style[2]])/256.0,\n"
+		"    float(light_style_table[i_light_style[3]])/256.0);\n"
 		"  v_tc_main = i_tc_main;\n"
 		"  v_tc_lightmap = i_tc_lightmap;\n"
 		"}\n"
@@ -93,6 +93,7 @@ void GLSL_Init(void) {
 	sprog_dlight_attribs.i_vertex = glGetAttribLocation(sprog_dlight, "i_vertex");
 	sprog_dlight_attribs.i_tc_main = glGetAttribLocation(sprog_dlight, "i_tc_main");
 	sprog_dlight_attribs.i_tc_lightmap = glGetAttribLocation(sprog_dlight, "i_tc_lightmap");
+	sprog_dlight_attribs.i_light_style = glGetAttribLocation(sprog_dlight, "i_light_style");
 
 	sprog_dlight_uniforms.mtx_proj = glGetUniformLocation(sprog_dlight, "mtx_proj");
 	sprog_dlight_uniforms.mtx_mv = glGetUniformLocation(sprog_dlight, "mtx_mv");
@@ -100,7 +101,6 @@ void GLSL_Init(void) {
 	sprog_dlight_uniforms.distortion_strength = glGetUniformLocation(sprog_dlight, "distortion_strength");
 	sprog_dlight_uniforms.tex_main = glGetUniformLocation(sprog_dlight, "tex_main");
 	sprog_dlight_uniforms.tex_lightmap = glGetUniformLocation(sprog_dlight, "tex_lightmap");
-	sprog_dlight_uniforms.light_style = glGetUniformLocation(sprog_dlight, "light_style");
 	sprog_dlight_uniforms.light_style_table = glGetUniformLocation(sprog_dlight, "light_style_table");
 
 	glGenVertexArrays(1, &vao_dlight);
@@ -110,9 +110,11 @@ void GLSL_Init(void) {
 	glVertexAttribPointer(sprog_dlight_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->v));
 	glVertexAttribPointer(sprog_dlight_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[0]));
 	glVertexAttribPointer(sprog_dlight_attribs.i_tc_lightmap, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[1]));
+	glVertexAttribIPointer(sprog_dlight_attribs.i_light_style, 4, GL_UNSIGNED_BYTE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->style));
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_vertex);
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_main);
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_lightmap);
+	glEnableVertexAttribArray(sprog_dlight_attribs.i_light_style);
 
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);

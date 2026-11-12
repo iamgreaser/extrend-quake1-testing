@@ -180,6 +180,46 @@ void GL_SubdivideSurface (msurface_t *fa)
 
 //=========================================================
 
+/*
+=================
+R_BuildWaterChainMesh
+
+Allocates and fills the contents of the water polygon VBO
+=================
+*/
+void R_BuildWaterChainMesh(msurface_t *s, int *ptotalverts)
+{
+	msurface_t	*fa;
+	glpoly_t	*p;
+	int		i;
+	int		totalverts = 0;
+	int		vertidx = 0;
+
+	// Measure
+	for (fa=s ; fa ; fa=fa->texturechain) {
+		for (p=fa->polys ; p ; p=p->next) {
+			totalverts += (p->numverts-2)*3;
+		}
+	}
+
+	// Allocate
+	glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_water);
+	glBufferData(GL_ARRAY_BUFFER, VERTEXSTRIDE*totalverts, NULL, GL_STATIC_DRAW);
+
+	// Fill
+	for (fa=s ; fa ; fa=fa->texturechain) {
+		for (p=fa->polys ; p ; p=p->next) {
+			for (i = 2; i < p->numverts; i++) {
+				glBufferSubData(GL_ARRAY_BUFFER, VERTEXSTRIDE*vertidx, VERTEXSTRIDE*1, &p->verts[0]);
+				vertidx += 1;
+				glBufferSubData(GL_ARRAY_BUFFER, VERTEXSTRIDE*vertidx, VERTEXSTRIDE*2, &p->verts[i-1]);
+				vertidx += 2;
+			}
+		}
+	}
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	*ptotalverts = totalverts;
+}
 
 /*
 =============
@@ -190,22 +230,14 @@ Does a water warp on the pre-fragmented glpoly_t chain
 */
 void EmitWaterPolys (msurface_t *fa)
 {
-	glpoly_t	*p;
+	int totalverts = 0;
+
+	R_BuildWaterChainMesh(fa, &totalverts);
 
 	glBindVertexArray(kludge_vao_water);
-
 	GLSL_UseShader(sprog_water);
-
-	for (p=fa->polys ; p ; p=p->next)
-	{
-		glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_water);
-		glBufferData(GL_ARRAY_BUFFER, VERTEXSTRIDE*p->numverts, &p->verts[0], GL_STREAM_DRAW);
-		glBindBuffer(GL_ARRAY_BUFFER, 0);
-		glDrawArrays(GL_TRIANGLE_FAN, 0, p->numverts);
-	}
-
+	glDrawArrays(GL_TRIANGLES, 0, totalverts);
 	GLSL_DefaultShader();
-
 	glBindVertexArray(0);
 }
 
@@ -214,13 +246,55 @@ void EmitWaterPolys (msurface_t *fa)
 
 /*
 =================
+R_BuildSkyChainMesh
+
+Allocates and fills the contents of the sky polygon VBO
+=================
+*/
+void R_BuildSkyChainMesh(msurface_t *s, int *ptotalverts)
+{
+	msurface_t	*fa;
+	glpoly_t	*p;
+	int		i;
+	int		totalverts = 0;
+	int		vertidx = 0;
+
+	// Measure
+	for (fa=s ; fa ; fa=fa->texturechain) {
+		for (p=fa->polys ; p ; p=p->next) {
+			totalverts += (p->numverts-2)*3;
+		}
+	}
+
+	// Allocate
+	glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_sky);
+	glBufferData(GL_ARRAY_BUFFER, VERTEXSTRIDE*totalverts, NULL, GL_STATIC_DRAW);
+
+	// Fill
+	for (fa=s ; fa ; fa=fa->texturechain) {
+		for (p=fa->polys ; p ; p=p->next) {
+			for (i = 2; i < p->numverts; i++) {
+				glBufferSubData(GL_ARRAY_BUFFER, VERTEXSTRIDE*vertidx, VERTEXSTRIDE*1, &p->verts[0]);
+				vertidx += 1;
+				glBufferSubData(GL_ARRAY_BUFFER, VERTEXSTRIDE*vertidx, VERTEXSTRIDE*2, &p->verts[i-1]);
+				vertidx += 2;
+			}
+		}
+	}
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	*ptotalverts = totalverts;
+}
+
+/*
+=================
 R_DrawSkyChain
 =================
 */
 void R_DrawSkyChain (msurface_t *s)
 {
-	msurface_t	*fa;
-	glpoly_t	*p;
+	int totalverts = 0;
+
+	R_BuildSkyChainMesh(s, &totalverts);
 
 	speedscale[0] = realtime*8;
 	speedscale[0] -= (int)speedscale[0] & ~127 ;
@@ -242,16 +316,7 @@ void R_DrawSkyChain (msurface_t *s)
 	glActiveTexture(GL_TEXTURE0 + 0);
 	glBindTexture(GL_TEXTURE_2D, solidskytexture);
 
-	for (fa=s ; fa ; fa=fa->texturechain)
-	{
-		for (p=fa->polys ; p ; p=p->next)
-		{
-			glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_sky);
-			glBufferData(GL_ARRAY_BUFFER, VERTEXSTRIDE*p->numverts, &p->verts[0], GL_STREAM_DRAW);
-			glBindBuffer(GL_ARRAY_BUFFER, 0);
-			glDrawArrays(GL_TRIANGLE_FAN, 0, p->numverts);
-		}
-	}
+	glDrawArrays(GL_TRIANGLES, 0, totalverts);
 
 	glActiveTexture(GL_TEXTURE0 + 1);
 	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);

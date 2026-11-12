@@ -192,11 +192,8 @@ void R_DrawSequentialPoly (msurface_t *s)
 		glUniform1i(sprog_dlight_uniforms.tex_lightmap, 1);
 		glUniform1f(sprog_dlight_uniforms.distortion_angle, fmod(realtime, M_PI*2.0));
 		glUniform1f(sprog_dlight_uniforms.distortion_strength, s->flags & SURF_UNDERWATER ? 8.0f : 0.0f);
-		glUniform4f(sprog_dlight_uniforms.light_scale,
-			d_lightstylevalue[s->styles[0]]/256.0f,
-			d_lightstylevalue[s->styles[1]]/256.0f,
-			d_lightstylevalue[s->styles[2]]/256.0f,
-			d_lightstylevalue[s->styles[3]]/256.0f);
+		glUniform4i(sprog_dlight_uniforms.light_style, s->styles[0], s->styles[1], s->styles[2], s->styles[3]);
+		glUniform1iv(sprog_dlight_uniforms.light_style_table, sizeof(d_lightstylevalue)/sizeof(d_lightstylevalue[0]), d_lightstylevalue);
 
 		glDrawArrays(GL_TRIANGLE_FAN, p->firstvert, p->numverts);
 

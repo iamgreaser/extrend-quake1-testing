@@ -16,7 +16,8 @@ extern struct sprog_dlight_uniforms_s {
 	GLint distortion_strength;
 	GLint tex_main;
 	GLint tex_lightmap;
-	GLint light_scale;
+	GLint light_style;
+	GLint light_style_table;
 } sprog_dlight_uniforms;
 extern GLuint vao_dlight;
 extern GLuint vbo_dlight;

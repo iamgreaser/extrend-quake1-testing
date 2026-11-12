@@ -200,12 +200,12 @@ void EmitWaterPolys (msurface_t *fa)
 	{
 		glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_water);
 		glBufferData(GL_ARRAY_BUFFER, VERTEXSTRIDE*p->numverts, &p->verts[0], GL_STREAM_DRAW);
+		glBindBuffer(GL_ARRAY_BUFFER, 0);
 		glDrawArrays(GL_TRIANGLE_FAN, 0, p->numverts);
 	}
 
 	GLSL_DefaultShader();
 
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
 }
 
@@ -229,7 +229,6 @@ void R_DrawSkyChain (msurface_t *s)
 
 	GLSL_UseShader(sprog_sky);
 	glBindVertexArray(kludge_vao_sky);
-	glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_sky);
 
 	glUniformMatrix4fv(sprog_sky_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
 	glUniformMatrix4fv(sprog_sky_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
@@ -247,7 +246,9 @@ void R_DrawSkyChain (msurface_t *s)
 	{
 		for (p=fa->polys ; p ; p=p->next)
 		{
+			glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_sky);
 			glBufferData(GL_ARRAY_BUFFER, VERTEXSTRIDE*p->numverts, &p->verts[0], GL_STREAM_DRAW);
+			glBindBuffer(GL_ARRAY_BUFFER, 0);
 			glDrawArrays(GL_TRIANGLE_FAN, 0, p->numverts);
 		}
 	}
@@ -257,7 +258,6 @@ void R_DrawSkyChain (msurface_t *s)
 	glDisable(GL_TEXTURE_2D);
 	glActiveTexture(GL_TEXTURE0 + 0);
 
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
 	GLSL_DefaultShader();
 }

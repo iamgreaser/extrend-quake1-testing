@@ -175,7 +175,6 @@ void R_DrawSequentialPoly (msurface_t *s)
 		t = R_TextureAnimation (s->texinfo->texture);
 
 		glBindVertexArray(vao_dlight);
-		glBindBuffer(GL_ARRAY_BUFFER, vbo_dlight);
 
 		// Binds lightmap to texenv 1
 		glActiveTexture(GL_TEXTURE0 + 1);
@@ -192,7 +191,6 @@ void R_DrawSequentialPoly (msurface_t *s)
 
 		GLSL_DefaultShader();
 
-		glBindBuffer(GL_ARRAY_BUFFER, 0);
 		glBindVertexArray(0);
 
 		return;

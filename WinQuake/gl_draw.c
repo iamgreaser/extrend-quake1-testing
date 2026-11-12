@@ -479,10 +479,10 @@ void Draw_Character (int x, int y, int num)
 	va_2dtex[3][0] = x+8; va_2dtex[3][1] = y+8; va_2dtex[3][2] = fcol+size; va_2dtex[3][3] = frow+size;
 	glBindBuffer(GL_ARRAY_BUFFER, vbo_2dtex);
 	glBufferData(GL_ARRAY_BUFFER, sizeof(va_2dtex), &va_2dtex[0][0], GL_STREAM_DRAW);
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 
 	GLSL_DefaultShader();
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
 
 	glDisable(GL_BLEND);
@@ -552,10 +552,10 @@ void Draw_AlphaPic (int x, int y, qpic_t *pic, float alpha)
 	va_2dtex[3][0] = x+pic->width; va_2dtex[3][1] = y+pic->height; va_2dtex[3][2] = gl->sh; va_2dtex[3][3] = gl->th;
 	glBindBuffer(GL_ARRAY_BUFFER, vbo_2dtex);
 	glBufferData(GL_ARRAY_BUFFER, sizeof(va_2dtex), &va_2dtex[0][0], GL_STREAM_DRAW);
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 
 	GLSL_DefaultShader();
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
 
 	glColor4f (1,1,1,1);
@@ -601,10 +601,10 @@ void Draw_Pic (int x, int y, qpic_t *pic)
 	va_2dtex[3][0] = x+pic->width; va_2dtex[3][1] = y+pic->height; va_2dtex[3][2] = gl->sh; va_2dtex[3][3] = gl->th;
 	glBindBuffer(GL_ARRAY_BUFFER, vbo_2dtex);
 	glBufferData(GL_ARRAY_BUFFER, sizeof(va_2dtex), &va_2dtex[0][0], GL_STREAM_DRAW);
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 
 	GLSL_DefaultShader();
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
 
 	glDisable(GL_BLEND);
@@ -686,10 +686,10 @@ void Draw_TransPicTranslate (int x, int y, qpic_t *pic, byte *translation)
 	va_2dtex[3][0] = x+pic->width; va_2dtex[3][1] = y+pic->height; va_2dtex[3][2] = 1.0f; va_2dtex[3][3] = 1.0f;
 	glBindBuffer(GL_ARRAY_BUFFER, vbo_2dtex);
 	glBufferData(GL_ARRAY_BUFFER, sizeof(va_2dtex), &va_2dtex[0][0], GL_STREAM_DRAW);
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 
 	GLSL_DefaultShader();
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
 }
 
@@ -739,10 +739,10 @@ void Draw_TileClear (int x, int y, int w, int h)
 	va_2dtex[3][0] = x+w; va_2dtex[3][1] = y+h; va_2dtex[3][2] = (x+w)/64.0f; va_2dtex[3][3] = (y+h)/64.0f;
 	glBindBuffer(GL_ARRAY_BUFFER, vbo_2dtex);
 	glBufferData(GL_ARRAY_BUFFER, sizeof(va_2dtex), &va_2dtex[0][0], GL_STREAM_DRAW);
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 
 	GLSL_DefaultShader();
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
 }
 
@@ -773,10 +773,10 @@ void Draw_Fill (int x, int y, int w, int h, int c)
 	va_2dflat[3][0] = x+w; va_2dflat[3][1] = y+h;
 	glBindBuffer(GL_ARRAY_BUFFER, vbo_2dflat);
 	glBufferData(GL_ARRAY_BUFFER, sizeof(va_2dflat), &va_2dflat[0][0], GL_STREAM_DRAW);
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 
 	GLSL_DefaultShader();
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
 }
 //=============================================================================
@@ -804,10 +804,10 @@ void Draw_FadeScreen (void)
 	va_2dflat[3][0] = 0+vid.width; va_2dflat[3][1] = 0+vid.height;
 	glBindBuffer(GL_ARRAY_BUFFER, vbo_2dflat);
 	glBufferData(GL_ARRAY_BUFFER, sizeof(va_2dflat), &va_2dflat[0][0], GL_STREAM_DRAW);
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 
 	GLSL_DefaultShader();
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
 
 	glDisable (GL_BLEND);

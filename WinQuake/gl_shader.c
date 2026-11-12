@@ -113,6 +113,7 @@ void GLSL_Init(void) {
 	glVertexAttribPointer(sprog_dlight_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[0]));
 	glVertexAttribPointer(sprog_dlight_attribs.i_tc_lightmap, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[1]));
 	glVertexAttribIPointer(sprog_dlight_attribs.i_light_style, 4, GL_UNSIGNED_BYTE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->style));
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_vertex);
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_main);
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_lightmap);
@@ -120,7 +121,6 @@ void GLSL_Init(void) {
 	glUniform1i(sprog_dlight_uniforms.tex_main, 0);
 	glUniform1i(sprog_dlight_uniforms.tex_lightmap, 1);
 
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
 	GLSL_DefaultShader();
 
@@ -169,11 +169,11 @@ void GLSL_Init(void) {
 	glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_water);
 	glVertexAttribPointer(sprog_water_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->v));
 	glVertexAttribPointer(sprog_water_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[0]));
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glEnableVertexAttribArray(sprog_water_attribs.i_vertex);
 	glEnableVertexAttribArray(sprog_water_attribs.i_tc_main);
 	glUniform1i(sprog_water_uniforms.tex_main, 0);
 
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
 	GLSL_DefaultShader();
 
@@ -221,10 +221,10 @@ void GLSL_Init(void) {
 	glBindVertexArray(kludge_vao_sky);
 	glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_sky);
 	glVertexAttribPointer(sprog_sky_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->v));
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glEnableVertexAttribArray(sprog_sky_attribs.i_vertex);
 	glUniform1iv(sprog_sky_uniforms.tex_main, 2, u_tex_main_2);
 
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
 	GLSL_DefaultShader();
 
@@ -265,10 +265,10 @@ void GLSL_Init(void) {
 	glBindBuffer(GL_ARRAY_BUFFER, vbo_2dtex);
 	glVertexAttribPointer(sprog_2dtex_attribs.i_vertex, 2, GL_FLOAT, GL_FALSE, sizeof(va_2dtex[0]), (void *)(sizeof(float)*0));
 	glVertexAttribPointer(sprog_2dtex_attribs.i_tc, 2, GL_FLOAT, GL_FALSE, sizeof(va_2dtex[0]), (void *)(sizeof(float)*2));
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glEnableVertexAttribArray(sprog_2dtex_attribs.i_vertex);
 	glEnableVertexAttribArray(sprog_2dtex_attribs.i_tc);
 
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
 
 	sprog_3dtex = GLSL_CreateShaderProgram(
@@ -309,11 +309,11 @@ void GLSL_Init(void) {
 	glBindBuffer(GL_ARRAY_BUFFER, vbo_3dtex);
 	glVertexAttribPointer(sprog_3dtex_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, sizeof(va_3dtex[0]), (void *)(sizeof(float)*0));
 	glVertexAttribPointer(sprog_3dtex_attribs.i_tc, 2, GL_FLOAT, GL_FALSE, sizeof(va_3dtex[0]), (void *)(sizeof(float)*3));
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glEnableVertexAttribArray(sprog_3dtex_attribs.i_vertex);
 	glEnableVertexAttribArray(sprog_3dtex_attribs.i_tc);
 	glUniform1i(sprog_3dtex_uniforms.tex_main, 0);
 
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
 	GLSL_DefaultShader();
 
@@ -345,9 +345,9 @@ void GLSL_Init(void) {
 	glBindVertexArray(vao_2dflat);
 	glBindBuffer(GL_ARRAY_BUFFER, vbo_2dflat);
 	glVertexAttribPointer(sprog_2dflat_attribs.i_vertex, 2, GL_FLOAT, GL_FALSE, sizeof(va_2dflat[0]), (void *)(sizeof(float)*0));
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glEnableVertexAttribArray(sprog_2dflat_attribs.i_vertex);
 
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
 }
 

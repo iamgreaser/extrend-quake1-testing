@@ -292,10 +292,10 @@ void R_DrawSpriteModel (entity_t *e)
 	VectorMA (&va_3dtex[3][0], frame->right, right, &va_3dtex[3][0]);
 	glBindBuffer(GL_ARRAY_BUFFER, vbo_3dtex);
 	glBufferData(GL_ARRAY_BUFFER, sizeof(va_3dtex), &va_3dtex[0][0], GL_STREAM_DRAW);
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 
 	GLSL_DefaultShader();
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
 
 	glDisable (GL_BLEND);
@@ -733,10 +733,10 @@ void R_PolyBlend (void)
 	va_2dflat[3][0] = 0+w; va_2dflat[3][1] = 0+h;
 	glBindBuffer(GL_ARRAY_BUFFER, vbo_2dflat);
 	glBufferData(GL_ARRAY_BUFFER, sizeof(va_2dflat), &va_2dflat[0][0], GL_STREAM_DRAW);
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 
 	GLSL_DefaultShader();
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
 
 	glEnable (GL_DEPTH_TEST);

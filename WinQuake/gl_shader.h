@@ -86,3 +86,17 @@ extern struct sprog_2dflat_uniforms_s {
 extern GLuint vao_2dflat;
 extern GLuint vbo_2dflat;
 extern float va_2dflat[4][2];
+
+extern GLenum sprog_part;
+extern struct sprog_part_attribs_s {
+	GLint i_vertex;
+	GLint i_color;
+	GLint i_tc;
+} sprog_part_attribs;
+extern struct sprog_part_uniforms_s {
+	GLint mtx_proj;
+	GLint mtx_mv;
+	GLint tex_main;
+} sprog_part_uniforms;
+extern GLuint vao_part;
+extern GLuint vbo_part;

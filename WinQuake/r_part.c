@@ -21,14 +21,11 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "quakedef.h"
 #include "r_local.h"
 
-#define MAX_PARTICLES			2048	// default max # of particles at one
-										//  time
-#define ABSOLUTE_MIN_PARTICLES	512		// no fewer than this no matter what's
-										//  on the command line
-
 int		ramp1[8] = {0x6f, 0x6d, 0x6b, 0x69, 0x67, 0x65, 0x63, 0x61};
 int		ramp2[8] = {0x6f, 0x6e, 0x6d, 0x6c, 0x6b, 0x6a, 0x68, 0x66};
 int		ramp3[8] = {0x6d, 0x6b, 6, 5, 4, 3};
+
+glparticlevert_t va_part[3*MAX_PARTICLES];
 
 particle_t	*active_particles, *free_particles;
 
@@ -615,11 +612,8 @@ void R_DrawParticles (void)
 	float			frametime;
 	vec3_t			up, right;
 	float			scale;
-
-	glBindTexture(GL_TEXTURE_2D, particletexture);
-	glEnable (GL_BLEND);
-	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
-	glBegin (GL_TRIANGLES);
+	int			numtris;
+	byte			*color;
 
 	VectorScale (vup, 1.5, up);
 	VectorScale (vright, 1.5, right);
@@ -644,6 +638,7 @@ void R_DrawParticles (void)
 		break;
 	}
 
+	numtris = 0;
 	for (p=active_particles ; p ; p=p->next)
 	{
 		for ( ;; )
@@ -666,13 +661,23 @@ void R_DrawParticles (void)
 			scale = 1;
 		else
 			scale = 1 + scale * 0.004;
-		glColor3ubv ((byte *)&d_8to24table[(int)p->color]);
-		glTexCoord2f (0,0);
-		glVertex3fv (p->org);
-		glTexCoord2f (1,0);
-		glVertex3f (p->org[0] + up[0]*scale, p->org[1] + up[1]*scale, p->org[2] + up[2]*scale);
-		glTexCoord2f (0,1);
-		glVertex3f (p->org[0] + right[0]*scale, p->org[1] + right[1]*scale, p->org[2] + right[2]*scale);
+
+		color = (byte *)&d_8to24table[(int)p->color];
+		for (i = 0; i < 3; i++) {
+			va_part[(numtris*3)+i].c[0] = ((float)(color[0]))/255.0f;
+			va_part[(numtris*3)+i].c[1] = ((float)(color[1]))/255.0f;
+			va_part[(numtris*3)+i].c[2] = ((float)(color[2]))/255.0f;
+			va_part[(numtris*3)+0].v[i] = p->org[i];
+			va_part[(numtris*3)+1].v[i] = p->org[i] + up[i]*scale;
+			va_part[(numtris*3)+2].v[i] = p->org[i] + right[i]*scale;
+		}
+		va_part[(numtris*3)+0].tc[0] = 0.0f;
+		va_part[(numtris*3)+0].tc[1] = 0.0f;
+		va_part[(numtris*3)+1].tc[0] = 1.0f;
+		va_part[(numtris*3)+1].tc[1] = 0.0f;
+		va_part[(numtris*3)+2].tc[0] = 0.0f;
+		va_part[(numtris*3)+2].tc[1] = 1.0f;
+		numtris++;
 
 		p->org[0] += p->vel[0]*frametime;
 		p->org[1] += p->vel[1]*frametime;
@@ -732,8 +737,24 @@ void R_DrawParticles (void)
 		}
 	}
 
-	glEnd ();
+	glBindBuffer(GL_ARRAY_BUFFER, vbo_part);
+	// TODO: use GL_DYNAMIC_DRAW and only update when certain particles are added, doing the particle calculations in the shader --GM
+	glBufferData(GL_ARRAY_BUFFER, sizeof(va_part[0])*3*numtris, va_part, GL_STREAM_DRAW);
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+	glBindVertexArray(vao_part);
+	GLSL_UseShader(sprog_part);
+	glUniformMatrix4fv(sprog_part_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
+	glUniformMatrix4fv(sprog_part_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
+	glBindTexture(GL_TEXTURE_2D, particletexture);
+	glEnable (GL_BLEND);
+	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+
+	glDrawArrays(GL_TRIANGLES, 0, numtris*3);
+
 	glDisable (GL_BLEND);
 	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
+	GLSL_DefaultShader();
+	glBindVertexArray(0);
 }
 

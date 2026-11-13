@@ -137,6 +137,8 @@ typedef enum {
 } ptype_t;
 
 // !!! if this is changed, it must be changed in d_ifacea.h too !!!
+#define MAX_PARTICLES			2048	// default max # of particles at one time
+#define ABSOLUTE_MIN_PARTICLES	512		// no fewer than this no matter what's on the command line
 typedef struct particle_s
 {
 // driver-usable fields
@@ -149,6 +151,12 @@ typedef struct particle_s
 	float		die;
 	ptype_t		type;
 } particle_t;
+typedef struct glparticlevert_s {
+	float v[3];
+	float c[3];
+	float tc[2];
+} glparticlevert_t;
+extern glparticlevert_t va_part[3*MAX_PARTICLES];
 
 
 //====================================================

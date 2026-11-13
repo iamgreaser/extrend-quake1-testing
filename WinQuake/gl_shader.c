@@ -43,6 +43,12 @@ GLuint vao_2dflat = 0;
 GLuint vbo_2dflat = 0;
 float va_2dflat[4][2];
 
+GLenum sprog_part;
+struct sprog_part_attribs_s sprog_part_attribs;
+struct sprog_part_uniforms_s sprog_part_uniforms;
+GLuint vao_part = 0;
+GLuint vbo_part = 0;
+
 static int u_tex_main_2[2] = {0, 1};
 // forcing GL 3.2+ shaders for now to avoid deprecated crap
 void GLSL_Init(void) {
@@ -85,8 +91,8 @@ void GLSL_Init(void) {
 		"in vec2 v_tc_lightmap;\n"
 		"in vec4 v_light_scale;\n"
 		"void main() {\n"
-		"  vec4 t_main = texture2D(tex_main, v_tc_main);\n"
-		"  float t_light = min(1.0, dot(texture2D(tex_lightmap, v_tc_lightmap), v_light_scale));\n"
+		"  vec4 t_main = texture(tex_main, v_tc_main);\n"
+		"  float t_light = min(1.0, dot(texture(tex_lightmap, v_tc_lightmap), v_light_scale));\n"
 		"  gl_FragColor = t_main * vec4(vec3(t_light), 1.0);\n"
 		"}\n"
 		);
@@ -151,7 +157,7 @@ void GLSL_Init(void) {
 		"    sin(tc.y*0.125+distortion_angle),\n"
 		"    sin(tc.x*0.125+distortion_angle))*2.82;\n"
 		"  tc /= 64.0;\n"
-		"  vec4 t_main = texture2D(tex_main, tc);\n"
+		"  vec4 t_main = texture(tex_main, tc);\n"
 		"  gl_FragColor = t_main;\n"
 		"}\n"
 		);
@@ -203,11 +209,11 @@ void GLSL_Init(void) {
 		"  vec3 dir = 6.0*63.0*normalize(v_dir);\n"
 		"  vec2 tc_main0 = (vec2(speedscale[0]) + dir.xy)/128.0;\n"
 		"  vec2 tc_main1 = (vec2(speedscale[1]) + dir.xy)/128.0;\n"
-		"  vec4 t_main0 = texture2D(tex_main[0], tc_main0);\n"
-		"  vec4 t_main1 = texture2D(tex_main[1], tc_main1);\n"
+		"  vec4 t_main0 = texture(tex_main[0], tc_main0);\n"
+		"  vec4 t_main1 = texture(tex_main[1], tc_main1);\n"
 		"  gl_FragColor = mix(t_main0, t_main1, t_main1.a);\n"
 		"}\n"
-		);
+	);
 
 	sprog_sky_attribs.i_vertex = glGetAttribLocation(sprog_sky, "i_vertex");
 
@@ -249,7 +255,7 @@ void GLSL_Init(void) {
 		"uniform vec4 color;\n"
 		"in vec2 v_tc;\n"
 		"void main() {\n"
-		"  vec4 t_main = texture2D(tex_main, v_tc);\n"
+		"  vec4 t_main = texture(tex_main, v_tc);\n"
 		"  gl_FragColor = t_main * color;\n"
 		"}\n"
 		);
@@ -292,7 +298,7 @@ void GLSL_Init(void) {
 		"uniform sampler2D tex_main;\n"
 		"in vec2 v_tc;\n"
 		"void main() {\n"
-		"  vec4 t_main = texture2D(tex_main, v_tc);\n"
+		"  vec4 t_main = texture(tex_main, v_tc);\n"
 		"  gl_FragColor = t_main;\n"
 		"}\n"
 		);
@@ -342,6 +348,7 @@ void GLSL_Init(void) {
 	sprog_2dflat_uniforms.mtx_proj = glGetUniformLocation(sprog_2dflat, "mtx_proj");
 	sprog_2dflat_uniforms.color = glGetUniformLocation(sprog_2dflat, "color");
 
+	GLSL_UseShader(sprog_2dflat);
 	glGenVertexArrays(1, &vao_2dflat);
 	glGenBuffers(1, &vbo_2dflat);
 	glBindVertexArray(vao_2dflat);
@@ -351,6 +358,59 @@ void GLSL_Init(void) {
 	glEnableVertexAttribArray(sprog_2dflat_attribs.i_vertex);
 
 	glBindVertexArray(0);
+	GLSL_DefaultShader();
+
+	sprog_part = GLSL_CreateShaderProgram(
+		"part",
+	// Vertex
+		"#version 150\n"
+		"uniform mat4 mtx_proj;\n"
+		"uniform mat4 mtx_mv;\n"
+		"in vec4 i_vertex;\n"
+		"in vec3 i_color;\n"
+		"in vec2 i_tc;\n"
+		"out vec3 v_color;\n"
+		"out vec2 v_tc;\n"
+		"void main() {\n"
+		"  gl_Position = mtx_proj * mtx_mv * i_vertex;\n"
+		"  v_color = i_color;\n"
+		"  v_tc = i_tc;\n"
+		"}\n"
+		,
+	// Fragment
+		"#version 150\n"
+		"uniform sampler2D tex_main;\n"
+		"in vec3 v_color;\n"
+		"in vec2 v_tc;\n"
+		"void main() {\n"
+		"  gl_FragColor = texture(tex_main, v_tc) * vec4(v_color, 1.0);\n"
+		"}\n"
+		);
+
+	sprog_part_attribs.i_vertex = glGetAttribLocation(sprog_part, "i_vertex");
+	sprog_part_attribs.i_color = glGetAttribLocation(sprog_part, "i_color");
+	sprog_part_attribs.i_tc = glGetAttribLocation(sprog_part, "i_tc");
+
+	sprog_part_uniforms.mtx_proj = glGetUniformLocation(sprog_part, "mtx_proj");
+	sprog_part_uniforms.mtx_mv = glGetUniformLocation(sprog_part, "mtx_mv");
+	sprog_part_uniforms.tex_main = glGetUniformLocation(sprog_dlight, "tex_main");
+
+	GLSL_UseShader(sprog_part);
+	glGenVertexArrays(1, &vao_part);
+	glGenBuffers(1, &vbo_part);
+	glBindVertexArray(vao_part);
+	glBindBuffer(GL_ARRAY_BUFFER, vbo_part);
+	glVertexAttribPointer(sprog_part_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->v)));
+	glVertexAttribPointer(sprog_part_attribs.i_color, 3, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->c)));
+	glVertexAttribPointer(sprog_part_attribs.i_tc, 2, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->tc)));
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glEnableVertexAttribArray(sprog_part_attribs.i_vertex);
+	glEnableVertexAttribArray(sprog_part_attribs.i_color);
+	glEnableVertexAttribArray(sprog_part_attribs.i_tc);
+	glUniform1i(sprog_part_uniforms.tex_main, 0);
+
+	glBindVertexArray(0);
+	GLSL_DefaultShader();
 }
 
 void GLSL_EnsureShaderCompile(GLuint sobj, const char *name, const char *stage) {

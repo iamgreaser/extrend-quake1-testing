@@ -809,8 +809,6 @@ void GL_BuildLightmaps (void)
 		{
 			if ( m->surfaces[i].flags & SURF_DRAWTURB )
 				continue;
-			if ( m->surfaces[i].flags & SURF_DRAWSKY )
-				continue;
 			vertex_count += m->surfaces[i].numedges;
 			if (m->surfaces[i].numedges > max_surf_vertex_count) {
 				max_surf_vertex_count = m->surfaces[i].numedges;
@@ -833,8 +831,6 @@ void GL_BuildLightmaps (void)
 		for (i=0 ; i<m->numsurfaces ; i++)
 		{
 			if ( m->surfaces[i].flags & SURF_DRAWTURB )
-				continue;
-			if ( m->surfaces[i].flags & SURF_DRAWSKY )
 				continue;
 			BuildSurfaceDisplayList (m->surfaces + i, &nextvert);
 		}

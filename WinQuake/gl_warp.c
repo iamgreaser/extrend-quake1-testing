@@ -67,6 +67,7 @@ boundaries so that turbulent and sky warps
 can be done reasonably.
 
 FIXME: Does not actually subdivide, but I currently need to do this otherwise it doesn't get drawn --GM
+FIXME: OK, it's fine for sky, and water *does* draw, but the texcoords are wrong if I don't do this. --GM
 ================
 */
 void GL_SubdivideSurface (msurface_t *fa)

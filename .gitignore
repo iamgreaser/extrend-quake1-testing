@@ -1,5 +1,6 @@
 # Outputs
 /WinQuake/debug*-*/
+gmon.out
 
 # NEVER EVER EVER EVER COMMIT THESE FILES
 *.pak

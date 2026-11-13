@@ -40,7 +40,7 @@ CC=gcc -m32
 BASE_CFLAGS=-Dstricmp=strcasecmp -Wno-trigraphs
 RELEASE_CFLAGS=$(BASE_CFLAGS) -g -mpentiumpro -Ofast -ffast-math -funroll-loops \
 	-fomit-frame-pointer -fexpensive-optimizations
-DEBUG_CFLAGS=$(BASE_CFLAGS) -g
+DEBUG_CFLAGS=$(BASE_CFLAGS) -g -pg
 LDFLAGS=-lm
 SVGALDFLAGS=-lvga
 

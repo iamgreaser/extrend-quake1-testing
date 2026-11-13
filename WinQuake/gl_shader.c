@@ -124,32 +124,34 @@ void GLSL_Init(void) {
 	glBindVertexArray(0);
 	GLSL_DefaultShader();
 
+	// The original vertex code used an amplitude of 8.
+	// It looks horrible in the fragment shader, so I've taken the square root which looks much better. --GM
 	sprog_water = GLSL_CreateShaderProgram(
 		"water",
 	// Vertex
 		"#version 150\n"
 		"uniform mat4 mtx_proj;\n"
 		"uniform mat4 mtx_mv;\n"
-		"uniform float distortion_angle;\n"
 		"in vec4 i_vertex;\n"
 		"in vec2 i_tc_main;\n"
 		"out vec2 v_tc_main;\n"
 		"void main() {\n"
-		"  vec2 tc = i_tc_main;\n"
-		"  tc += vec2(\n"
-		"    sin(tc.y*0.125+distortion_angle),\n"
-		"    sin(tc.x*0.125+distortion_angle))*8.0;\n"
-		"  tc /= 64.0;\n"
 		"  gl_Position = mtx_proj * mtx_mv * i_vertex;\n"
-		"  v_tc_main = tc;\n"
+		"  v_tc_main = i_tc_main;\n"
 		"}\n"
 		,
 	// Fragment
 		"#version 150\n"
 		"uniform sampler2D tex_main;\n"
+		"uniform float distortion_angle;\n"
 		"in vec2 v_tc_main;\n"
 		"void main() {\n"
-		"  vec4 t_main = texture2D(tex_main, v_tc_main);\n"
+		"  vec2 tc = v_tc_main;\n"
+		"  tc += vec2(\n"
+		"    sin(tc.y*0.125+distortion_angle),\n"
+		"    sin(tc.x*0.125+distortion_angle))*2.82;\n"
+		"  tc /= 64.0;\n"
+		"  vec4 t_main = texture2D(tex_main, tc);\n"
 		"  gl_FragColor = t_main;\n"
 		"}\n"
 		);

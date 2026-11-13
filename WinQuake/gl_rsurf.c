@@ -240,7 +240,7 @@ R_DrawWaterSurfaces
 void R_DrawWaterSurfaces (void)
 {
 	int			i;
-	msurface_t	*s;
+	msurface_t	*s0, *sf, *sn; // first, follow, next
 	texture_t	*t;
 
 	//
@@ -258,9 +258,19 @@ void R_DrawWaterSurfaces (void)
 	if (!waterchain)
 		return;
 
-	for ( s = waterchain ; s ; s=s->texturechain) {
-		glBindTexture(GL_TEXTURE_2D, s->texinfo->texture->gl_texturenum);
-		EmitWaterPolys (s);
+	s0 = waterchain;
+	while (s0 != NULL) {
+		for (sf = s0; sf->texturechain != NULL; sf = sf->texturechain) {
+			if (sf->texturechain->texinfo->texture->gl_texturenum != s0->texinfo->texture->gl_texturenum) {
+				break;
+			}
+		}
+		sn = sf->texturechain;
+		sf->texturechain = NULL;
+		glBindTexture(GL_TEXTURE_2D, s0->texinfo->texture->gl_texturenum);
+		EmitWaterPolys (s0);
+		sf->texturechain = sn;
+		s0 = sn;
 	}
 	
 	waterchain = NULL;

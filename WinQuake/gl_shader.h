@@ -92,10 +92,12 @@ extern struct sprog_part_attribs_s {
 	GLint i_vertex;
 	GLint i_color;
 	GLint i_tc;
+	GLint i_deadtime;
 } sprog_part_attribs;
 extern struct sprog_part_uniforms_s {
 	GLint mtx_proj;
 	GLint mtx_mv;
+	GLint realtime;
 	GLint tex_main;
 } sprog_part_uniforms;
 extern GLuint vao_part;

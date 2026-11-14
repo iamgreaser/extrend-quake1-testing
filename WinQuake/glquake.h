@@ -145,7 +145,6 @@ typedef struct particle_s
 	vec3_t		org;
 	float		color;
 // drivers never touch the following fields
-	struct particle_s	*next;
 	vec3_t		vel;
 	float		ramp;
 	float		die;
@@ -155,6 +154,7 @@ typedef struct glparticlevert_s {
 	float v[3];
 	float c[3];
 	float tc[2];
+	float deadtime;
 } glparticlevert_t;
 extern glparticlevert_t va_part[3*MAX_PARTICLES];
 

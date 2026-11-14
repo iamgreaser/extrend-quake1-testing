@@ -25,7 +25,8 @@ int		ramp1[8] = {0x6f, 0x6d, 0x6b, 0x69, 0x67, 0x65, 0x63, 0x61};
 int		ramp2[8] = {0x6f, 0x6e, 0x6d, 0x6c, 0x6b, 0x6a, 0x68, 0x66};
 int		ramp3[8] = {0x6d, 0x6b, 6, 5, 4, 3};
 
-particle_t	*active_particles, *free_particles;
+int next_free_part[MAX_PARTICLES];
+int first_free_part = -1;
 
 particle_t	*particles;
 int			r_numparticles;
@@ -55,8 +56,37 @@ void R_InitParticles (void)
 		r_numparticles = MAX_PARTICLES;
 	}
 
+	for (i = 0; i < MAX_PARTICLES; i++) {
+		next_free_part[i] = -1;
+	}
+	for (i = 0; i < r_numparticles-1; i++) {
+		next_free_part[i] = i+1;
+	}
+	first_free_part = 0;
+
 	particles = (particle_t *)
 			Hunk_AllocName (r_numparticles * sizeof(particle_t), "particles");
+}
+
+
+/*
+===============
+AllocParticle
+
+Returns the index of an available particle, or -1 if none available.
+===============
+*/
+int AllocParticle (void)
+{
+	int	fi;
+
+	fi = first_free_part;
+	if (fi < 0) {
+		return -1;
+	}
+	first_free_part = next_free_part[fi];
+	next_free_part[fi] = -2; // Claimed
+	return fi;
 }
 
 
@@ -78,6 +108,7 @@ void R_EntityParticles (entity_t *ent)
 {
 	int			count;
 	int			i;
+	int		fi;
 	particle_t	*p;
 	float		angle;
 	float		sr, sp, sy, cr, cp, cy;
@@ -87,11 +118,11 @@ void R_EntityParticles (entity_t *ent)
 	dist = 64;
 	count = 50;
 
-if (!avelocities[0][0])
-{
-for (i=0 ; i<NUMVERTEXNORMALS*3 ; i++)
-avelocities[0][i] = (rand()&255) * 0.01;
-}
+	if (!avelocities[0][0]) {
+		for (i=0 ; i<NUMVERTEXNORMALS*3 ; i++) {
+			avelocities[0][i] = (rand()&255) * 0.01;
+		}
+	}
 
 
 	for (i=0 ; i<NUMVERTEXNORMALS ; i++)
@@ -110,12 +141,11 @@ avelocities[0][i] = (rand()&255) * 0.01;
 		forward[1] = cp*sy;
 		forward[2] = -sp;
 
-		if (!free_particles)
+		fi = AllocParticle();
+		if (fi < 0) {
 			return;
-		p = free_particles;
-		free_particles = p->next;
-		p->next = active_particles;
-		active_particles = p;
+		}
+		p = &particles[fi];
 
 		p->die = cl.time + 0.01;
 		p->color = 0x6f;
@@ -137,12 +167,14 @@ void R_ClearParticles (void)
 {
 	int		i;
 	
-	free_particles = &particles[0];
-	active_particles = NULL;
-
-	for (i=0 ;i<r_numparticles ; i++)
-		particles[i].next = &particles[i+1];
-	particles[r_numparticles-1].next = NULL;
+	for (i = 0; i < r_numparticles; i++) {
+		particles[i].die = cl.time;
+	}
+	for (i = 0; i < r_numparticles-1; i++) {
+		next_free_part[i] = i+1;
+	}
+	next_free_part[r_numparticles-1] = -1;
+	first_free_part = 0;
 }
 
 
@@ -152,6 +184,7 @@ void R_ReadPointFile_f (void)
 	vec3_t	org;
 	int		r;
 	int		c;
+	int		fi;
 	particle_t	*p;
 	char	name[MAX_OSPATH];
 	
@@ -172,16 +205,14 @@ void R_ReadPointFile_f (void)
 		if (r != 3)
 			break;
 		c++;
-		
-		if (!free_particles)
+
+		fi = AllocParticle();
+		if (fi < 0)
 		{
 			Con_Printf ("Not enough free particles\n");
 			break;
 		}
-		p = free_particles;
-		free_particles = p->next;
-		p->next = active_particles;
-		active_particles = p;
+		p = &particles[fi];
 		
 		p->die = 99999;
 		p->color = (-c)&15;
@@ -230,16 +261,16 @@ R_ParticleExplosion
 void R_ParticleExplosion (vec3_t org)
 {
 	int			i, j;
+	int			fi;
 	particle_t	*p;
 	
 	for (i=0 ; i<1024 ; i++)
 	{
-		if (!free_particles)
+		fi = AllocParticle();
+		if (fi < 0) {
 			return;
-		p = free_particles;
-		free_particles = p->next;
-		p->next = active_particles;
-		active_particles = p;
+		}
+		p = &particles[fi];
 
 		p->die = cl.time + 5;
 		p->color = ramp1[0];
@@ -274,17 +305,17 @@ R_ParticleExplosion2
 void R_ParticleExplosion2 (vec3_t org, int colorStart, int colorLength)
 {
 	int			i, j;
+	int			fi;
 	particle_t	*p;
 	int			colorMod = 0;
 
 	for (i=0; i<512; i++)
 	{
-		if (!free_particles)
+		fi = AllocParticle();
+		if (fi < 0) {
 			return;
-		p = free_particles;
-		free_particles = p->next;
-		p->next = active_particles;
-		active_particles = p;
+		}
+		p = &particles[fi];
 
 		p->die = cl.time + 0.3;
 		p->color = colorStart + (colorMod % colorLength);
@@ -308,16 +339,16 @@ R_BlobExplosion
 void R_BlobExplosion (vec3_t org)
 {
 	int			i, j;
+	int			fi;
 	particle_t	*p;
 	
 	for (i=0 ; i<1024 ; i++)
 	{
-		if (!free_particles)
+		fi = AllocParticle();
+		if (fi < 0) {
 			return;
-		p = free_particles;
-		free_particles = p->next;
-		p->next = active_particles;
-		active_particles = p;
+		}
+		p = &particles[fi];
 
 		p->die = cl.time + 1 + (rand()&8)*0.05;
 
@@ -353,16 +384,16 @@ R_RunParticleEffect
 void R_RunParticleEffect (vec3_t org, vec3_t dir, int color, int count)
 {
 	int			i, j;
+	int			fi;
 	particle_t	*p;
 	
 	for (i=0 ; i<count ; i++)
 	{
-		if (!free_particles)
+		fi = AllocParticle();
+		if (fi < 0) {
 			return;
-		p = free_particles;
-		free_particles = p->next;
-		p->next = active_particles;
-		active_particles = p;
+		}
+		p = &particles[fi];
 
 		if (count == 1024)
 		{	// rocket explosion
@@ -412,6 +443,7 @@ R_LavaSplash
 void R_LavaSplash (vec3_t org)
 {
 	int			i, j, k;
+	int			fi;
 	particle_t	*p;
 	float		vel;
 	vec3_t		dir;
@@ -420,12 +452,11 @@ void R_LavaSplash (vec3_t org)
 		for (j=-16 ; j<16 ; j++)
 			for (k=0 ; k<1 ; k++)
 			{
-				if (!free_particles)
+				fi = AllocParticle();
+				if (fi < 0) {
 					return;
-				p = free_particles;
-				free_particles = p->next;
-				p->next = active_particles;
-				active_particles = p;
+				}
+				p = &particles[fi];
 		
 				p->die = cl.time + 2 + (rand()&31) * 0.02;
 				p->color = 224 + (rand()&7);
@@ -454,6 +485,7 @@ R_TeleportSplash
 void R_TeleportSplash (vec3_t org)
 {
 	int			i, j, k;
+	int			fi;
 	particle_t	*p;
 	float		vel;
 	vec3_t		dir;
@@ -462,12 +494,11 @@ void R_TeleportSplash (vec3_t org)
 		for (j=-16 ; j<16 ; j+=4)
 			for (k=-24 ; k<32 ; k+=4)
 			{
-				if (!free_particles)
+				fi = AllocParticle();
+				if (fi < 0) {
 					return;
-				p = free_particles;
-				free_particles = p->next;
-				p->next = active_particles;
-				active_particles = p;
+				}
+				p = &particles[fi];
 		
 				p->die = cl.time + 0.2 + (rand()&7) * 0.02;
 				p->color = 7 + (rand()&7);
@@ -492,6 +523,7 @@ void R_RocketTrail (vec3_t start, vec3_t end, int type)
 	vec3_t		vec;
 	float		len;
 	int			j;
+	int			fi;
 	particle_t	*p;
 	int			dec;
 	static int	tracercount;
@@ -510,12 +542,11 @@ void R_RocketTrail (vec3_t start, vec3_t end, int type)
 	{
 		len -= dec;
 
-		if (!free_particles)
+		fi = AllocParticle();
+		if (fi < 0) {
 			return;
-		p = free_particles;
-		free_particles = p->next;
-		p->next = active_particles;
-		active_particles = p;
+		}
+		p = &particles[fi];
 		
 		VectorCopy (vec3_origin, p->vel);
 		p->die = cl.time + 2;
@@ -603,7 +634,8 @@ void R_DrawParticles (void)
 {
 	particle_t		*p, *kill;
 	float			grav;
-	int				i;
+	int			i;
+	int			pidx;
 	float			time2, time3;
 	float			time1;
 	float			dvel;
@@ -623,33 +655,21 @@ void R_DrawParticles (void)
 	grav = frametime * sv_gravity.value * 0.05;
 	dvel = 4*frametime;
 	
-	for ( ;; ) 
+	for (pidx = 0; pidx < r_numparticles; pidx++)
 	{
-		kill = active_particles;
-		if (kill && kill->die < cl.time)
-		{
-			active_particles = kill->next;
-			kill->next = free_particles;
-			free_particles = kill;
+		// Skip dead particles
+		if (next_free_part[pidx] != -2) {
 			continue;
 		}
-		break;
-	}
-
-	numtris = 0;
-	for (p=active_particles ; p ; p=p->next)
-	{
-		for ( ;; )
-		{
-			kill = p->next;
-			if (kill && kill->die < cl.time)
-			{
-				p->next = kill->next;
-				kill->next = free_particles;
-				free_particles = kill;
-				continue;
+		p = &particles[pidx];
+		if (p->die < cl.time) {
+			next_free_part[pidx] = first_free_part;
+			first_free_part = pidx;
+			// Just in case we killed it early
+			for (i = 0; i < 3; i++) {
+				va_part[(pidx*3)+i].deadtime = p->die;
 			}
-			break;
+			continue;
 		}
 
 		// hack a scale up to keep particles from disapearing
@@ -662,20 +682,22 @@ void R_DrawParticles (void)
 
 		color = (byte *)&d_8to24table[(int)p->color];
 		for (i = 0; i < 3; i++) {
-			va_part[(numtris*3)+i].c[0] = ((float)(color[0]))/255.0f;
-			va_part[(numtris*3)+i].c[1] = ((float)(color[1]))/255.0f;
-			va_part[(numtris*3)+i].c[2] = ((float)(color[2]))/255.0f;
-			va_part[(numtris*3)+0].v[i] = p->org[i];
-			va_part[(numtris*3)+1].v[i] = p->org[i] + up[i]*scale;
-			va_part[(numtris*3)+2].v[i] = p->org[i] + right[i]*scale;
+			va_part[(pidx*3)+i].c[0] = ((float)(color[0]))/255.0f;
+			va_part[(pidx*3)+i].c[1] = ((float)(color[1]))/255.0f;
+			va_part[(pidx*3)+i].c[2] = ((float)(color[2]))/255.0f;
+			va_part[(pidx*3)+0].v[i] = p->org[i];
+			va_part[(pidx*3)+1].v[i] = p->org[i] + up[i]*scale;
+			va_part[(pidx*3)+2].v[i] = p->org[i] + right[i]*scale;
 		}
-		va_part[(numtris*3)+0].tc[0] = 0.0f;
-		va_part[(numtris*3)+0].tc[1] = 0.0f;
-		va_part[(numtris*3)+1].tc[0] = 1.0f;
-		va_part[(numtris*3)+1].tc[1] = 0.0f;
-		va_part[(numtris*3)+2].tc[0] = 0.0f;
-		va_part[(numtris*3)+2].tc[1] = 1.0f;
-		numtris++;
+		va_part[(pidx*3)+0].tc[0] = 0.0f;
+		va_part[(pidx*3)+0].tc[1] = 0.0f;
+		va_part[(pidx*3)+1].tc[0] = 1.0f;
+		va_part[(pidx*3)+1].tc[1] = 0.0f;
+		va_part[(pidx*3)+2].tc[0] = 0.0f;
+		va_part[(pidx*3)+2].tc[1] = 1.0f;
+		for (i = 0; i < 3; i++) {
+			va_part[(pidx*3)+i].deadtime = p->die;
+		}
 
 		p->org[0] += p->vel[0]*frametime;
 		p->org[1] += p->vel[1]*frametime;
@@ -736,18 +758,19 @@ void R_DrawParticles (void)
 	}
 
 	glBindBuffer(GL_ARRAY_BUFFER, vbo_part);
-	glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(va_part[0])*3*numtris, va_part);
+	glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(va_part[0])*3*r_numparticles, va_part);
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 
 	glBindVertexArray(vao_part);
 	GLSL_UseShader(sprog_part);
 	glUniformMatrix4fv(sprog_part_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
 	glUniformMatrix4fv(sprog_part_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
+	glUniform1f(sprog_part_uniforms.realtime, cl.time);
 	glBindTexture(GL_TEXTURE_2D, particletexture);
 	glEnable (GL_BLEND);
 	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
 
-	glDrawArrays(GL_TRIANGLES, 0, numtris*3);
+	glDrawArrays(GL_TRIANGLES, 0, r_numparticles*3);
 
 	glDisable (GL_BLEND);
 	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);

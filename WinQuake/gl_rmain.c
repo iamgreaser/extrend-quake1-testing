@@ -174,8 +174,6 @@ void R_RotateForEntity (entity_t *e)
 		r_world_matrix[(1*4)+i] = (point[2]*s) + (point[1]*c);
 		r_world_matrix[(2*4)+i] = (point[2]*c) - (point[1]*s);
 	}
-
-	glLoadMatrixf(r_world_matrix);
 }
 
 /*
@@ -539,6 +537,7 @@ void R_DrawAliasModel (entity_t *e)
     glPushMatrix ();
 	Q_memcpy(old_mtx_mv, r_world_matrix, sizeof(old_mtx_mv));
 	R_RotateForEntity (e);
+	glLoadMatrixf(r_world_matrix);
 
 	// FIXME: Need to be converted to GL Core-compatible code
 	if (!strcmp (clmodel->name, "progs/eyes.mdl") && gl_doubleeyes.value) {

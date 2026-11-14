@@ -365,7 +365,6 @@ void R_DrawBrushModel (entity_t *e)
 		}
 	}
 
-    glPushMatrix ();
 	Q_memcpy(old_mtx_mv, r_world_matrix, sizeof(old_mtx_mv));
 e->angles[0] = -e->angles[0];	// stupid quake bug
 	R_RotateForEntity (e);
@@ -396,7 +395,6 @@ e->angles[0] = -e->angles[0];	// stupid quake bug
 	}
 
 	Q_memcpy(r_world_matrix, old_mtx_mv, sizeof(r_world_matrix));
-	glPopMatrix ();
 
 	GLSL_UseShader(sprog_dlight);
 	glUniformMatrix4fv(sprog_dlight_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);

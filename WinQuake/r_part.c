@@ -367,9 +367,11 @@ void R_ParticleExplosion (vec3_t org)
 		}
 		p = &particles[fi];
 
-		p->die = cl.time + 5;
 		p->color = ramp1[0];
 		p->ramp = rand()&3;
+		p->die = (8 - p->ramp)/10.0f;
+		if (p->die > 5.0f) { p->die = 5.0f; }
+		p->die += cl.time;
 		if (i & 1)
 		{
 			p->type = pt_explode;
@@ -495,12 +497,14 @@ void R_RunParticleEffect (vec3_t org, vec3_t dir, int color, int count)
 
 		if (count == 1024)
 		{	// rocket explosion
-			p->die = cl.time + 5;
 			p->color = ramp1[0];
 			p->ramp = rand()&3;
 			if (i & 1)
 			{
 				p->type = pt_explode;
+				p->die = (8 - p->ramp)/10.0f;
+				if (p->die > 5.0f) { p->die = 5.0f; }
+				p->die += cl.time;
 				for (j=0 ; j<3 ; j++)
 				{
 					p->org[j] = org[j] + ((rand()%32)-16);
@@ -510,6 +514,9 @@ void R_RunParticleEffect (vec3_t org, vec3_t dir, int color, int count)
 			else
 			{
 				p->type = pt_explode2;
+				p->die = (8 - p->ramp)/15.0f;
+				if (p->die > 5.0f) { p->die = 5.0f; }
+				p->die += cl.time;
 				for (j=0 ; j<3 ; j++)
 				{
 					p->org[j] = org[j] + ((rand()%32)-16);
@@ -658,6 +665,9 @@ void R_RocketTrail (vec3_t start, vec3_t end, int type)
 				p->ramp = (rand()&3);
 				p->color = ramp3[(int)p->ramp];
 				p->type = pt_fire;
+				p->die = (6 - p->ramp)/5.0f;
+				if (p->die > 2.0f) { p->die = 2.0f; }
+				p->die += cl.time;
 				for (j=0 ; j<3 ; j++)
 					p->org[j] = start[j] + ((rand()%6)-3);
 				break;
@@ -666,6 +676,9 @@ void R_RocketTrail (vec3_t start, vec3_t end, int type)
 				p->ramp = (rand()&3) + 2;
 				p->color = ramp3[(int)p->ramp];
 				p->type = pt_fire;
+				p->die = (6 - p->ramp)/5.0f;
+				if (p->die > 2.0f) { p->die = 2.0f; }
+				p->die += cl.time;
 				for (j=0 ; j<3 ; j++)
 					p->org[j] = start[j] + ((rand()%6)-3);
 				break;
@@ -759,10 +772,6 @@ void R_DrawParticles (void)
 		if (p->die < cl.time) {
 			next_free_part[pidx] = first_free_part;
 			first_free_part = pidx;
-			// Just in case we killed it early
-			for (i = 0; i < 3; i++) {
-				va_part[(pidx*3)+i].deadtime = p->die;
-			}
 			continue;
 		}
 

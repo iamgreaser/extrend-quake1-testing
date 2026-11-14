@@ -22,6 +22,25 @@ extern struct sprog_dlight_uniforms_s {
 extern GLuint vao_dlight;
 extern GLuint vbo_dlight;
 
+extern GLenum sprog_aliasmodel;
+extern struct sprog_aliasmodel_attribs_s {
+	GLint i_vertex;
+	GLint i_color;
+	GLint i_tc_main;
+} sprog_aliasmodel_attribs;
+extern struct sprog_aliasmodel_uniforms_s {
+	GLint mtx_proj;
+	GLint mtx_mv;
+	GLint tex_main;
+} sprog_aliasmodel_uniforms;
+extern GLuint vao_aliasmodel;
+extern GLuint vbo_aliasmodel;
+struct sprog_aliasmodel_va_s {
+	float v[3];
+	float c;
+	float tc[2];
+};
+
 extern GLenum sprog_water;
 extern struct sprog_water_attribs_s {
 	GLint i_vertex;

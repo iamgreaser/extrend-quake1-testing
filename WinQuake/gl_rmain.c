@@ -327,7 +327,7 @@ float	*shadedots = r_avertexnormal_dots[0];
 
 int	lastposenum;
 
-float *aliasbuf = NULL;
+struct sprog_aliasmodel_va_s *aliasbuf = NULL;
 int aliasbuf_len = 0;
 
 /*
@@ -355,9 +355,10 @@ lastposenum = posenum;
 	verts += posenum * paliashdr->poseverts;
 	order = (int *)((byte *)paliashdr + paliashdr->commands);
 
-	glEnableClientState(GL_VERTEX_ARRAY);
-	glEnableClientState(GL_COLOR_ARRAY);
-	glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+	GLSL_UseShader(sprog_aliasmodel);
+	glUniformMatrix4fv(sprog_water_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
+	glUniformMatrix4fv(sprog_water_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
+	glBindVertexArray(vao_aliasmodel);
 
 	while (1)
 	{
@@ -376,33 +377,32 @@ lastposenum = posenum;
 		if (count > aliasbuf_len) {
 			aliasbuf_len = count + 32;
 			Sys_Printf("resizing alias buffers -> %d/%d\n", count, aliasbuf_len);
-			aliasbuf = realloc(aliasbuf, sizeof(float)*6*aliasbuf_len);
+			aliasbuf = realloc(aliasbuf, sizeof(aliasbuf[0])*aliasbuf_len);
+			glBindBuffer(GL_ARRAY_BUFFER, vbo_aliasmodel);
+			glBufferData(GL_ARRAY_BUFFER, sizeof(aliasbuf[0])*aliasbuf_len, NULL, GL_STREAM_DRAW);
+			glBindBuffer(GL_ARRAY_BUFFER, 0);
 		}
 		// normals and vertexes come from the frame list
-		for (i = 0; i < count; i++) {
-			// VertexPointer does not support byte
-			aliasbuf[(i*6)+0] = verts[i].v[0];
-			aliasbuf[(i*6)+1] = verts[i].v[1];
-			aliasbuf[(i*6)+2] = verts[i].v[2];
-			// ColorPointer only supports size of 3,4
-			l = shadedots[verts[i].lightnormalindex] * shadelight;
-			aliasbuf[(i*6)+3] = l;
-			aliasbuf[(i*6)+4] = l;
-			aliasbuf[(i*6)+5] = l;
-		}
-		glVertexPointer(3, GL_FLOAT, sizeof(float)*6, &aliasbuf[0]);
-		glColorPointer(3, GL_FLOAT, sizeof(float)*6, &aliasbuf[3]);
 		// texture coordinates come from the draw list
-		glTexCoordPointer(2, GL_FLOAT, sizeof(float)*2, order);
+		for (i = 0; i < count; i++) {
+			aliasbuf[i].v[0] = verts[i].v[0];
+			aliasbuf[i].v[1] = verts[i].v[1];
+			aliasbuf[i].v[2] = verts[i].v[2];
+			aliasbuf[i].c = shadedots[verts[i].lightnormalindex] * shadelight;
+			aliasbuf[i].tc[0] = *(float *)&order[(i*2)+0];
+			aliasbuf[i].tc[1] = *(float *)&order[(i*2)+1];
+		}
+		glBindBuffer(GL_ARRAY_BUFFER, vbo_aliasmodel);
+		glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(aliasbuf[0])*count, aliasbuf);
+		glBindBuffer(GL_ARRAY_BUFFER, 0);
 
 		glDrawArrays(draw_mode, 0, count);
 		order += 2*count;
 		verts += count;
 	}
 
-	glDisableClientState(GL_TEXTURE_COORD_ARRAY);
-	glDisableClientState(GL_COLOR_ARRAY);
-	glDisableClientState(GL_VERTEX_ARRAY);
+	glBindVertexArray(0);
+	GLSL_DefaultShader();
 }
 
 
@@ -551,13 +551,13 @@ void R_DrawAliasModel (entity_t *e)
 	// eyes case: glScalef (paliashdr->scale[0]*2, paliashdr->scale[1]*2, paliashdr->scale[2]*2);
 	//glScalef (paliashdr->scale[0], paliashdr->scale[1], paliashdr->scale[2]);
 	for (i = 0; i < 3; i++) {
-	for (j = 0; j < 3; j++) {
-		r_world_matrix[(j*4)+i] *= paliashdr->scale[j];
+		for (j = 0; j < 3; j++) {
+			r_world_matrix[(j*4)+i] *= paliashdr->scale[j];
+		}
 	}
-	}
-	glLoadMatrixf(r_world_matrix);
 
 	anim = (int)(cl.time*10) & 3;
+	GLSL_UseShader(sprog_aliasmodel);
 	glBindTexture(GL_TEXTURE_2D, paliashdr->gl_texturenum[currententity->skinnum][anim]);
 
 	// we can't dynamically colormap textures, so they are cached
@@ -568,6 +568,7 @@ void R_DrawAliasModel (entity_t *e)
 		if (i >= 1 && i<=cl.maxclients /* && !strcmp (currententity->model->name, "progs/player.mdl") */)
 			glBindTexture(GL_TEXTURE_2D, playertextures[i-1]);
 	}
+	GLSL_DefaultShader();
 
 	if (gl_smoothmodels.value)
 		glShadeModel (GL_SMOOTH);
@@ -575,8 +576,6 @@ void R_DrawAliasModel (entity_t *e)
 
 	if (gl_affinemodels.value)
 		glHint (GL_PERSPECTIVE_CORRECTION_HINT, GL_FASTEST);
-
-	glGetFloatv(GL_MODELVIEW_MATRIX, r_world_matrix);
 
 	R_SetupAliasFrame (currententity->frame, paliashdr);
 
@@ -587,7 +586,6 @@ void R_DrawAliasModel (entity_t *e)
 		glHint (GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
 
 	Q_memcpy(r_world_matrix, old_mtx_mv, sizeof(r_world_matrix));
-	glLoadMatrixf(r_world_matrix);
 }
 
 //==================================================================================

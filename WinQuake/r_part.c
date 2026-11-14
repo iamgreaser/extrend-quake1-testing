@@ -21,10 +21,6 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "quakedef.h"
 #include "r_local.h"
 
-int		ramp1[8] = {0x6f, 0x6d, 0x6b, 0x69, 0x67, 0x65, 0x63, 0x61};
-int		ramp2[8] = {0x6f, 0x6e, 0x6d, 0x6c, 0x6b, 0x6a, 0x68, 0x66};
-int		ramp3[8] = {0x6d, 0x6b, 6, 5, 4, 3};
-
 int next_free_part[MAX_PARTICLES];
 int first_free_part = -1;
 
@@ -114,45 +110,40 @@ void CommitParticle (int pidx)
 
 	p = &particles[pidx];
 
-	//VectorScale (vup, 1.5, up);
-	//VectorScale (vright, 1.5, right);
-
 	grav = sv_gravity.value * 0.05;
-
-	// hack a scale up to keep particles from disapearing
-	// FIXME: Get this working properly again, or handle it sanely --GM
-	//scale = (p->org[0] - r_origin[0])*vpn[0] + (p->org[1] - r_origin[1])*vpn[1]
-	//	+ (p->org[2] - r_origin[2])*vpn[2];
-	//if (scale < 20)
-	//	scale = 1;
-	//else
-	//	scale = 1 + scale * 0.004;
 
 	color = (byte *)&d_8to24table[(int)p->color];
 	for (i = 0; i < 3; i++) {
-		for (j = 0; j < 3; j++) {
-			va_part[(pidx*3)+j].org0[i] = p->org[i];
-			va_part[(pidx*3)+j].c[i] = ((float)(color[i]))/255.0f;
-			va_part[(pidx*3)+j].vel0[i] = p->vel[i];
-		}
-
 		va_part[(pidx*3)+i].grav = 0.0f;
+		va_part[(pidx*3)+i].rampoffs = 0.0f;
+		va_part[(pidx*3)+i].rampspeed = 0.0f;
+		va_part[(pidx*3)+i].deadtime = p->die;
+		va_part[(pidx*3)+i].tc[0] = (i == 1 ? 1.0f : 0.0f);
+		va_part[(pidx*3)+i].tc[1] = (i == 2 ? 1.0f : 0.0f);
 		for (j = 0; j < 3; j++) {
-			// FIXME: Get `explode` working in the shader --GM
+			va_part[(pidx*3)+i].org0[j] = p->org[j];
+			va_part[(pidx*3)+i].c[j] = ((float)(color[j]))/255.0f;
+			va_part[(pidx*3)+i].vel0[j] = p->vel[j];
 			va_part[(pidx*3)+i].explode[j] = 0.0f;
 			switch (p->type)
 			{
 			case pt_static: break;
 			case pt_fire:
 				va_part[(pidx*3)+i].grav = grav;
+				va_part[(pidx*3)+i].rampoffs = p->ramp + 18;
+				va_part[(pidx*3)+i].rampspeed = 5.0f;
 				break;
 			case pt_explode:
 				va_part[(pidx*3)+i].explode[j] = 4.0f;
 				va_part[(pidx*3)+i].grav = -grav;
+				va_part[(pidx*3)+i].rampoffs = p->ramp + 0;
+				va_part[(pidx*3)+i].rampspeed = 10.0f;
 				break;
 			case pt_explode2:
 				va_part[(pidx*3)+i].explode[j] = -1.0f;
 				va_part[(pidx*3)+i].grav = -grav;
+				va_part[(pidx*3)+i].rampoffs = p->ramp + 9;
+				va_part[(pidx*3)+i].rampspeed = 15.0f;
 				break;
 			case pt_blob:
 				va_part[(pidx*3)+i].explode[j] = -4.0f;
@@ -169,15 +160,10 @@ void CommitParticle (int pidx)
 			}
 		}
 	}
-	va_part[(pidx*3)+0].tc[0] = 0.0f;
-	va_part[(pidx*3)+0].tc[1] = 0.0f;
-	va_part[(pidx*3)+1].tc[0] = 1.0f;
-	va_part[(pidx*3)+1].tc[1] = 0.0f;
-	va_part[(pidx*3)+2].tc[0] = 0.0f;
-	va_part[(pidx*3)+2].tc[1] = 1.0f;
-	for (i = 0; i < 3; i++) {
-		va_part[(pidx*3)+i].deadtime = p->die;
-	}
+
+	glBindBuffer(GL_ARRAY_BUFFER, vbo_part);
+	glBufferSubData(GL_ARRAY_BUFFER, sizeof(va_part[0])*3*pidx, sizeof(va_part[0])*3*1, &va_part[pidx*3]);
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
 }
 
 
@@ -365,7 +351,7 @@ void R_ParticleExplosion (vec3_t org)
 		}
 		p = &particles[fi];
 
-		p->color = ramp1[0];
+		p->color = 0x6f;
 		p->ramp = rand()&3;
 		p->die = (8 - p->ramp)/10.0f;
 		if (p->die > 5.0f) { p->die = 5.0f; }
@@ -495,7 +481,7 @@ void R_RunParticleEffect (vec3_t org, vec3_t dir, int color, int count)
 
 		if (count == 1024)
 		{	// rocket explosion
-			p->color = ramp1[0];
+			p->color = 0x6f;
 			p->ramp = rand()&3;
 			if (i & 1)
 			{
@@ -661,7 +647,7 @@ void R_RocketTrail (vec3_t start, vec3_t end, int type)
 		{
 			case 0:	// rocket trail
 				p->ramp = (rand()&3);
-				p->color = ramp3[(int)p->ramp];
+				p->color = 0x6d; // [+ p->ramp]
 				p->type = pt_fire;
 				p->die = (6 - p->ramp)/5.0f;
 				if (p->die > 2.0f) { p->die = 2.0f; }
@@ -672,7 +658,7 @@ void R_RocketTrail (vec3_t start, vec3_t end, int type)
 
 			case 1:	// smoke smoke
 				p->ramp = (rand()&3) + 2;
-				p->color = ramp3[(int)p->ramp];
+				p->color = 0x6d; // [+ p->ramp]
 				p->type = pt_fire;
 				p->die = (6 - p->ramp)/5.0f;
 				if (p->die > 2.0f) { p->die = 2.0f; }
@@ -760,9 +746,9 @@ void R_DrawParticles (void)
 	//grav = frametime * sv_gravity.value * 0.05;
 	//dvel = 4*frametime;
 	
+	// Clean up dead particles
 	for (pidx = 0; pidx < r_numparticles; pidx++)
 	{
-		// Skip dead particles
 		if (next_free_part[pidx] != -2) {
 			continue;
 		}
@@ -772,55 +758,7 @@ void R_DrawParticles (void)
 			first_free_part = pidx;
 			continue;
 		}
-
-		// TODO: Move colour ramps to the shader --GM
-		color = (byte *)&d_8to24table[(int)p->color];
-		for (i = 0; i < 3; i++) {
-			for (j = 0; j < 3; j++) {
-				va_part[(pidx*3)+j].c[i] = ((float)(color[i]))/255.0f;
-			}
-		}
-
-		switch (p->type)
-		{
-		case pt_static:
-			break;
-
-		case pt_fire:
-			p->ramp += time1;
-			if (p->ramp >= 6)
-				p->die = -1;
-			else
-				p->color = ramp3[(int)p->ramp];
-			break;
-
-		case pt_explode:
-			p->ramp += time2;
-			if (p->ramp >=8)
-				p->die = -1;
-			else
-				p->color = ramp1[(int)p->ramp];
-			break;
-
-		case pt_explode2:
-			p->ramp += time3;
-			if (p->ramp >=8)
-				p->die = -1;
-			else
-				p->color = ramp2[(int)p->ramp];
-			break;
-
-		case pt_blob:
-		case pt_blob2:
-		case pt_grav:
-		case pt_slowgrav:
-			break;
-		}
 	}
-
-	glBindBuffer(GL_ARRAY_BUFFER, vbo_part);
-	glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(va_part[0])*3*r_numparticles, va_part);
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
 
 	glBindVertexArray(vao_part);
 	GLSL_UseShader(sprog_part);

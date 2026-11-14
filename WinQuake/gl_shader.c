@@ -49,10 +49,17 @@ struct sprog_part_uniforms_s sprog_part_uniforms;
 GLuint vao_part = 0;
 GLuint vbo_part = 0;
 glparticlevert_t va_part[3*MAX_PARTICLES];
+static int ramp1[8] = {0x6f, 0x6d, 0x6b, 0x69, 0x67, 0x65, 0x63, 0x61};
+static int ramp2[8] = {0x6f, 0x6e, 0x6d, 0x6c, 0x6b, 0x6a, 0x68, 0x66};
+static int ramp3[8] = {0x6d, 0x6b, 6, 5, 4, 3};
+static float ramptable[8+1+8+1+6+1][3];
 
 static int u_tex_main_2[2] = {0, 1};
 // forcing GL 3.2+ shaders for now to avoid deprecated crap
 void GLSL_Init(void) {
+	byte *color;
+	int i, j;
+
 	sprog_dlight = GLSL_CreateShaderProgram(
 		"dlight",
 	// Vertex
@@ -373,12 +380,15 @@ void GLSL_Init(void) {
 		"#version 150\n"
 		"uniform mat4 mtx_proj;\n"
 		"uniform mat4 mtx_mv;\n"
+		"uniform vec3 ramptable[8+1+8+1+6+1];\n"
 		"uniform float realtime;\n"
 		"in float i_starttime;\n"
 		"in vec3 i_org0;\n"
 		"in vec3 i_vel0;\n"
 		"in float i_grav;\n"
 		"in float i_explode;\n"
+		"in float i_rampoffs;\n"
+		"in float i_rampspeed;\n"
 		"in vec3 i_color;\n"
 		"in vec2 i_tc;\n"
 		"in float i_deadtime;\n"
@@ -386,7 +396,7 @@ void GLSL_Init(void) {
 		"out vec2 v_tc;\n"
 		"void main() {\n"
 		"  float dt = (realtime - i_starttime);\n"
-		"  if (realtime > i_deadtime) {\n"
+		"  if (realtime < i_starttime || realtime > i_deadtime) {\n"
 		"    gl_Position = vec4(0.0, 2.0, 2.0, 1.0);\n"
 		"  } else {\n"
 		"    vec3 pos = i_org0 + exp(dt*i_explode)*dt*(i_vel0 + vec3(0.0, 0.0, i_grav)*dt/2.0);\n"
@@ -394,7 +404,7 @@ void GLSL_Init(void) {
 		"    spos.xy += vec2(i_tc.x, -i_tc.y) * 3.0;\n"
 		"    gl_Position = mtx_proj * spos;\n"
 		"  }\n"
-		"  v_color = i_color;\n"
+		"  v_color = (i_rampspeed == 0.0 ? i_color : ramptable[int(floor(i_rampoffs + i_rampspeed*dt))]);\n"
 		"  v_tc = i_tc;\n"
 		"}\n"
 		,
@@ -416,12 +426,15 @@ void GLSL_Init(void) {
 	sprog_part_attribs.i_vel0 = glGetAttribLocation(sprog_part, "i_vel0");
 	sprog_part_attribs.i_grav = glGetAttribLocation(sprog_part, "i_grav");
 	sprog_part_attribs.i_explode = glGetAttribLocation(sprog_part, "i_explode");
+	sprog_part_attribs.i_rampoffs = glGetAttribLocation(sprog_part, "i_rampoffs");
+	sprog_part_attribs.i_rampspeed = glGetAttribLocation(sprog_part, "i_rampspeed");
 	sprog_part_attribs.i_color = glGetAttribLocation(sprog_part, "i_color");
 	sprog_part_attribs.i_tc = glGetAttribLocation(sprog_part, "i_tc");
 
 	sprog_part_uniforms.mtx_proj = glGetUniformLocation(sprog_part, "mtx_proj");
 	sprog_part_uniforms.mtx_mv = glGetUniformLocation(sprog_part, "mtx_mv");
 	sprog_part_uniforms.realtime = glGetUniformLocation(sprog_part, "realtime");
+	sprog_part_uniforms.ramptable = glGetUniformLocation(sprog_part, "ramptable");
 	sprog_part_uniforms.tex_main = glGetUniformLocation(sprog_part, "tex_main");
 
 	GLSL_UseShader(sprog_part);
@@ -429,13 +442,15 @@ void GLSL_Init(void) {
 	glGenBuffers(1, &vbo_part);
 	glBindVertexArray(vao_part);
 	glBindBuffer(GL_ARRAY_BUFFER, vbo_part);
-	glBufferData(GL_ARRAY_BUFFER, sizeof(va_part), NULL, GL_DYNAMIC_DRAW);
+	glBufferData(GL_ARRAY_BUFFER, sizeof(va_part), va_part, GL_DYNAMIC_DRAW); // Make sure we fill it with a lot of nothing for now
 	glVertexAttribPointer(sprog_part_attribs.i_starttime, 1, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->starttime)));
 	glVertexAttribPointer(sprog_part_attribs.i_deadtime, 1, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->deadtime)));
 	glVertexAttribPointer(sprog_part_attribs.i_org0, 3, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->org0)));
 	glVertexAttribPointer(sprog_part_attribs.i_vel0, 3, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->vel0)));
 	glVertexAttribPointer(sprog_part_attribs.i_grav, 1, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->grav)));
 	glVertexAttribPointer(sprog_part_attribs.i_explode, 3, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->explode)));
+	glVertexAttribPointer(sprog_part_attribs.i_rampoffs, 1, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->rampoffs)));
+	glVertexAttribPointer(sprog_part_attribs.i_rampspeed, 1, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->rampspeed)));
 	glVertexAttribPointer(sprog_part_attribs.i_color, 3, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->c)));
 	glVertexAttribPointer(sprog_part_attribs.i_tc, 2, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->tc)));
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
@@ -445,9 +460,29 @@ void GLSL_Init(void) {
 	glEnableVertexAttribArray(sprog_part_attribs.i_vel0);
 	glEnableVertexAttribArray(sprog_part_attribs.i_grav);
 	glEnableVertexAttribArray(sprog_part_attribs.i_explode);
+	glEnableVertexAttribArray(sprog_part_attribs.i_rampoffs);
+	glEnableVertexAttribArray(sprog_part_attribs.i_rampspeed);
 	glEnableVertexAttribArray(sprog_part_attribs.i_starttime);
 	glEnableVertexAttribArray(sprog_part_attribs.i_color);
 	glEnableVertexAttribArray(sprog_part_attribs.i_tc);
+
+	// Load colour ramps
+	for (i = 0; i < 8; i++) {
+		color = (byte *)&d_8to24table[ramp1[i]];
+		for (j = 0; j < 3; j++) { ramptable[0+i][j] = ((float)color[j])/255.0f; }
+		color = (byte *)&d_8to24table[ramp2[i]];
+		for (j = 0; j < 3; j++) { ramptable[9+i][j] = ((float)color[j])/255.0f; }
+	}
+	for (j = 0; j < 3; j++) { ramptable[0+8][j] = ramptable[0+7][j]; }
+	for (j = 0; j < 3; j++) { ramptable[9+8][j] = ramptable[9+7][j]; }
+
+	for (i = 0; i < 6; i++) {
+		color = (byte *)&d_8to24table[ramp3[i]];
+		for (j = 0; j < 3; j++) { ramptable[18+i][j] = ((float)color[j])/255.0f; }
+	}
+	for (j = 0; j < 3; j++) { ramptable[18+6][j] = ramptable[18+5][j]; }
+
+	glUniform3fv(sprog_part_uniforms.ramptable, 8+1+8+1+6+1, ramptable[0]);
 	glUniform1i(sprog_part_uniforms.tex_main, 0);
 
 	glBindVertexArray(0);

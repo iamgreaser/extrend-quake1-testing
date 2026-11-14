@@ -152,6 +152,8 @@ typedef struct particle_s
 } particle_t;
 typedef struct glparticlevert_s {
 	float starttime;
+	float rampoffs;
+	float rampspeed;
 	float org0[3];
 	float vel0[3];
 	float grav;

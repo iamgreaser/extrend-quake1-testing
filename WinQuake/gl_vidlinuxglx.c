@@ -824,13 +824,13 @@ void VID_Init(unsigned char *palette)
 
 	InitSig(); // trap evil signals
 
-	GL_Init();
-
 	sprintf (gldir, "%s/glquake", com_gamedir);
 	Sys_mkdir (gldir);
 
 	Check_Gamma(palette);
 	VID_SetPalette(palette);
+
+	GL_Init();
 
 	Con_SafePrintf ("Video mode %dx%d initialized.\n", width, height);
 

@@ -95,6 +95,8 @@ extern struct sprog_part_attribs_s {
 	GLint i_vel0;
 	GLint i_grav;
 	GLint i_explode;
+	GLint i_rampoffs;
+	GLint i_rampspeed;
 	GLint i_color;
 	GLint i_tc;
 } sprog_part_attribs;
@@ -102,6 +104,7 @@ extern struct sprog_part_uniforms_s {
 	GLint mtx_proj;
 	GLint mtx_mv;
 	GLint realtime;
+	GLint ramptable;
 	GLint tex_main;
 } sprog_part_uniforms;
 extern GLuint vao_part;

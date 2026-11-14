@@ -106,34 +106,32 @@ Commits the particle at the given particle index to the GPU.
 void CommitParticle (int pidx)
 {
 	particle_t	*p;
-	float		scale;
+	//float		scale;
 	int		i, j;
 	byte		*color;
-	vec3_t		up, right;
+	//vec3_t		up, right;
 	float		grav;
 
 	p = &particles[pidx];
 
-	VectorScale (vup, 1.5, up);
-	VectorScale (vright, 1.5, right);
+	//VectorScale (vup, 1.5, up);
+	//VectorScale (vright, 1.5, right);
 
 	grav = sv_gravity.value * 0.05;
 
 	// hack a scale up to keep particles from disapearing
 	// FIXME: Get this working properly again, or handle it sanely --GM
-	scale = (p->org[0] - r_origin[0])*vpn[0] + (p->org[1] - r_origin[1])*vpn[1]
-		+ (p->org[2] - r_origin[2])*vpn[2];
-	if (scale < 20)
-		scale = 1;
-	else
-		scale = 1 + scale * 0.004;
+	//scale = (p->org[0] - r_origin[0])*vpn[0] + (p->org[1] - r_origin[1])*vpn[1]
+	//	+ (p->org[2] - r_origin[2])*vpn[2];
+	//if (scale < 20)
+	//	scale = 1;
+	//else
+	//	scale = 1 + scale * 0.004;
 
 	color = (byte *)&d_8to24table[(int)p->color];
 	for (i = 0; i < 3; i++) {
-		va_part[(pidx*3)+0].org0[i] = p->org[i];
-		va_part[(pidx*3)+1].org0[i] = p->org[i] + up[i]*scale;
-		va_part[(pidx*3)+2].org0[i] = p->org[i] + right[i]*scale;
 		for (j = 0; j < 3; j++) {
+			va_part[(pidx*3)+j].org0[i] = p->org[i];
 			va_part[(pidx*3)+j].c[i] = ((float)(color[i]))/255.0f;
 			va_part[(pidx*3)+j].vel0[i] = p->vel[i];
 		}

@@ -390,7 +390,9 @@ void GLSL_Init(void) {
 		"    gl_Position = vec4(0.0, 2.0, 2.0, 1.0);\n"
 		"  } else {\n"
 		"    vec3 pos = i_org0 + exp(dt*i_explode)*dt*(i_vel0 + vec3(0.0, 0.0, i_grav)*dt/2.0);\n"
-		"    gl_Position = mtx_proj * mtx_mv * vec4(pos, 1.0);\n"
+		"    vec4 spos = mtx_mv * vec4(pos, 1.0);\n"
+		"    spos.xy += vec2(i_tc.x, -i_tc.y) * 3.0;\n"
+		"    gl_Position = mtx_proj * spos;\n"
 		"  }\n"
 		"  v_color = i_color;\n"
 		"  v_tc = i_tc;\n"
@@ -402,7 +404,9 @@ void GLSL_Init(void) {
 		"in vec3 v_color;\n"
 		"in vec2 v_tc;\n"
 		"void main() {\n"
-		"  gl_FragColor = texture(tex_main, v_tc) * vec4(v_color, 1.0);\n"
+		"  vec4 c = texture(tex_main, v_tc) * vec4(v_color, 1.0);\n"
+		"  if (c.a <= 0.666) { discard; return; }\n"
+		"  gl_FragColor = c;\n"
 		"}\n"
 		);
 

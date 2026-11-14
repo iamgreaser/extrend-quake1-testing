@@ -449,6 +449,7 @@ void R_DrawAliasModel (entity_t *e)
 	int			lnum;
 	vec3_t		dist;
 	float		add;
+	float		is_doubled_eyes;
 	model_t		*clmodel;
 	vec3_t		mins, maxs;
 	aliashdr_t	*paliashdr;
@@ -534,20 +535,27 @@ void R_DrawAliasModel (entity_t *e)
 	// draw all the triangles
 	//
 
-    glPushMatrix ();
 	Q_memcpy(old_mtx_mv, r_world_matrix, sizeof(old_mtx_mv));
 	R_RotateForEntity (e);
-	glLoadMatrixf(r_world_matrix);
 
-	// FIXME: Need to be converted to GL Core-compatible code
-	if (!strcmp (clmodel->name, "progs/eyes.mdl") && gl_doubleeyes.value) {
-		glTranslatef (paliashdr->scale_origin[0], paliashdr->scale_origin[1], paliashdr->scale_origin[2] - (22 + 8));
-// double size of eyes, since they are really hard to see in gl
-		glScalef (paliashdr->scale[0]*2, paliashdr->scale[1]*2, paliashdr->scale[2]*2);
-	} else {
-		glTranslatef (paliashdr->scale_origin[0], paliashdr->scale_origin[1], paliashdr->scale_origin[2]);
-		glScalef (paliashdr->scale[0], paliashdr->scale[1], paliashdr->scale[2]);
+	is_doubled_eyes = (!strcmp (clmodel->name, "progs/eyes.mdl") && gl_doubleeyes.value) ? 1.0f : 0.0f;
+	// eyes case: glTranslatef (paliashdr->scale_origin[0], paliashdr->scale_origin[1], paliashdr->scale_origin[2] - (22 + 8));
+	//glTranslatef (paliashdr->scale_origin[0], paliashdr->scale_origin[1], paliashdr->scale_origin[2]);
+	for (i = 0; i < 3; i++) {
+		r_world_matrix[(3*4)+i] += 0.0f
+			+ r_world_matrix[(0*4)+i]*paliashdr->scale_origin[0]
+			+ r_world_matrix[(1*4)+i]*paliashdr->scale_origin[1]
+			+ r_world_matrix[(2*4)+i]*(paliashdr->scale_origin[2]-(is_doubled_eyes*(22+8)))
+			;
 	}
+	// eyes case: glScalef (paliashdr->scale[0]*2, paliashdr->scale[1]*2, paliashdr->scale[2]*2);
+	//glScalef (paliashdr->scale[0], paliashdr->scale[1], paliashdr->scale[2]);
+	for (i = 0; i < 3; i++) {
+	for (j = 0; j < 3; j++) {
+		r_world_matrix[(j*4)+i] *= paliashdr->scale[j];
+	}
+	}
+	glLoadMatrixf(r_world_matrix);
 
 	anim = (int)(cl.time*10) & 3;
 	glBindTexture(GL_TEXTURE_2D, paliashdr->gl_texturenum[currententity->skinnum][anim]);
@@ -579,7 +587,7 @@ void R_DrawAliasModel (entity_t *e)
 		glHint (GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
 
 	Q_memcpy(r_world_matrix, old_mtx_mv, sizeof(r_world_matrix));
-	glPopMatrix ();
+	glLoadMatrixf(r_world_matrix);
 }
 
 //==================================================================================

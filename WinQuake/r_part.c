@@ -778,13 +778,13 @@ void R_DrawParticles (void)
 		{
 		case pt_static:
 			break;
+
 		case pt_fire:
 			p->ramp += time1;
 			if (p->ramp >= 6)
 				p->die = -1;
 			else
 				p->color = ramp3[(int)p->ramp];
-			//p->vel[2] += grav;
 			break;
 
 		case pt_explode:
@@ -793,8 +793,6 @@ void R_DrawParticles (void)
 				p->die = -1;
 			else
 				p->color = ramp1[(int)p->ramp];
-			//for (i=0 ; i<3 ; i++) p->vel[i] += p->vel[i]*4*frametime;
-			//p->vel[2] -= grav;
 			break;
 
 		case pt_explode2:
@@ -803,23 +801,12 @@ void R_DrawParticles (void)
 				p->die = -1;
 			else
 				p->color = ramp2[(int)p->ramp];
-			//for (i=0 ; i<3 ; i++) p->vel[i] -= p->vel[i]*frametime;
-			//p->vel[2] -= grav;
 			break;
 
 		case pt_blob:
-			//for (i=0 ; i<3 ; i++) p->vel[i] += p->vel[i]*4*frametime;
-			//p->vel[2] -= grav;
-			break;
-
 		case pt_blob2:
-			//for (i=0 ; i<2 ; i++) p->vel[i] -= p->vel[i]*4*frametime;
-			//p->vel[2] -= grav;
-			break;
-
 		case pt_grav:
 		case pt_slowgrav:
-			//p->vel[2] -= grav;
 			break;
 		}
 	}

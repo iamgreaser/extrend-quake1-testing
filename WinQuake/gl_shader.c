@@ -361,6 +361,12 @@ void GLSL_Init(void) {
 	glBindVertexArray(0);
 	GLSL_DefaultShader();
 
+	// NOTE: Actual formula for velocity changes is:
+	//   v += v*explode*dt;
+	//   v += grav*dt;
+	// which is:
+	//   v <- (v + v*explode*dt)*dt;
+	// This is an extremely rough approximation and has not been compared against the actual solution.
 	sprog_part = GLSL_CreateShaderProgram(
 		"part",
 	// Vertex
@@ -380,9 +386,12 @@ void GLSL_Init(void) {
 		"out vec2 v_tc;\n"
 		"void main() {\n"
 		"  float dt = (realtime - i_starttime);\n"
-		"  gl_Position = (realtime > i_deadtime\n"
-		"    ? vec4(0.0, 2.0, 2.0, 1.0) \n"
-		"    : mtx_proj * mtx_mv * vec4(i_org0 + i_vel0*dt + vec3(0.0, 0.0, i_grav)*dt*dt/2.0, 1.0));\n"
+		"  if (realtime > i_deadtime) {\n"
+		"    gl_Position = vec4(0.0, 2.0, 2.0, 1.0);\n"
+		"  } else {\n"
+		"    vec3 pos = i_org0 + exp(dt*i_explode)*dt*(i_vel0 + vec3(0.0, 0.0, i_grav)*dt/2.0);\n"
+		"    gl_Position = mtx_proj * mtx_mv * vec4(pos, 1.0);\n"
+		"  }\n"
 		"  v_color = i_color;\n"
 		"  v_tc = i_tc;\n"
 		"}\n"

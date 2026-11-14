@@ -48,6 +48,7 @@ struct sprog_part_attribs_s sprog_part_attribs;
 struct sprog_part_uniforms_s sprog_part_uniforms;
 GLuint vao_part = 0;
 GLuint vbo_part = 0;
+glparticlevert_t va_part[3*MAX_PARTICLES];
 
 static int u_tex_main_2[2] = {0, 1};
 // forcing GL 3.2+ shaders for now to avoid deprecated crap
@@ -400,6 +401,7 @@ void GLSL_Init(void) {
 	glGenBuffers(1, &vbo_part);
 	glBindVertexArray(vao_part);
 	glBindBuffer(GL_ARRAY_BUFFER, vbo_part);
+	glBufferData(GL_ARRAY_BUFFER, sizeof(va_part), NULL, GL_DYNAMIC_DRAW);
 	glVertexAttribPointer(sprog_part_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->v)));
 	glVertexAttribPointer(sprog_part_attribs.i_color, 3, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->c)));
 	glVertexAttribPointer(sprog_part_attribs.i_tc, 2, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->tc)));

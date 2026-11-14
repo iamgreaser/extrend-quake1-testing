@@ -25,8 +25,6 @@ int		ramp1[8] = {0x6f, 0x6d, 0x6b, 0x69, 0x67, 0x65, 0x63, 0x61};
 int		ramp2[8] = {0x6f, 0x6e, 0x6d, 0x6c, 0x6b, 0x6a, 0x68, 0x66};
 int		ramp3[8] = {0x6d, 0x6b, 6, 5, 4, 3};
 
-glparticlevert_t va_part[3*MAX_PARTICLES];
-
 particle_t	*active_particles, *free_particles;
 
 particle_t	*particles;
@@ -738,8 +736,7 @@ void R_DrawParticles (void)
 	}
 
 	glBindBuffer(GL_ARRAY_BUFFER, vbo_part);
-	// TODO: use GL_DYNAMIC_DRAW and only update when certain particles are added, doing the particle calculations in the shader --GM
-	glBufferData(GL_ARRAY_BUFFER, sizeof(va_part[0])*3*numtris, va_part, GL_STREAM_DRAW);
+	glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(va_part[0])*3*numtris, va_part);
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 
 	glBindVertexArray(vao_part);

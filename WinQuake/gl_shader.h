@@ -13,7 +13,7 @@ extern struct sprog_dlight_attribs_s {
 extern struct sprog_dlight_uniforms_s {
 	GLint mtx_proj;
 	GLint mtx_mv;
-	GLint distortion_angle;
+	GLint realtime;
 	GLint distortion_strength;
 	GLint tex_main;
 	GLint tex_lightmap;
@@ -30,7 +30,7 @@ extern struct sprog_water_attribs_s {
 extern struct sprog_water_uniforms_s {
 	GLint mtx_proj;
 	GLint mtx_mv;
-	GLint distortion_angle;
+	GLint realtime;
 	GLint tex_main;
 	GLint light_scale;
 } sprog_water_uniforms;
@@ -43,7 +43,7 @@ extern struct sprog_sky_uniforms_s {
 	GLint mtx_proj;
 	GLint mtx_mv;
 	GLint r_origin;
-	GLint speedscale;
+	GLint realtime;
 	GLint tex_main;
 } sprog_sky_uniforms;
 

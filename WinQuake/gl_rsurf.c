@@ -143,7 +143,6 @@ texture_t *R_TextureAnimation (texture_t *base)
 
 extern	int		solidskytexture;
 extern	int		alphaskytexture;
-extern	float	speedscale[2];		// for top sky and bottom sky
 
 qboolean mtexenabled = false;
 
@@ -218,10 +217,6 @@ void R_DrawSequentialPoly (msurface_t *s)
 		glActiveTexture(GL_TEXTURE0 + 0);
 		glBindTexture(GL_TEXTURE_2D, solidskytexture);
 		glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_DECAL);
-		speedscale[0] = realtime*8;
-		speedscale[0] -= (int)speedscale[0] & ~127 ;
-		speedscale[1] = realtime*16;
-		speedscale[1] -= (int)speedscale[1] & ~127 ;
 
 		Sys_Error("This shouldn't reach here, probably? (sky)");
 		//EmitSkyPolys (s);

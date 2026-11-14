@@ -979,14 +979,14 @@ void R_SetupGL (void)
 	GLSL_UseShader(sprog_dlight);
 	glUniformMatrix4fv(sprog_dlight_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
 	glUniformMatrix4fv(sprog_dlight_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
-	glUniform1f(sprog_dlight_uniforms.distortion_angle, fmod(realtime, M_PI*2.0));
+	glUniform1f(sprog_dlight_uniforms.realtime, realtime);
 	glUniform1iv(sprog_dlight_uniforms.light_style_table, sizeof(d_lightstylevalue)/sizeof(d_lightstylevalue[0]), d_lightstylevalue);
 	GLSL_DefaultShader();
 
 	GLSL_UseShader(sprog_water);
 	glUniformMatrix4fv(sprog_water_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
 	glUniformMatrix4fv(sprog_water_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
-	glUniform1f(sprog_water_uniforms.distortion_angle, realtime);
+	glUniform1f(sprog_water_uniforms.realtime, realtime);
 	GLSL_DefaultShader();
 }
 

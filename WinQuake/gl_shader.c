@@ -66,7 +66,7 @@ void GLSL_Init(void) {
 		"#version 150\n"
 		"uniform mat4 mtx_proj;\n"
 		"uniform mat4 mtx_mv;\n"
-		"uniform float distortion_angle;\n"
+		"uniform float realtime;\n"
 		"uniform float distortion_strength;\n"
 		"uniform int light_style_table[256];\n"
 		"in vec4 i_vertex;\n"
@@ -79,8 +79,8 @@ void GLSL_Init(void) {
 		"void main() {\n"
 		"  vec4 v = i_vertex;\n"
 		"  v.xy += vec2(\n"
-		"    distortion_strength*sin(v.y*0.05+distortion_angle)*sin(v.z*0.05+distortion_angle),\n"
-		"    distortion_strength*sin(v.x*0.05+distortion_angle)*sin(v.z*0.05+distortion_angle));\n"
+		"    distortion_strength*sin(v.y*0.05+realtime)*sin(v.z*0.05+realtime),\n"
+		"    distortion_strength*sin(v.x*0.05+realtime)*sin(v.z*0.05+realtime));\n"
 		"  gl_Position = mtx_proj * mtx_mv * v;\n"
 		"  v_light_scale = vec4(\n"
 		"    float(light_style_table[i_light_style[0]])/256.0,\n"
@@ -112,7 +112,7 @@ void GLSL_Init(void) {
 
 	sprog_dlight_uniforms.mtx_proj = glGetUniformLocation(sprog_dlight, "mtx_proj");
 	sprog_dlight_uniforms.mtx_mv = glGetUniformLocation(sprog_dlight, "mtx_mv");
-	sprog_dlight_uniforms.distortion_angle = glGetUniformLocation(sprog_dlight, "distortion_angle");
+	sprog_dlight_uniforms.realtime = glGetUniformLocation(sprog_dlight, "realtime");
 	sprog_dlight_uniforms.distortion_strength = glGetUniformLocation(sprog_dlight, "distortion_strength");
 	sprog_dlight_uniforms.tex_main = glGetUniformLocation(sprog_dlight, "tex_main");
 	sprog_dlight_uniforms.tex_lightmap = glGetUniformLocation(sprog_dlight, "tex_lightmap");
@@ -157,13 +157,13 @@ void GLSL_Init(void) {
 	// Fragment
 		"#version 150\n"
 		"uniform sampler2D tex_main;\n"
-		"uniform float distortion_angle;\n"
+		"uniform float realtime;\n"
 		"in vec2 v_tc_main;\n"
 		"void main() {\n"
 		"  vec2 tc = v_tc_main;\n"
 		"  tc += vec2(\n"
-		"    sin(tc.y*0.125+distortion_angle),\n"
-		"    sin(tc.x*0.125+distortion_angle))*2.82;\n"
+		"    sin(tc.y*0.125+realtime),\n"
+		"    sin(tc.x*0.125+realtime))*2.82;\n"
 		"  tc /= 64.0;\n"
 		"  vec4 t_main = texture(tex_main, tc);\n"
 		"  gl_FragColor = t_main;\n"
@@ -175,7 +175,7 @@ void GLSL_Init(void) {
 
 	sprog_water_uniforms.mtx_proj = glGetUniformLocation(sprog_water, "mtx_proj");
 	sprog_water_uniforms.mtx_mv = glGetUniformLocation(sprog_water, "mtx_mv");
-	sprog_water_uniforms.distortion_angle = glGetUniformLocation(sprog_water, "distortion_angle");
+	sprog_water_uniforms.realtime = glGetUniformLocation(sprog_water, "realtime");
 	sprog_water_uniforms.tex_main = glGetUniformLocation(sprog_water, "tex_main");
 
 	GLSL_UseShader(sprog_water);
@@ -211,12 +211,12 @@ void GLSL_Init(void) {
 	// Fragment
 		"#version 150\n"
 		"uniform sampler2D tex_main[2];\n"
-		"uniform float speedscale[2];\n"
+		"uniform float realtime;\n"
 		"in vec3 v_dir;\n"
 		"void main() {\n"
 		"  vec3 dir = 6.0*63.0*normalize(v_dir);\n"
-		"  vec2 tc_main0 = (vec2(speedscale[0]) + dir.xy)/128.0;\n"
-		"  vec2 tc_main1 = (vec2(speedscale[1]) + dir.xy)/128.0;\n"
+		"  vec2 tc_main0 = (vec2(mod(realtime*8.0, 128.0)) + dir.xy)/128.0;\n"
+		"  vec2 tc_main1 = (vec2(mod(realtime*16.0, 128.0)) + dir.xy)/128.0;\n"
 		"  vec4 t_main0 = texture(tex_main[0], tc_main0);\n"
 		"  vec4 t_main1 = texture(tex_main[1], tc_main1);\n"
 		"  gl_FragColor = mix(t_main0, t_main1, t_main1.a);\n"
@@ -228,7 +228,7 @@ void GLSL_Init(void) {
 	sprog_sky_uniforms.mtx_proj = glGetUniformLocation(sprog_sky, "mtx_proj");
 	sprog_sky_uniforms.mtx_mv = glGetUniformLocation(sprog_sky, "mtx_mv");
 	sprog_sky_uniforms.r_origin = glGetUniformLocation(sprog_sky, "r_origin");
-	sprog_sky_uniforms.speedscale = glGetUniformLocation(sprog_sky, "speedscale");
+	sprog_sky_uniforms.realtime = glGetUniformLocation(sprog_sky, "realtime");
 	sprog_sky_uniforms.tex_main = glGetUniformLocation(sprog_sky, "tex_main");
 
 	GLSL_UseShader(sprog_sky);

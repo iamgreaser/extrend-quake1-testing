@@ -32,7 +32,6 @@ extern int		skytexturenum;
 
 int		solidskytexture;
 int		alphaskytexture;
-float	speedscale[2];		// for top sky and bottom sky
 
 extern cvar_t gl_subdivide_size;
 
@@ -235,17 +234,12 @@ void R_DrawSkyChain (msurface_t *s)
 
 	R_BuildSkyChainMesh(s, &totalverts);
 
-	speedscale[0] = realtime*8;
-	speedscale[0] -= (int)speedscale[0] & ~127 ;
-	speedscale[1] = realtime*16;
-	speedscale[1] -= (int)speedscale[1] & ~127 ;
-
 	GLSL_UseShader(sprog_sky);
 	glBindVertexArray(kludge_vao_sky);
 
 	glUniformMatrix4fv(sprog_sky_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
 	glUniformMatrix4fv(sprog_sky_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
-	glUniform1fv(sprog_sky_uniforms.speedscale, 2, speedscale);
+	glUniform1f(sprog_sky_uniforms.realtime, realtime);
 	glUniform3fv(sprog_sky_uniforms.r_origin, 1, r_origin);
 
 	glActiveTexture(GL_TEXTURE0 + 1);

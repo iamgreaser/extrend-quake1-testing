@@ -89,10 +89,14 @@ extern float va_2dflat[4][2];
 
 extern GLenum sprog_part;
 extern struct sprog_part_attribs_s {
-	GLint i_vertex;
+	GLint i_starttime;
+	GLint i_deadtime;
+	GLint i_org0;
+	GLint i_vel0;
+	GLint i_grav;
+	GLint i_explode;
 	GLint i_color;
 	GLint i_tc;
-	GLint i_deadtime;
 } sprog_part_attribs;
 extern struct sprog_part_uniforms_s {
 	GLint mtx_proj;

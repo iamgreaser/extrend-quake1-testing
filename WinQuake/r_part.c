@@ -33,6 +33,8 @@ int			r_numparticles;
 
 vec3_t			r_pright, r_pup, r_ppn;
 
+extern	cvar_t	sv_gravity;
+
 
 /*
 ===============
@@ -79,6 +81,7 @@ Returns the index of an available particle, or -1 if none available.
 int AllocParticle (void)
 {
 	int	fi;
+	int	i;
 
 	fi = first_free_part;
 	if (fi < 0) {
@@ -86,7 +89,97 @@ int AllocParticle (void)
 	}
 	first_free_part = next_free_part[fi];
 	next_free_part[fi] = -2; // Claimed
+	for (i = 0; i < 3; i++) {
+		va_part[(fi*3)+i].starttime = cl.time;
+	}
 	return fi;
+}
+
+
+/*
+===============
+CommitParticle
+
+Commits the particle at the given particle index to the GPU.
+===============
+*/
+void CommitParticle (int pidx)
+{
+	particle_t	*p;
+	float		scale;
+	int		i, j;
+	byte		*color;
+	vec3_t		up, right;
+	float		grav;
+
+	p = &particles[pidx];
+
+	VectorScale (vup, 1.5, up);
+	VectorScale (vright, 1.5, right);
+
+	grav = sv_gravity.value * 0.05;
+
+	// hack a scale up to keep particles from disapearing
+	// FIXME: Get this working properly again, or handle it sanely --GM
+	scale = (p->org[0] - r_origin[0])*vpn[0] + (p->org[1] - r_origin[1])*vpn[1]
+		+ (p->org[2] - r_origin[2])*vpn[2];
+	if (scale < 20)
+		scale = 1;
+	else
+		scale = 1 + scale * 0.004;
+
+	color = (byte *)&d_8to24table[(int)p->color];
+	for (i = 0; i < 3; i++) {
+		va_part[(pidx*3)+0].org0[i] = p->org[i];
+		va_part[(pidx*3)+1].org0[i] = p->org[i] + up[i]*scale;
+		va_part[(pidx*3)+2].org0[i] = p->org[i] + right[i]*scale;
+		for (j = 0; j < 3; j++) {
+			va_part[(pidx*3)+j].c[i] = ((float)(color[i]))/255.0f;
+			va_part[(pidx*3)+j].vel0[i] = p->vel[i];
+		}
+
+		va_part[(pidx*3)+i].grav = 0.0f;
+		for (j = 0; j < 3; j++) {
+			// FIXME: Get `explode` working in the shader --GM
+			va_part[(pidx*3)+i].explode[j] = 0.0f;
+			switch (p->type)
+			{
+			case pt_static: break;
+			case pt_fire:
+				va_part[(pidx*3)+i].grav = grav;
+				break;
+			case pt_explode:
+				va_part[(pidx*3)+i].explode[j] = 4.0f;
+				va_part[(pidx*3)+i].grav = -grav;
+				break;
+			case pt_explode2:
+				va_part[(pidx*3)+i].explode[j] = -1.0f;
+				va_part[(pidx*3)+i].grav = -grav;
+				break;
+			case pt_blob:
+				va_part[(pidx*3)+i].explode[j] = -4.0f;
+				va_part[(pidx*3)+i].grav = -grav;
+				break;
+			case pt_blob2:
+				va_part[(pidx*3)+i].explode[j] = (j < 2 ? -4.0f : 0.0f);
+				va_part[(pidx*3)+i].grav = -grav;
+				break;
+			case pt_grav:
+			case pt_slowgrav:
+				va_part[(pidx*3)+i].grav = -grav;
+				break;
+			}
+		}
+	}
+	va_part[(pidx*3)+0].tc[0] = 0.0f;
+	va_part[(pidx*3)+0].tc[1] = 0.0f;
+	va_part[(pidx*3)+1].tc[0] = 1.0f;
+	va_part[(pidx*3)+1].tc[1] = 0.0f;
+	va_part[(pidx*3)+2].tc[0] = 0.0f;
+	va_part[(pidx*3)+2].tc[1] = 1.0f;
+	for (i = 0; i < 3; i++) {
+		va_part[(pidx*3)+i].deadtime = p->die;
+	}
 }
 
 
@@ -154,6 +247,7 @@ void R_EntityParticles (entity_t *ent)
 		p->org[0] = ent->origin[0] + r_avertexnormals[i][0]*dist + forward[0]*beamlength;			
 		p->org[1] = ent->origin[1] + r_avertexnormals[i][1]*dist + forward[1]*beamlength;			
 		p->org[2] = ent->origin[2] + r_avertexnormals[i][2]*dist + forward[2]*beamlength;			
+		CommitParticle(fi);
 	}
 }
 
@@ -219,6 +313,7 @@ void R_ReadPointFile_f (void)
 		p->type = pt_static;
 		VectorCopy (vec3_origin, p->vel);
 		VectorCopy (org, p->org);
+		CommitParticle(fi);
 	}
 
 	fclose (f);
@@ -293,6 +388,7 @@ void R_ParticleExplosion (vec3_t org)
 				p->vel[j] = (rand()%512)-256;
 			}
 		}
+		CommitParticle(fi);
 	}
 }
 
@@ -327,6 +423,7 @@ void R_ParticleExplosion2 (vec3_t org, int colorStart, int colorLength)
 			p->org[j] = org[j] + ((rand()%32)-16);
 			p->vel[j] = (rand()%512)-256;
 		}
+		CommitParticle(fi);
 	}
 }
 
@@ -372,6 +469,7 @@ void R_BlobExplosion (vec3_t org)
 				p->vel[j] = (rand()%512)-256;
 			}
 		}
+		CommitParticle(fi);
 	}
 }
 
@@ -430,6 +528,7 @@ void R_RunParticleEffect (vec3_t org, vec3_t dir, int color, int count)
 				p->vel[j] = dir[j]*15;// + (rand()%300)-150;
 			}
 		}
+		CommitParticle(fi);
 	}
 }
 
@@ -473,6 +572,7 @@ void R_LavaSplash (vec3_t org)
 				VectorNormalize (dir);						
 				vel = 50 + (rand()&63);
 				VectorScale (dir, vel, p->vel);
+				CommitParticle(fi);
 			}
 }
 
@@ -515,6 +615,7 @@ void R_TeleportSplash (vec3_t org)
 				VectorNormalize (dir);						
 				vel = 50 + (rand()&63);
 				VectorScale (dir, vel, p->vel);
+				CommitParticle(fi);
 			}
 }
 
@@ -619,6 +720,7 @@ void R_RocketTrail (vec3_t start, vec3_t end, int type)
 		
 
 		VectorAdd (start, vec, start);
+		CommitParticle(fi);
 	}
 }
 
@@ -628,32 +730,24 @@ void R_RocketTrail (vec3_t start, vec3_t end, int type)
 R_DrawParticles
 ===============
 */
-extern	cvar_t	sv_gravity;
-
 void R_DrawParticles (void)
 {
-	particle_t		*p, *kill;
-	float			grav;
-	int			i;
-	int			pidx;
-	float			time2, time3;
-	float			time1;
-	float			dvel;
-	float			frametime;
-	vec3_t			up, right;
-	float			scale;
-	int			numtris;
-	byte			*color;
-
-	VectorScale (vup, 1.5, up);
-	VectorScale (vright, 1.5, right);
+	particle_t	*p;
+	byte		*color;
+	//float		grav;
+	int		i, j;
+	int		pidx;
+	float		time2, time3;
+	float		time1;
+	//float		dvel;
+	float		frametime;
 
 	frametime = cl.time - cl.oldtime;
 	time3 = frametime * 15;
 	time2 = frametime * 10; // 15;
 	time1 = frametime * 5;
-	grav = frametime * sv_gravity.value * 0.05;
-	dvel = 4*frametime;
+	//grav = frametime * sv_gravity.value * 0.05;
+	//dvel = 4*frametime;
 	
 	for (pidx = 0; pidx < r_numparticles; pidx++)
 	{
@@ -672,37 +766,14 @@ void R_DrawParticles (void)
 			continue;
 		}
 
-		// hack a scale up to keep particles from disapearing
-		scale = (p->org[0] - r_origin[0])*vpn[0] + (p->org[1] - r_origin[1])*vpn[1]
-			+ (p->org[2] - r_origin[2])*vpn[2];
-		if (scale < 20)
-			scale = 1;
-		else
-			scale = 1 + scale * 0.004;
-
+		// TODO: Move colour ramps to the shader --GM
 		color = (byte *)&d_8to24table[(int)p->color];
 		for (i = 0; i < 3; i++) {
-			va_part[(pidx*3)+i].c[0] = ((float)(color[0]))/255.0f;
-			va_part[(pidx*3)+i].c[1] = ((float)(color[1]))/255.0f;
-			va_part[(pidx*3)+i].c[2] = ((float)(color[2]))/255.0f;
-			va_part[(pidx*3)+0].v[i] = p->org[i];
-			va_part[(pidx*3)+1].v[i] = p->org[i] + up[i]*scale;
-			va_part[(pidx*3)+2].v[i] = p->org[i] + right[i]*scale;
-		}
-		va_part[(pidx*3)+0].tc[0] = 0.0f;
-		va_part[(pidx*3)+0].tc[1] = 0.0f;
-		va_part[(pidx*3)+1].tc[0] = 1.0f;
-		va_part[(pidx*3)+1].tc[1] = 0.0f;
-		va_part[(pidx*3)+2].tc[0] = 0.0f;
-		va_part[(pidx*3)+2].tc[1] = 1.0f;
-		for (i = 0; i < 3; i++) {
-			va_part[(pidx*3)+i].deadtime = p->die;
+			for (j = 0; j < 3; j++) {
+				va_part[(pidx*3)+j].c[i] = ((float)(color[i]))/255.0f;
+			}
 		}
 
-		p->org[0] += p->vel[0]*frametime;
-		p->org[1] += p->vel[1]*frametime;
-		p->org[2] += p->vel[2]*frametime;
-		
 		switch (p->type)
 		{
 		case pt_static:
@@ -713,7 +784,7 @@ void R_DrawParticles (void)
 				p->die = -1;
 			else
 				p->color = ramp3[(int)p->ramp];
-			p->vel[2] += grav;
+			//p->vel[2] += grav;
 			break;
 
 		case pt_explode:
@@ -722,9 +793,8 @@ void R_DrawParticles (void)
 				p->die = -1;
 			else
 				p->color = ramp1[(int)p->ramp];
-			for (i=0 ; i<3 ; i++)
-				p->vel[i] += p->vel[i]*dvel;
-			p->vel[2] -= grav;
+			//for (i=0 ; i<3 ; i++) p->vel[i] += p->vel[i]*4*frametime;
+			//p->vel[2] -= grav;
 			break;
 
 		case pt_explode2:
@@ -733,26 +803,23 @@ void R_DrawParticles (void)
 				p->die = -1;
 			else
 				p->color = ramp2[(int)p->ramp];
-			for (i=0 ; i<3 ; i++)
-				p->vel[i] -= p->vel[i]*frametime;
-			p->vel[2] -= grav;
+			//for (i=0 ; i<3 ; i++) p->vel[i] -= p->vel[i]*frametime;
+			//p->vel[2] -= grav;
 			break;
 
 		case pt_blob:
-			for (i=0 ; i<3 ; i++)
-				p->vel[i] += p->vel[i]*dvel;
-			p->vel[2] -= grav;
+			//for (i=0 ; i<3 ; i++) p->vel[i] += p->vel[i]*4*frametime;
+			//p->vel[2] -= grav;
 			break;
 
 		case pt_blob2:
-			for (i=0 ; i<2 ; i++)
-				p->vel[i] -= p->vel[i]*dvel;
-			p->vel[2] -= grav;
+			//for (i=0 ; i<2 ; i++) p->vel[i] -= p->vel[i]*4*frametime;
+			//p->vel[2] -= grav;
 			break;
 
 		case pt_grav:
 		case pt_slowgrav:
-			p->vel[2] -= grav;
+			//p->vel[2] -= grav;
 			break;
 		}
 	}

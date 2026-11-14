@@ -368,14 +368,21 @@ void GLSL_Init(void) {
 		"uniform mat4 mtx_proj;\n"
 		"uniform mat4 mtx_mv;\n"
 		"uniform float realtime;\n"
-		"in vec4 i_vertex;\n"
+		"in float i_starttime;\n"
+		"in vec3 i_org0;\n"
+		"in vec3 i_vel0;\n"
+		"in float i_grav;\n"
+		"in float i_explode;\n"
 		"in vec3 i_color;\n"
 		"in vec2 i_tc;\n"
 		"in float i_deadtime;\n"
 		"out vec3 v_color;\n"
 		"out vec2 v_tc;\n"
 		"void main() {\n"
-		"  gl_Position = (realtime > i_deadtime ? vec4(0.0, 2.0, 2.0, 1.0) : mtx_proj * mtx_mv * i_vertex);\n"
+		"  float dt = (realtime - i_starttime);\n"
+		"  gl_Position = (realtime > i_deadtime\n"
+		"    ? vec4(0.0, 2.0, 2.0, 1.0) \n"
+		"    : mtx_proj * mtx_mv * vec4(i_org0 + i_vel0*dt + vec3(0.0, 0.0, i_grav)*dt*dt/2.0, 1.0));\n"
 		"  v_color = i_color;\n"
 		"  v_tc = i_tc;\n"
 		"}\n"
@@ -390,10 +397,14 @@ void GLSL_Init(void) {
 		"}\n"
 		);
 
-	sprog_part_attribs.i_vertex = glGetAttribLocation(sprog_part, "i_vertex");
+	sprog_part_attribs.i_starttime = glGetAttribLocation(sprog_part, "i_starttime");
+	sprog_part_attribs.i_deadtime = glGetAttribLocation(sprog_part, "i_deadtime");
+	sprog_part_attribs.i_org0 = glGetAttribLocation(sprog_part, "i_org0");
+	sprog_part_attribs.i_vel0 = glGetAttribLocation(sprog_part, "i_vel0");
+	sprog_part_attribs.i_grav = glGetAttribLocation(sprog_part, "i_grav");
+	sprog_part_attribs.i_explode = glGetAttribLocation(sprog_part, "i_explode");
 	sprog_part_attribs.i_color = glGetAttribLocation(sprog_part, "i_color");
 	sprog_part_attribs.i_tc = glGetAttribLocation(sprog_part, "i_tc");
-	sprog_part_attribs.i_deadtime = glGetAttribLocation(sprog_part, "i_deadtime");
 
 	sprog_part_uniforms.mtx_proj = glGetUniformLocation(sprog_part, "mtx_proj");
 	sprog_part_uniforms.mtx_mv = glGetUniformLocation(sprog_part, "mtx_mv");
@@ -406,15 +417,24 @@ void GLSL_Init(void) {
 	glBindVertexArray(vao_part);
 	glBindBuffer(GL_ARRAY_BUFFER, vbo_part);
 	glBufferData(GL_ARRAY_BUFFER, sizeof(va_part), NULL, GL_DYNAMIC_DRAW);
-	glVertexAttribPointer(sprog_part_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->v)));
+	glVertexAttribPointer(sprog_part_attribs.i_starttime, 1, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->starttime)));
+	glVertexAttribPointer(sprog_part_attribs.i_deadtime, 1, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->deadtime)));
+	glVertexAttribPointer(sprog_part_attribs.i_org0, 3, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->org0)));
+	glVertexAttribPointer(sprog_part_attribs.i_vel0, 3, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->vel0)));
+	glVertexAttribPointer(sprog_part_attribs.i_grav, 1, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->grav)));
+	glVertexAttribPointer(sprog_part_attribs.i_explode, 3, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->explode)));
 	glVertexAttribPointer(sprog_part_attribs.i_color, 3, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->c)));
 	glVertexAttribPointer(sprog_part_attribs.i_tc, 2, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->tc)));
-	glVertexAttribPointer(sprog_part_attribs.i_deadtime, 1, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->deadtime)));
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
-	glEnableVertexAttribArray(sprog_part_attribs.i_vertex);
+	glEnableVertexAttribArray(sprog_part_attribs.i_starttime);
+	glEnableVertexAttribArray(sprog_part_attribs.i_deadtime);
+	glEnableVertexAttribArray(sprog_part_attribs.i_org0);
+	glEnableVertexAttribArray(sprog_part_attribs.i_vel0);
+	glEnableVertexAttribArray(sprog_part_attribs.i_grav);
+	glEnableVertexAttribArray(sprog_part_attribs.i_explode);
+	glEnableVertexAttribArray(sprog_part_attribs.i_starttime);
 	glEnableVertexAttribArray(sprog_part_attribs.i_color);
 	glEnableVertexAttribArray(sprog_part_attribs.i_tc);
-	glEnableVertexAttribArray(sprog_part_attribs.i_deadtime);
 	glUniform1i(sprog_part_uniforms.tex_main, 0);
 
 	glBindVertexArray(0);

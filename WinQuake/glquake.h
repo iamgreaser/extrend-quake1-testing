@@ -151,7 +151,11 @@ typedef struct particle_s
 	ptype_t		type;
 } particle_t;
 typedef struct glparticlevert_s {
-	float v[3];
+	float starttime;
+	float org0[3];
+	float vel0[3];
+	float grav;
+	float explode[3];
 	float c[3];
 	float tc[2];
 	float deadtime;

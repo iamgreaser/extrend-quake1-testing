@@ -787,8 +787,24 @@ void GL_BuildLightmaps (void)
 	}
 	Sys_Printf("world vertices: %d\n", vertex_count);
 	Sys_Printf("world vertices needed per surface: %d\n", max_surf_vertex_count);
+
+	// Delete the old buffer so we have a fresh GL_STATIC_DRAW buffer
+	// Otherwise we end up potentially breaking driver optimisations and we get complaints on the debug log
+	glDeleteBuffers(1, &vbo_dlight);
+	vbo_dlight = -1;
+	glGenBuffers(1, &vbo_dlight);
+	// Now re-bind the pointers
+	glBindVertexArray(vao_dlight);
 	glBindBuffer(GL_ARRAY_BUFFER, vbo_dlight);
 	glBufferData(GL_ARRAY_BUFFER, VERTEXSTRIDE*vertex_count, NULL, GL_STATIC_DRAW);
+	glVertexAttribPointer(sprog_dlight_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->v));
+	glVertexAttribPointer(sprog_dlight_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[0]));
+	glVertexAttribPointer(sprog_dlight_attribs.i_tc_lightmap, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[1]));
+	glVertexAttribIPointer(sprog_dlight_attribs.i_light_style, 4, GL_UNSIGNED_BYTE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->style));
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindVertexArray(0);
+
+	glBindBuffer(GL_ARRAY_BUFFER, vbo_dlight);
 
 	for (j=1 ; j<MAX_MODELS ; j++) {
 		m = cl.model_precache[j];

@@ -142,7 +142,7 @@ void R_BuildWaterChainMesh(msurface_t *s, int *ptotalverts)
 
 	// Allocate
 	glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_water);
-	glBufferData(GL_ARRAY_BUFFER, VERTEXSTRIDE*totalverts, NULL, GL_STATIC_DRAW);
+	glBufferData(GL_ARRAY_BUFFER, VERTEXSTRIDE*totalverts, NULL, GL_STREAM_DRAW);
 
 	// Fill
 	for (fa=s ; fa ; fa=fa->texturechain) {
@@ -206,7 +206,7 @@ void R_BuildSkyChainMesh(msurface_t *s, int *ptotalverts)
 
 	// Allocate
 	glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_sky);
-	glBufferData(GL_ARRAY_BUFFER, VERTEXSTRIDE*totalverts, NULL, GL_STATIC_DRAW);
+	glBufferData(GL_ARRAY_BUFFER, VERTEXSTRIDE*totalverts, NULL, GL_STREAM_DRAW);
 
 	// Fill
 	for (fa=s ; fa ; fa=fa->texturechain) {

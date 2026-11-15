@@ -412,8 +412,9 @@ void GLSL_Init(void) {
 		"uniform sampler2D tex_main;\n"
 		"in vec2 v_tc;\n"
 		"void main() {\n"
-		"  vec4 t_main = texture(tex_main, v_tc);\n"
-		"  gl_FragColor = t_main;\n"
+		"  vec4 c = texture(tex_main, v_tc);\n"
+		"  if (c.a <= 0.666) { discard; return; }\n"
+		"  gl_FragColor = c;\n"
 		"}\n"
 		);
 

@@ -244,15 +244,15 @@ void R_DrawSkyChain (msurface_t *s)
 
 	glActiveTexture(GL_TEXTURE0 + 1);
 	glBindTexture(GL_TEXTURE_2D, alphaskytexture);
-	glEnable(GL_TEXTURE_2D);
 	glActiveTexture(GL_TEXTURE0 + 0);
 	glBindTexture(GL_TEXTURE_2D, solidskytexture);
 
 	glDrawArrays(GL_TRIANGLES, 0, totalverts);
 
 	glActiveTexture(GL_TEXTURE0 + 1);
-	glDisable(GL_TEXTURE_2D);
+	glBindTexture(GL_TEXTURE_2D, 0);
 	glActiveTexture(GL_TEXTURE0 + 0);
+	glBindTexture(GL_TEXTURE_2D, 0);
 
 	glBindVertexArray(0);
 	GLSL_DefaultShader();
@@ -300,7 +300,7 @@ void R_InitSky (texture_t *mt)
 	if (!solidskytexture) {
 		glGenTextures(1, &solidskytexture);
 	}
-	glBindTexture(GL_TEXTURE_2D, solidskytexture );
+	glBindTexture(GL_TEXTURE_2D, solidskytexture);
 	glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA, 128, 128, 0, GL_RGBA, GL_UNSIGNED_BYTE, trans);
 	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -323,5 +323,7 @@ void R_InitSky (texture_t *mt)
 	glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA, 128, 128, 0, GL_RGBA, GL_UNSIGNED_BYTE, trans);
 	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+	glBindTexture(GL_TEXTURE_2D, 0);
 }
 

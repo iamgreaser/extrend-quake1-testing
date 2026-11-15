@@ -539,7 +539,6 @@ void GL_Init (void)
 
 	glClearColor (1,0,0,0);
 	glCullFace(GL_FRONT);
-	glEnable(GL_TEXTURE_2D);
 
 	// Alpha testing is not supported in GL Core profiles, use blending or GLSL `discard;` instead
 	//glEnable(GL_ALPHA_TEST);

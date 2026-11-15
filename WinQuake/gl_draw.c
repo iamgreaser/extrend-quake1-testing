@@ -861,7 +861,6 @@ void GL_Set2D (void)
 	float zNear, zFar;
 	glViewport (glx, gly, glwidth, glheight);
 
-	glMatrixMode(GL_PROJECTION);
 	// Handle as per glOrtho() defined in the OpenGL 1.0 specification
 	//glOrtho  (0, vid.width, vid.height, 0, -99999, 99999);
 	zNear = -99999.0f;
@@ -885,10 +884,6 @@ void GL_Set2D (void)
 	r_proj_2d_matrix[(1*4)+3] = 0.0f;
 	r_proj_2d_matrix[(2*4)+3] = 0.0f;
 	r_proj_2d_matrix[(3*4)+3] = 1.0f;
-	glLoadMatrixf(r_proj_2d_matrix);
-
-	glMatrixMode(GL_MODELVIEW);
-	glLoadIdentity ();
 
 	glDisable (GL_DEPTH_TEST);
 	glDisable (GL_CULL_FACE);

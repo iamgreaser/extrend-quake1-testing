@@ -242,8 +242,6 @@ void R_DrawWaterSurfaces (void)
 	// go back to the world matrix
 	//
 
-    glLoadMatrixf (r_world_matrix);
-
 	if (r_wateralpha.value < 1.0) {
 		glEnable (GL_BLEND);
 		glColor4f (1,1,1,r_wateralpha.value);

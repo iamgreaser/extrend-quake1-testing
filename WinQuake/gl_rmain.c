@@ -872,7 +872,6 @@ void MYgluPerspective( GLdouble fovy, GLdouble aspect,
    r_proj_3d_matrix[(1*4)+3] = 0.0f;
    r_proj_3d_matrix[(2*4)+3] = -1.0f;
    r_proj_3d_matrix[(3*4)+3] = 0.0f;
-   glLoadMatrixf(r_proj_3d_matrix);
 }
 
 
@@ -892,8 +891,6 @@ void R_SetupGL (void)
 	//
 	// set up viewpoint
 	//
-	glMatrixMode(GL_PROJECTION);
-    glLoadIdentity ();
 	x = r_refdef.vrect.x * glwidth/vid.width;
 	x2 = (r_refdef.vrect.x + r_refdef.vrect.width) * glwidth/vid.width;
 	y = (vid.height-r_refdef.vrect.y) * glheight/vid.height;
@@ -961,9 +958,6 @@ void R_SetupGL (void)
 	r_world_matrix[(1*4)+3] = 0.0f;
 	r_world_matrix[(2*4)+3] = 0.0f;
 	r_world_matrix[(3*4)+3] = 1.0f;
-
-	glMatrixMode(GL_MODELVIEW);
-	glLoadMatrixf(r_world_matrix);
 
 	//
 	// set drawing parms

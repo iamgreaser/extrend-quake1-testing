@@ -74,8 +74,8 @@ void AddLightBlend (float r, float g, float b, float a2)
 
 void R_RenderDlight (dlight_t *light)
 {
-	int		i, j;
-	float	a;
+	int		i, j, k;
+	float	a0, a1;
 	vec3_t	v;
 	float	rad;
 
@@ -88,21 +88,38 @@ void R_RenderDlight (dlight_t *light)
 		return;
 	}
 
-	glBegin (GL_TRIANGLE_FAN);
-	glColor3f (0.2,0.1,0.0);
-	for (i=0 ; i<3 ; i++)
-		v[i] = light->origin[i] - vpn[i]*rad;
-	glVertex3fv (v);
-	glColor3f (0,0,0);
-	for (i=16 ; i>=0 ; i--)
+	for (i=0 ; i<MAX_CORONA_TRIS ; i++)
 	{
-		a = i/16.0 * M_PI*2;
-		for (j=0 ; j<3 ; j++)
-			v[j] = light->origin[j] + vright[j]*cos(a)*rad
-				+ vup[j]*sin(a)*rad;
-		glVertex3fv (v);
+		a1 = (MAX_CORONA_TRIS-i)/16.0 * M_PI*2;
+		a0 = ((MAX_CORONA_TRIS-i)+1)/16.0 * M_PI*2;
+		for (j=0 ; j<3 ; j++) {
+			for (k=0 ; k<3 ; k++) {
+				va_corona[(i*3)+j].v[k] = light->origin[k];
+				va_corona[(i*3)+j].voffs[k] = 0.0f;
+			}
+		}
+		va_corona[(i*3)+0].c = 1.0f;
+		va_corona[(i*3)+1].c = 0.0f;
+		va_corona[(i*3)+2].c = 0.0f;
+		va_corona[(i*3)+0].voffs[2] = -rad;
+		va_corona[(i*3)+1].voffs[0] = cos(a0)*rad;
+		va_corona[(i*3)+1].voffs[1] = sin(a0)*rad;
+		va_corona[(i*3)+2].voffs[0] = cos(a1)*rad;
+		va_corona[(i*3)+2].voffs[1] = sin(a1)*rad;
 	}
-	glEnd ();
+
+	glBindVertexArray(vao_corona);
+	GLSL_UseShader(sprog_corona);
+	glUniformMatrix4fv(sprog_corona_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
+	glUniformMatrix4fv(sprog_corona_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
+
+	glBindBuffer(GL_ARRAY_BUFFER, vbo_corona);
+	glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(va_corona), va_corona);
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glDrawArrays(GL_TRIANGLES, 0, 3*MAX_CORONA_TRIS);
+
+	GLSL_DefaultShader();
+	glBindVertexArray(0);
 }
 
 /*

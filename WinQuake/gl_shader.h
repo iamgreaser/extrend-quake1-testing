@@ -41,6 +41,26 @@ struct sprog_aliasmodel_va_s {
 	float tc[2];
 };
 
+extern GLenum sprog_corona;
+extern struct sprog_corona_attribs_s {
+	GLint i_vertex;
+	GLint i_voffs;
+	GLint i_color;
+} sprog_corona_attribs;
+extern struct sprog_corona_uniforms_s {
+	GLint mtx_proj;
+	GLint mtx_mv;
+} sprog_corona_uniforms;
+extern GLuint vao_corona;
+extern GLuint vbo_corona;
+struct sprog_corona_va_s {
+	float v[3];
+	float voffs[3];
+	float c;
+};
+#define MAX_CORONA_TRIS 16
+extern struct sprog_corona_va_s va_corona[3*MAX_CORONA_TRIS];
+
 extern GLenum sprog_water;
 extern struct sprog_water_attribs_s {
 	GLint i_vertex;

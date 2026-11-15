@@ -16,6 +16,13 @@ struct sprog_aliasmodel_uniforms_s sprog_aliasmodel_uniforms;
 GLuint vao_aliasmodel = 0;
 GLuint vbo_aliasmodel = 0;
 
+GLenum sprog_corona;
+struct sprog_corona_attribs_s sprog_corona_attribs;
+struct sprog_corona_uniforms_s sprog_corona_uniforms;
+GLuint vao_corona = 0;
+GLuint vbo_corona = 0;
+struct sprog_corona_va_s va_corona[3*MAX_CORONA_TRIS];
+
 GLenum sprog_water;
 struct sprog_water_attribs_s sprog_water_attribs;
 struct sprog_water_uniforms_s sprog_water_uniforms;
@@ -193,6 +200,53 @@ void GLSL_Init(void) {
 	glEnableVertexAttribArray(sprog_aliasmodel_attribs.i_color);
 	glEnableVertexAttribArray(sprog_aliasmodel_attribs.i_tc_main);
 	glUniform1i(sprog_aliasmodel_uniforms.tex_main, 0);
+
+	glBindVertexArray(0);
+	GLSL_DefaultShader();
+
+	sprog_corona = GLSL_CreateShaderProgram(
+		"corona",
+	// Vertex
+		"#version 150\n"
+		"uniform mat4 mtx_proj;\n"
+		"uniform mat4 mtx_mv;\n"
+		"in vec4 i_vertex;\n"
+		"in vec3 i_voffs;\n"
+		"in float i_color;\n"
+		"out float v_color;\n"
+		"void main() {\n"
+		"  gl_Position = mtx_proj * ((mtx_mv * i_vertex) + vec4(i_voffs, 0.0));\n"
+		"  v_color = i_color;\n"
+		"}\n"
+		,
+	// Fragment
+		"#version 150\n"
+		"in float v_color;\n"
+		"void main() {\n"
+		"  gl_FragColor = vec4(vec3(0.2, 0.1, 0.0) * v_color, 1.0);\n"
+		"}\n"
+		);
+
+	sprog_corona_attribs.i_vertex = glGetAttribLocation(sprog_corona, "i_vertex");
+	sprog_corona_attribs.i_voffs = glGetAttribLocation(sprog_corona, "i_voffs");
+	sprog_corona_attribs.i_color = glGetAttribLocation(sprog_corona, "i_color");
+
+	sprog_corona_uniforms.mtx_proj = glGetUniformLocation(sprog_corona, "mtx_proj");
+	sprog_corona_uniforms.mtx_mv = glGetUniformLocation(sprog_corona, "mtx_mv");
+
+	GLSL_UseShader(sprog_corona);
+	glGenVertexArrays(1, &vao_corona);
+	glGenBuffers(1, &vbo_corona);
+	glBindVertexArray(vao_corona);
+	glBindBuffer(GL_ARRAY_BUFFER, vbo_corona);
+	glBufferData(GL_ARRAY_BUFFER, sizeof(va_corona), NULL, GL_STREAM_DRAW);
+	glVertexAttribPointer(sprog_corona_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, sizeof(struct sprog_corona_va_s), (void *)&(((struct sprog_corona_va_s *)0)->v));
+	glVertexAttribPointer(sprog_corona_attribs.i_voffs, 3, GL_FLOAT, GL_FALSE, sizeof(struct sprog_corona_va_s), (void *)&(((struct sprog_corona_va_s *)0)->voffs));
+	glVertexAttribPointer(sprog_corona_attribs.i_color, 1, GL_FLOAT, GL_FALSE, sizeof(struct sprog_corona_va_s), (void *)&(((struct sprog_corona_va_s *)0)->c));
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glEnableVertexAttribArray(sprog_corona_attribs.i_vertex);
+	glEnableVertexAttribArray(sprog_corona_attribs.i_voffs);
+	glEnableVertexAttribArray(sprog_corona_attribs.i_color);
 
 	glBindVertexArray(0);
 	GLSL_DefaultShader();

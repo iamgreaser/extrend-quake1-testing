@@ -822,9 +822,9 @@ void Draw_BeginDisc (void)
 {
 	if (!draw_disc)
 		return;
-	glDrawBuffer  (GL_FRONT);
+	if (!is_opengl_es) glDrawBuffer  (GL_FRONT);
 	Draw_Pic (vid.width - 24, 0, draw_disc);
-	glDrawBuffer  (GL_BACK);
+	if (!is_opengl_es) glDrawBuffer  (GL_BACK);
 }
 
 

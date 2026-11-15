@@ -71,7 +71,7 @@ mleaf_t		*r_viewleaf, *r_oldviewleaf;
 
 texture_t	*r_notexture_mip;
 
-int		d_lightstylevalue[256];	// 8.8 fraction of base light value
+float		d_lightstylevalue_f[256];
 
 
 void R_MarkLeaves (void);
@@ -93,6 +93,25 @@ cvar_t	gl_nocolors = {"gl_nocolors","0"};
 cvar_t	gl_keeptjunctions = {"gl_keeptjunctions","0"};
 cvar_t	gl_reporttjunctions = {"gl_reporttjunctions","0"};
 cvar_t	gl_doubleeyes = {"gl_doubleeys", "1"};
+
+
+/*
+=============
+R_DepthRange
+
+Wrapper for OpenGL ES compatibility.
+=============
+*/
+
+void R_DepthRange (float dmin, float dmax)
+{
+	if (is_opengl_es) {
+		// FIXME: Needs to be glDepthRangef() in GLES, but the current GLAD loader lacks it! --GM
+	} else {
+		glDepthRange (gldepthmin, gldepthmax);
+	}
+}
+
 
 /*
 =================
@@ -682,9 +701,9 @@ void R_DrawViewModel (void)
 	diffuse[0] = diffuse[1] = diffuse[2] = diffuse[3] = (float)shadelight / 128;
 
 	// hack the depth range to prevent view model from poking into walls
-	glDepthRange (gldepthmin, gldepthmin + 0.3*(gldepthmax-gldepthmin));
+	R_DepthRange(gldepthmin, gldepthmin + 0.3*(gldepthmax-gldepthmin));
 	R_DrawAliasModel (currententity);
-	glDepthRange (gldepthmin, gldepthmax);
+	R_DepthRange(gldepthmin, gldepthmax);
 }
 
 
@@ -961,7 +980,7 @@ void R_SetupGL (void)
 	glUniformMatrix4fv(sprog_dlight_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
 	glUniformMatrix4fv(sprog_dlight_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
 	glUniform1f(sprog_dlight_uniforms.realtime, realtime);
-	glUniform1iv(sprog_dlight_uniforms.light_style_table, sizeof(d_lightstylevalue)/sizeof(d_lightstylevalue[0]), d_lightstylevalue);
+	glUniform1fv(sprog_dlight_uniforms.light_style_table, sizeof(d_lightstylevalue_f)/sizeof(d_lightstylevalue_f[0]), d_lightstylevalue_f);
 	GLSL_DefaultShader();
 
 	GLSL_UseShader(sprog_water);
@@ -1012,7 +1031,7 @@ void R_Clear (void)
 	gldepthmax = 1;
 	glDepthFunc (GL_LEQUAL);
 
-	glDepthRange (gldepthmin, gldepthmax);
+	R_DepthRange(gldepthmin, gldepthmax);
 }
 
 /*

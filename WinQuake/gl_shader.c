@@ -76,16 +76,15 @@ void GLSL_Init(void) {
 	sprog_dlight = GLSL_CreateShaderProgram(
 		"dlight",
 	// Vertex
-		"#version 150\n"
 		"uniform mat4 mtx_proj;\n"
 		"uniform mat4 mtx_mv;\n"
 		"uniform float realtime;\n"
 		"uniform float distortion_strength;\n"
-		"uniform int light_style_table[256];\n"
+		"uniform float light_style_table[256];\n"
 		"in vec4 i_vertex;\n"
 		"in vec2 i_tc_main;\n"
 		"in vec2 i_tc_lightmap;\n"
-		"in uvec4 i_light_style;\n"
+		"in vec4 i_light_style;\n"
 		"out vec2 v_tc_main;\n"
 		"out vec2 v_tc_lightmap;\n"
 		"out vec4 v_light_scale;\n"
@@ -96,16 +95,15 @@ void GLSL_Init(void) {
 		"    distortion_strength*sin(v.x*0.05+realtime)*sin(v.z*0.05+realtime));\n"
 		"  gl_Position = mtx_proj * mtx_mv * v;\n"
 		"  v_light_scale = vec4(\n"
-		"    float(light_style_table[i_light_style[0]])/256.0,\n"
-		"    float(light_style_table[i_light_style[1]])/256.0,\n"
-		"    float(light_style_table[i_light_style[2]])/256.0,\n"
-		"    float(light_style_table[i_light_style[3]])/256.0);\n"
+		"    light_style_table[int(floor(i_light_style[0]))],\n"
+		"    light_style_table[int(floor(i_light_style[1]))],\n"
+		"    light_style_table[int(floor(i_light_style[2]))],\n"
+		"    light_style_table[int(floor(i_light_style[3]))]);\n"
 		"  v_tc_main = i_tc_main;\n"
 		"  v_tc_lightmap = i_tc_lightmap;\n"
 		"}\n"
 		,
 	// Fragment
-		"#version 150\n"
 		"uniform sampler2D tex_main;\n"
 		"uniform sampler2D tex_lightmap;\n"
 		"in vec2 v_tc_main;\n"
@@ -139,7 +137,7 @@ void GLSL_Init(void) {
 	glVertexAttribPointer(sprog_dlight_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->v));
 	glVertexAttribPointer(sprog_dlight_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[0]));
 	glVertexAttribPointer(sprog_dlight_attribs.i_tc_lightmap, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[1]));
-	glVertexAttribIPointer(sprog_dlight_attribs.i_light_style, 4, GL_UNSIGNED_BYTE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->style));
+	glVertexAttribPointer(sprog_dlight_attribs.i_light_style, 4, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->style));
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_vertex);
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_main);
@@ -154,7 +152,6 @@ void GLSL_Init(void) {
 	sprog_aliasmodel = GLSL_CreateShaderProgram(
 		"aliasmodel",
 	// Vertex
-		"#version 150\n"
 		"uniform mat4 mtx_proj;\n"
 		"uniform mat4 mtx_mv;\n"
 		"in vec4 i_vertex;\n"
@@ -169,7 +166,6 @@ void GLSL_Init(void) {
 		"}\n"
 		,
 	// Fragment
-		"#version 150\n"
 		"uniform sampler2D tex_main;\n"
 		"in vec2 v_tc_main;\n"
 		"in float v_color;\n"
@@ -207,7 +203,6 @@ void GLSL_Init(void) {
 	sprog_corona = GLSL_CreateShaderProgram(
 		"corona",
 	// Vertex
-		"#version 150\n"
 		"uniform mat4 mtx_proj;\n"
 		"uniform mat4 mtx_mv;\n"
 		"in vec4 i_vertex;\n"
@@ -220,7 +215,6 @@ void GLSL_Init(void) {
 		"}\n"
 		,
 	// Fragment
-		"#version 150\n"
 		"in float v_color;\n"
 		"void main() {\n"
 		"  gl_FragColor = vec4(vec3(0.2, 0.1, 0.0) * v_color, 1.0);\n"
@@ -256,7 +250,6 @@ void GLSL_Init(void) {
 	sprog_water = GLSL_CreateShaderProgram(
 		"water",
 	// Vertex
-		"#version 150\n"
 		"uniform mat4 mtx_proj;\n"
 		"uniform mat4 mtx_mv;\n"
 		"in vec4 i_vertex;\n"
@@ -268,7 +261,6 @@ void GLSL_Init(void) {
 		"}\n"
 		,
 	// Fragment
-		"#version 150\n"
 		"uniform sampler2D tex_main;\n"
 		"uniform float realtime;\n"
 		"in vec2 v_tc_main;\n"
@@ -309,7 +301,6 @@ void GLSL_Init(void) {
 	sprog_sky = GLSL_CreateShaderProgram(
 		"sky",
 	// Vertex
-		"#version 150\n"
 		"uniform mat4 mtx_proj;\n"
 		"uniform mat4 mtx_mv;\n"
 		"uniform vec3 r_origin;\n"
@@ -322,7 +313,6 @@ void GLSL_Init(void) {
 		"}\n"
 		,
 	// Fragment
-		"#version 150\n"
 		"uniform sampler2D tex_main[2];\n"
 		"uniform float realtime;\n"
 		"in vec3 v_dir;\n"
@@ -360,7 +350,6 @@ void GLSL_Init(void) {
 	sprog_2dtex = GLSL_CreateShaderProgram(
 		"2dtex",
 	// Vertex
-		"#version 150\n"
 		"uniform mat4 mtx_proj;\n"
 		"in vec4 i_vertex;\n"
 		"in vec2 i_tc;\n"
@@ -371,7 +360,6 @@ void GLSL_Init(void) {
 		"}\n"
 		,
 	// Fragment
-		"#version 150\n"
 		"uniform sampler2D tex_main;\n"
 		"uniform vec4 color;\n"
 		"in vec2 v_tc;\n"
@@ -403,7 +391,6 @@ void GLSL_Init(void) {
 	sprog_3dtex = GLSL_CreateShaderProgram(
 		"3dtex",
 	// Vertex
-		"#version 150\n"
 		"uniform mat4 mtx_proj;\n"
 		"uniform mat4 mtx_mv;\n"
 		"in vec4 i_vertex;\n"
@@ -415,7 +402,6 @@ void GLSL_Init(void) {
 		"}\n"
 		,
 	// Fragment
-		"#version 150\n"
 		"uniform sampler2D tex_main;\n"
 		"in vec2 v_tc;\n"
 		"void main() {\n"
@@ -449,7 +435,6 @@ void GLSL_Init(void) {
 	sprog_2dflat = GLSL_CreateShaderProgram(
 		"2dflat",
 	// Vertex
-		"#version 150\n"
 		"uniform mat4 mtx_proj;\n"
 		"in vec4 i_vertex;\n"
 		"void main() {\n"
@@ -457,7 +442,6 @@ void GLSL_Init(void) {
 		"}\n"
 		,
 	// Fragment
-		"#version 150\n"
 		"uniform vec4 color;\n"
 		"void main() {\n"
 		"  gl_FragColor = color;\n"
@@ -490,7 +474,6 @@ void GLSL_Init(void) {
 	sprog_part = GLSL_CreateShaderProgram(
 		"part",
 	// Vertex
-		"#version 150\n"
 		"uniform mat4 mtx_proj;\n"
 		"uniform mat4 mtx_mv;\n"
 		"uniform vec3 ramptable[8+1+8+1+6+1];\n"
@@ -522,7 +505,6 @@ void GLSL_Init(void) {
 		"}\n"
 		,
 	// Fragment
-		"#version 150\n"
 		"uniform sampler2D tex_main;\n"
 		"in vec3 v_color;\n"
 		"in vec2 v_tc;\n"
@@ -647,13 +629,32 @@ void GLSL_EnsureShaderProgramLink(GLuint sprog, const char *name) {
 GLuint GLSL_CreateShaderProgram(const char *name, const char *v_code, const char *f_code) {
 	GLuint v_obj, f_obj;
 	GLuint prog;
+	const char *v_code_ptrs[2];
+	const char *f_code_ptrs[2];
+
+	v_code_ptrs[0] = (is_opengl_es ?
+		"#version 100\n"
+		"#define in attribute\n"
+		"#define out varying\n"
+		"precision highp float;\n"
+		"#line 1\n"
+	: "#version 150\n#line 1\n");
+	f_code_ptrs[0] = (is_opengl_es ?
+		"#version 100\n"
+		"#define in varying\n"
+		"#define texture texture2D\n"
+		"precision mediump float;\n"
+		"#line 1\n"
+	: "#version 150\n#line 1\n");
+	v_code_ptrs[1] = v_code;
+	f_code_ptrs[1] = f_code;
 
 	Sys_Printf("Loading shader program \"%s\"\n", name);
 
 	v_obj = glCreateShader(GL_VERTEX_SHADER);
 	f_obj = glCreateShader(GL_FRAGMENT_SHADER);
-	glShaderSource(v_obj, 1, &v_code, NULL);
-	glShaderSource(f_obj, 1, &f_code, NULL);
+	glShaderSource(v_obj, 2, v_code_ptrs, NULL);
+	glShaderSource(f_obj, 2, f_code_ptrs, NULL);
 	glCompileShader(v_obj);
 	GLSL_EnsureShaderCompile(v_obj, name, "vertex");
 	glCompileShader(f_obj);

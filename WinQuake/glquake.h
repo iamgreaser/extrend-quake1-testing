@@ -65,6 +65,8 @@ void GL_Upload8 (byte *data, int width, int height,  qboolean mipmap, qboolean a
 int GL_LoadTexture (char *identifier, int width, int height, byte *data, qboolean mipmap, qboolean alpha);
 int GL_FindTexture (char *identifier);
 
+extern qboolean is_opengl_es;
+
 typedef struct
 {
 	float	x, y, z;
@@ -185,7 +187,7 @@ extern	vec3_t	r_origin;
 extern	refdef_t	r_refdef;
 extern	mleaf_t		*r_viewleaf, *r_oldviewleaf;
 extern	texture_t	*r_notexture_mip;
-extern	int		d_lightstylevalue[256];	// 8.8 fraction of base light value
+extern	float		d_lightstylevalue_f[256];
 
 extern	qboolean	envmap;
 extern	int	particletexture;

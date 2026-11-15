@@ -40,8 +40,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 //include <X11/extensions/xf86dga.h>
 //include <X11/extensions/xf86vmode.h>
 
-// eventually this will be set to 0 once that's working
-#define GL_USE_COMPAT 1
+qboolean is_opengl_es = false;
 
 #define WARP_WIDTH              320
 #define WARP_HEIGHT             200
@@ -518,6 +517,9 @@ GL_Debug_Callback
 void GL_Debug_Callback(GLenum source, GLenum type, GLuint id, GLenum severity, GLsizei length, const GLchar* message, const void* userParam)
 {
 	Sys_Printf("GLDBG: %s\n", message);
+	if (type == GL_DEBUG_TYPE_ERROR) {
+		__builtin_trap();
+	}
 }
 
 
@@ -554,8 +556,6 @@ void GL_Init (void)
 	// Alpha testing is not supported in GL Core profiles, use blending or GLSL `discard;` instead
 	//glEnable(GL_ALPHA_TEST);
 	//glAlphaFunc(GL_GREATER, 0.666);
-
-	glPolygonMode (GL_FRONT_AND_BACK, GL_FILL);
 
 	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -649,6 +649,15 @@ void VID_Init(unsigned char *palette)
 			GLX_CONTEXT_DEBUG_BIT_ARB,
 		GLX_CONTEXT_PROFILE_MASK_ARB,
 			GLX_CONTEXT_CORE_PROFILE_BIT_ARB,
+		None
+	};
+	int ctx_attribs_gles[] = {
+		GLX_CONTEXT_MAJOR_VERSION_ARB, 2,
+		GLX_CONTEXT_MINOR_VERSION_ARB, 0,
+		GLX_CONTEXT_FLAGS_ARB,
+			GLX_CONTEXT_DEBUG_BIT_ARB,
+		GLX_CONTEXT_PROFILE_MASK_ARB,
+			GLX_CONTEXT_ES_PROFILE_BIT_EXT,
 		None
 	};
 	char	gldir[MAX_OSPATH];
@@ -809,7 +818,10 @@ void VID_Init(unsigned char *palette)
 
 	XFlush(dpy);
 
-	if (COM_CheckParm("-glcore") != 0) {
+	if (COM_CheckParm("-gles") != 0) {
+		is_opengl_es = true;
+		ctx = glXCreateContextAttribsARB(dpy, glxfbconfig[0], NULL, True, ctx_attribs_gles);
+	} else if (COM_CheckParm("-glcore") != 0) {
 		ctx = glXCreateContextAttribsARB(dpy, glxfbconfig[0], NULL, True, ctx_attribs_core);
 	} else {
 		ctx = glXCreateContextAttribsARB(dpy, glxfbconfig[0], NULL, True, ctx_attribs_compat);

@@ -304,22 +304,29 @@ void GLSL_Init(void) {
 		"uniform mat4 mtx_proj;\n"
 		"uniform mat4 mtx_mv;\n"
 		"uniform vec3 r_origin;\n"
+		"uniform float realtime;\n"
 		"in vec4 i_vertex;\n"
 		"out vec3 v_dir;\n"
+		"out vec2 v_distort;\n"
 		"void main() {\n"
-		"  v_dir = i_vertex.xyz - r_origin;\n"
-		"  v_dir.z *= 3.0; // flatten the sphere\n"
+		"  vec3 dir = i_vertex.xyz - r_origin;\n"
+		"  dir.z *= 3.0; // flatten the sphere\n"
+		"  v_distort = vec2(\n"
+		"    mod(realtime*8.0, 128.0),\n"
+		"    mod(realtime*16.0, 128.0));\n"
+		"  dir /= 8192.0; // prevent the sky from going into infinity when using 16-bit half-floats\n"
+		"  v_dir = dir;\n"
 		"  gl_Position = mtx_proj * mtx_mv * i_vertex;\n"
 		"}\n"
 		,
 	// Fragment
 		"uniform sampler2D tex_main[2];\n"
-		"uniform float realtime;\n"
 		"in vec3 v_dir;\n"
+		"in vec2 v_distort;\n"
 		"void main() {\n"
 		"  vec3 dir = 6.0*63.0*normalize(v_dir);\n"
-		"  vec2 tc_main0 = (vec2(mod(realtime*8.0, 128.0)) + dir.xy)/128.0;\n"
-		"  vec2 tc_main1 = (vec2(mod(realtime*16.0, 128.0)) + dir.xy)/128.0;\n"
+		"  vec2 tc_main0 = vec2(v_distort.x + dir.xy)/128.0;\n"
+		"  vec2 tc_main1 = vec2(v_distort.y + dir.xy)/128.0;\n"
 		"  vec4 t_main0 = texture(tex_main[0], tc_main0);\n"
 		"  vec4 t_main1 = texture(tex_main[1], tc_main1);\n"
 		"  gl_FragColor = mix(t_main0, t_main1, t_main1.a);\n"
@@ -638,14 +645,26 @@ GLuint GLSL_CreateShaderProgram(const char *name, const char *v_code, const char
 		"#define out varying\n"
 		"precision highp float;\n"
 		"#line 1\n"
-	: "#version 150\n#line 1\n");
+	:
+		"#version 150\n"
+		"#define highp\n"
+		"#define mediump\n"
+		"#define lowp\n"
+		"#line 1\n"
+	);
 	f_code_ptrs[0] = (is_opengl_es ?
 		"#version 100\n"
 		"#define in varying\n"
 		"#define texture texture2D\n"
 		"precision mediump float;\n"
 		"#line 1\n"
-	: "#version 150\n#line 1\n");
+	:
+		"#version 150\n"
+		"#define highp\n"
+		"#define mediump\n"
+		"#define lowp\n"
+		"#line 1\n"
+	);
 	v_code_ptrs[1] = v_code;
 	f_code_ptrs[1] = f_code;
 

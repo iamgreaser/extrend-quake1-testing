@@ -78,18 +78,37 @@ pub fn main(init: std.process.Init) !void {
     defer C.glDeleteShader(sprog_example_prog_v);
     const sprog_example_prog_f = try ensure_nonzero(C.glCreateShader(C.GL_FRAGMENT_SHADER), error.Failed, "could not create fragment shader");
     defer C.glDeleteShader(sprog_example_prog_f);
-    C.glShaderSource(sprog_example_prog_v, 1, &[_][*c]const u8{
-        \\#version 100
-        \\attribute highp vec4 i_vertex;
-        \\attribute highp vec4 i_color;
+    const va_tri_t = struct { i_vertex: [3]f32, i_color: [3]f32 };
+
+    const header_v, const header_f = result: {
+        comptime var header_v_build: []const u8 = "";
+        comptime var header_f_build: []const u8 = "";
+        inline for (
+            @typeInfo(va_tri_t).@"struct".field_names,
+            @typeInfo(va_tri_t).@"struct".field_types,
+        ) |fi_name, fi_type| {
+            const gl_type_str = switch (fi_type) {
+                f32 => "float",
+                [2]f32 => "vec2",
+                [3]f32 => "vec3",
+                [4]f32 => "vec4",
+                else => |ct_type| @compileError("unhandled output type " ++ @typeName(ct_type)),
+            };
+            header_v_build = header_v_build ++ "attribute highp " ++ gl_type_str ++ " " ++ fi_name ++ ";\n";
+            header_f_build = header_f_build ++ "";
+        }
+        break :result .{ header_v_build, header_f_build };
+    };
+    C.glShaderSource(sprog_example_prog_v, 2, &[_][*c]const u8{
+        ("#version 100\n" ++ header_v ++ "#line 1\n"),
         \\varying mediump vec4 v_color;
         \\void main() {
-        \\  gl_Position = i_vertex;
-        \\  v_color = i_color;
+        \\  gl_Position = vec4(i_vertex, 1.0);
+        \\  v_color = vec4(i_color, 1.0);
         \\}
     }, null);
-    C.glShaderSource(sprog_example_prog_f, 1, &[_][*c]const u8{
-        \\#version 100
+    C.glShaderSource(sprog_example_prog_f, 2, &[_][*c]const u8{
+        ("#version 100\n" ++ header_f ++ "#line 1\n"),
         \\varying mediump vec4 v_color;
         \\void main() {
         \\  gl_FragColor = v_color;
@@ -102,7 +121,7 @@ pub fn main(init: std.process.Init) !void {
     C.glLinkProgram(sprog_example);
 
     // Create VBO+VA
-    const va_tri = [_](struct { i_vertex: [3]f32, i_color: [3]f32 }){
+    const va_tri = [_]va_tri_t{
         .{ .i_vertex = .{ 0.0, 0.9, 0.5 }, .i_color = .{ 1.0, 0.0, 0.0 } },
         .{ .i_vertex = .{ 0.7, -0.5, 0.5 }, .i_color = .{ 0.0, 1.0, 0.0 } },
         .{ .i_vertex = .{ -0.7, -0.5, 0.5 }, .i_color = .{ 0.0, 0.0, 1.0 } },

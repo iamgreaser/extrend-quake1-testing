@@ -216,12 +216,9 @@ void R_DrawSequentialPoly (msurface_t *s)
 		glBindTexture(GL_TEXTURE_2D, alphaskytexture);
 		glActiveTexture(GL_TEXTURE0 + 0);
 		glBindTexture(GL_TEXTURE_2D, solidskytexture);
-		glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_DECAL);
 
 		Sys_Error("This shouldn't reach here, probably? (sky)");
 		//EmitSkyPolys (s);
-
-		glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
 		return;
 	}
 }
@@ -245,7 +242,6 @@ void R_DrawWaterSurfaces (void)
 	if (r_wateralpha.value < 1.0) {
 		glEnable (GL_BLEND);
 		glColor4f (1,1,1,r_wateralpha.value);
-		glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
 	}
 
 	if (!waterchain)
@@ -269,8 +265,6 @@ void R_DrawWaterSurfaces (void)
 	waterchain = NULL;
 
 	if (r_wateralpha.value < 1.0) {
-		glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
-
 		glColor4f (1,1,1,1);
 		glDisable (GL_BLEND);
 	}

@@ -245,14 +245,12 @@ void R_DrawSkyChain (msurface_t *s)
 	glActiveTexture(GL_TEXTURE0 + 1);
 	glBindTexture(GL_TEXTURE_2D, alphaskytexture);
 	glEnable(GL_TEXTURE_2D);
-	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_DECAL);
 	glActiveTexture(GL_TEXTURE0 + 0);
 	glBindTexture(GL_TEXTURE_2D, solidskytexture);
 
 	glDrawArrays(GL_TRIANGLES, 0, totalverts);
 
 	glActiveTexture(GL_TEXTURE0 + 1);
-	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
 	glDisable(GL_TEXTURE_2D);
 	glActiveTexture(GL_TEXTURE0 + 0);
 

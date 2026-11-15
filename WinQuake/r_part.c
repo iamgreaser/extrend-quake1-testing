@@ -767,12 +767,10 @@ void R_DrawParticles (void)
 	glUniform1f(sprog_part_uniforms.realtime, cl.time);
 	glBindTexture(GL_TEXTURE_2D, particletexture);
 	glEnable (GL_BLEND);
-	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
 
 	glDrawArrays(GL_TRIANGLES, 0, r_numparticles*3);
 
 	glDisable (GL_BLEND);
-	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
 	GLSL_DefaultShader();
 	glBindVertexArray(0);
 }

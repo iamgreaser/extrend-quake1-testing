@@ -117,6 +117,7 @@ static char end2[] =
 #endif
 void Sys_Quit (void)
 {
+	Sys_Printf("GL error status on exit (GLDBG): %d\n", glGetError());
 	Host_Shutdown();
     fcntl (0, F_SETFL, fcntl (0, F_GETFL, 0) & ~FNDELAY);
 #if 0

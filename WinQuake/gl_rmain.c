@@ -82,7 +82,6 @@ cvar_t	r_drawviewmodel = {"r_drawviewmodel","1"};
 cvar_t	r_speeds = {"r_speeds","0"};
 cvar_t	r_fullbright = {"r_fullbright","0"};
 cvar_t	r_lightmap = {"r_lightmap","0"};
-cvar_t	r_wateralpha = {"r_wateralpha","1"};
 cvar_t	r_novis = {"r_novis","0"};
 
 cvar_t	gl_finish = {"gl_finish","0"};
@@ -263,8 +262,6 @@ void R_DrawSpriteModel (entity_t *e)
 		up = vup;
 		right = vright;
 	}
-
-	glColor3f (1,1,1);
 
 	glEnable (GL_BLEND);
 

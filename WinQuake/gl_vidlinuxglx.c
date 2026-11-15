@@ -99,9 +99,6 @@ const char *gl_renderer;
 const char *gl_version;
 const char *gl_extensions;
 
-void (*qglColorTableEXT) (int, int, int, int, int, const void*);
-void (*qgl3DfxSetPaletteEXT) (GLuint *);
-
 static float vid_gamma = 1.0;
 
 /*-----------------------------------------------------------------------*/

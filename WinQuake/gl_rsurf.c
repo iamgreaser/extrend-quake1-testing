@@ -239,11 +239,6 @@ void R_DrawWaterSurfaces (void)
 	// go back to the world matrix
 	//
 
-	if (r_wateralpha.value < 1.0) {
-		glEnable (GL_BLEND);
-		glColor4f (1,1,1,r_wateralpha.value);
-	}
-
 	if (!waterchain)
 		return;
 
@@ -263,12 +258,6 @@ void R_DrawWaterSurfaces (void)
 	}
 	
 	waterchain = NULL;
-
-	if (r_wateralpha.value < 1.0) {
-		glColor4f (1,1,1,1);
-		glDisable (GL_BLEND);
-	}
-
 }
 
 
@@ -324,8 +313,6 @@ void R_DrawBrushModel (entity_t *e)
 
 	if (R_CullBox (mins, maxs))
 		return;
-
-	glColor3f (1,1,1);
 
 	VectorSubtract (r_refdef.vieworg, e->origin, modelorg);
 	if (rotated)
@@ -536,8 +523,6 @@ void R_DrawWorld (void)
 	VectorCopy (r_refdef.vieworg, modelorg);
 
 	currententity = &ent;
-
-	glColor3f (1,1,1);
 
 	R_RecursiveWorldNode (cl.worldmodel->nodes);
 

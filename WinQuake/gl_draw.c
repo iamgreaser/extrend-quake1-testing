@@ -558,8 +558,6 @@ void Draw_AlphaPic (int x, int y, qpic_t *pic, float alpha)
 	GLSL_DefaultShader();
 	glBindVertexArray(0);
 
-	glColor4f (1,1,1,1);
-
 	glDisable (GL_BLEND);
 }
 
@@ -581,8 +579,6 @@ void Draw_Pic (int x, int y, qpic_t *pic)
 	gl = (glpic_t *)pic->data;
 
 	glEnable(GL_BLEND);
-
-	glColor4f (1,1,1,1);
 
 	glBindTexture(GL_TEXTURE_2D, gl->texnum);
 
@@ -670,8 +666,6 @@ void Draw_TransPicTranslate (int x, int y, qpic_t *pic, byte *translation)
 	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
-	glColor3f (1,1,1);
-
 	glBindVertexArray(vao_2dtex);
 
 	glBindTexture(GL_TEXTURE_2D, translate_texture);
@@ -721,7 +715,6 @@ refresh window.
 */
 void Draw_TileClear (int x, int y, int w, int h)
 {
-	glColor3f (1,1,1);
 	glBindTexture(GL_TEXTURE_2D, *(int *)draw_backtile->data);
 
 	glBindVertexArray(vao_2dtex);
@@ -812,8 +805,6 @@ void Draw_FadeScreen (void)
 
 	glDisable (GL_BLEND);
 
-	glColor4f (1,1,1,1);
-
 	Sbar_Changed();
 }
 
@@ -888,8 +879,6 @@ void GL_Set2D (void)
 	glDisable (GL_DEPTH_TEST);
 	glDisable (GL_CULL_FACE);
 	glDisable (GL_BLEND);
-
-	glColor4f (1,1,1,1);
 }
 
 //====================================================================

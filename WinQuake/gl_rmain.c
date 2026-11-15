@@ -105,10 +105,15 @@ Wrapper for OpenGL ES compatibility.
 
 void R_DepthRange (float dmin, float dmax)
 {
+	static PFNGLDEPTHRANGEFPROC glDepthRangef_but_not_fucked = NULL;
 	if (is_opengl_es) {
-		// FIXME: Needs to be glDepthRangef() in GLES, but the current GLAD loader lacks it! --GM
+		// FIXME: Needs to be glDepthRangef() in GLES, but the current GLAD loader lacks it! ... except in non-GLES contexts. --GM
+		if (glDepthRangef_but_not_fucked == NULL) {
+			glDepthRangef_but_not_fucked = (void *)glXGetProcAddress("glDepthRangef");
+		}
+		glDepthRangef_but_not_fucked(gldepthmin, gldepthmax);
 	} else {
-		glDepthRange (gldepthmin, gldepthmax);
+		glDepthRangef(gldepthmin, gldepthmax);
 	}
 }
 

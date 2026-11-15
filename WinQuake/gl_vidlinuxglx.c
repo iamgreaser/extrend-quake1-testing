@@ -509,6 +509,18 @@ void	VID_SetPalette (unsigned char *palette)
 	d_8to24table[255] &= 0xffffff;	// 255 is transparent
 }
 
+
+/*
+===============
+GL_Debug_Callback
+===============
+*/
+void GL_Debug_Callback(GLenum source, GLenum type, GLuint id, GLenum severity, GLsizei length, const GLchar* message, const void* userParam)
+{
+	Sys_Printf("GLDBG: %s\n", message);
+}
+
+
 /*
 ===============
 GL_Init
@@ -531,6 +543,8 @@ void GL_Init (void)
 	gl_extensions = glGetString (GL_EXTENSIONS);
 	//Con_Printf ("GL_EXTENSIONS: %s\n", gl_extensions);
 	Con_Printf ("GL_EXTENSIONS: not showing this, because it's too large for the engine to print\n");
+
+	glDebugMessageCallback(GL_Debug_Callback, NULL);
 
 //	Con_Printf ("%s %s\n", gl_renderer, gl_version);
 
@@ -622,7 +636,8 @@ void VID_Init(unsigned char *palette)
 	int ctx_attribs_compat[] = {
 		GLX_CONTEXT_MAJOR_VERSION_ARB, 3,
 		GLX_CONTEXT_MINOR_VERSION_ARB, 2,
-		GLX_CONTEXT_FLAGS_ARB, 0,
+		GLX_CONTEXT_FLAGS_ARB,
+			GLX_CONTEXT_DEBUG_BIT_ARB,
 		GLX_CONTEXT_PROFILE_MASK_ARB,
 			GLX_CONTEXT_COMPATIBILITY_PROFILE_BIT_ARB,
 		None
@@ -630,7 +645,8 @@ void VID_Init(unsigned char *palette)
 	int ctx_attribs_core[] = {
 		GLX_CONTEXT_MAJOR_VERSION_ARB, 3,
 		GLX_CONTEXT_MINOR_VERSION_ARB, 2,
-		GLX_CONTEXT_FLAGS_ARB, 0,
+		GLX_CONTEXT_FLAGS_ARB,
+			GLX_CONTEXT_DEBUG_BIT_ARB,
 		GLX_CONTEXT_PROFILE_MASK_ARB,
 			GLX_CONTEXT_CORE_PROFILE_BIT_ARB,
 		None

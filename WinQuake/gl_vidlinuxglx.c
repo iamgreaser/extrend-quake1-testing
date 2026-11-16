@@ -585,11 +585,13 @@ void GL_BeginRendering (int *x, int *y, int *width, int *height)
 //		Sys_Error ("wglMakeCurrent failed");
 
 //	glViewport (*x, *y, *width, *height);
+	xtr_frame_start(&base_xtr);
 }
 
 
 void GL_EndRendering (void)
 {
+	xtr_frame_end(&base_xtr);
 	glFlush();
 	glXSwapBuffers(dpy, win);
 }

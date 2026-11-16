@@ -26,7 +26,7 @@ pub fn init() !void {
                             // NOTE: SDL_GL_GetProcAddress() seems to load a dummy pointer on failure, so this cannot fail?
                             const ptr = try helpers.ensure_nonnull(
                                 log,
-                                @as(?*const ti.child, @ptrCast(C.SDL_GL_GetProcAddress(used_decl_name))),
+                                @as(?*const ti.child, @ptrCast(C.SDL_GL_GetProcAddress("gl" ++ used_decl_name))),
                                 error.Failed,
                                 "could not load function \"{s}\"",
                                 .{decl_name},
@@ -164,3 +164,48 @@ pub var UniformMatrix3fv: *const fn (GLint, GLsizei, GLboolean, [*]const GLfloat
 pub var UniformMatrix4fv: *const fn (GLint, GLsizei, GLboolean, [*]const GLfloat) callconv(.c) void = undefined;
 
 pub var ValidateProgram: *const fn (GLuint) callconv(.c) void = undefined;
+
+//
+// GLES20: 3.4 Line Segments
+//
+
+pub var LineWidth: *const fn (GLfloat) callconv(.c) void = undefined;
+
+//
+// GLES20: 3.5 Polygons
+//
+
+pub var FrontFace: *const fn (GLenum) callconv(.c) void = undefined;
+pub var CullFace: *const fn (GLenum) callconv(.c) void = undefined;
+pub var PolygonOffset: *const fn (GLfloat, GLfloat) callconv(.c) void = undefined;
+
+//
+// GLES20: 3.6 Pixel Rectangles
+//
+
+pub var PixelStorei: *const fn (GLenum, GLint) callconv(.c) void = undefined;
+
+//
+// GLES20: 3.7 Texturing
+//
+
+pub var ActiveTexture: *const fn (GLenum) callconv(.c) void = undefined;
+
+pub var TexImage2D: *const fn (GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, ?*const anyopaque) callconv(.c) void = undefined;
+pub var CopyTexImage2D: *const fn (GLenum, GLint, GLenum, GLint, GLint, GLsizei, GLsizei, GLint) callconv(.c) void = undefined;
+pub var TexSubImage2D: *const fn (GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, ?*const anyopaque) callconv(.c) void = undefined;
+pub var CopyTexSubImage2D: *const fn (GLenum, GLint, GLint, GLint, GLint, GLint, GLsizei, GLsizei) callconv(.c) void = undefined;
+
+pub var CompressedTexImage2D: *const fn (GLenum, GLint, GLenum, GLsizei, GLsizei, GLint, GLsizei, ?*const anyopaque) callconv(.c) void = undefined;
+pub var CompressedTexSubImage2D: *const fn (GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLsizei, ?*const anyopaque) callconv(.c) void = undefined;
+
+pub var TexParameteri: *const fn (GLenum, GLenum, GLint) callconv(.c) void = undefined;
+pub var TexParameterf: *const fn (GLenum, GLenum, GLfloat) callconv(.c) void = undefined;
+pub var TexParameteriv: *const fn (GLenum, GLenum, [*]const GLint) callconv(.c) void = undefined;
+pub var TexParameterfv: *const fn (GLenum, GLenum, [*]const GLfloat) callconv(.c) void = undefined;
+
+pub var GenerateMipmap: *const fn (GLenum) callconv(.c) void = undefined;
+
+pub var BindTexture: *const fn (GLenum, GLuint) callconv(.c) void = undefined;
+pub var GenTextures: *const fn (GLsizei, [*]GLuint) callconv(.c) void = undefined;
+pub var DeleteTextures: *const fn (GLsizei, [*]const GLuint) callconv(.c) void = undefined; // TODO: Confirm that this is actually treated as const, despite not being declared as such

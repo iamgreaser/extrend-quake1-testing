@@ -446,7 +446,7 @@ void VID_Shutdown(void)
 		//	XF86VidModeSwitchToMode(dpy, scrnum, vidmodes[0]);
 		XCloseDisplay(dpy);
 	}
-	xtr_close(&base_xtr);
+	xtr_connection_close(&base_xtr);
 	vidmode_active = false;
 	dpy = NULL;
 	win = 0;
@@ -714,7 +714,7 @@ void VID_Init(unsigned char *palette)
 	if (vid.conheight < 200)
 		vid.conheight = 200;
 
-	if (xtr_open(&base_xtr) != XTR_OK) {
+	if (xtr_connection_open(&base_xtr) != XTR_OK) {
 		fprintf(stderr, "Error couldn't open external renderer\n");
 		exit(1);
 	}

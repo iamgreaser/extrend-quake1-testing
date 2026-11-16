@@ -14,7 +14,7 @@ pub fn main(init: std.process.Init) !void {
     // This is appropriate for anything that lives as long as the process.
     //const arena: std.mem.Allocator = init.arena.allocator();
 
-    _ = &init;
+    const io = init.io;
 
     _ = try ensure_nonzero(C.SDL_Init(C.SDL_INIT_VIDEO | C.SDL_INIT_EVENTS), error.Failed, "could not initialise SDL");
     defer _ = C.SDL_Quit();
@@ -148,6 +148,17 @@ pub fn main(init: std.process.Init) !void {
     C.glBufferData(C.GL_ARRAY_BUFFER, @sizeOf(@TypeOf(va_tri)), &va_tri, C.GL_STATIC_DRAW);
     C.glBindBuffer(C.GL_ARRAY_BUFFER, 0);
 
+    // Load input data filename
+    const input_data_fname = "../protodump.binlog";
+    //log.info("cwd \"{s}\"", .{try Io.Dir.cwd().realPathFileAlloc(io, ".", init.arena.allocator())});
+    log.info("Loading \"{s}\"", .{input_data_fname});
+    const input_file = try Io.Dir.cwd().openFile(io, input_data_fname, .{
+        .mode = .read_only,
+        .allow_directory = false,
+    });
+    defer input_file.close(io);
+
+    // Start!
     log.info("Ready!", .{});
 
     for (0..30) |_| {

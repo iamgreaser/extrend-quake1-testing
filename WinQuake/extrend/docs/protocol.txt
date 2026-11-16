@@ -31,9 +31,9 @@ Number types are denoted similar to Zig. Here's what they are!
 - qvec4le: 4-element quaternion, stored as vec4le
 - ivec2le/ivec3le/ivec4le: Vector of i32le
 - uvec2le/uvec3le/uvec4le: Vector of u32le
-- mat2le: 2x2 matrix of f32le, stored as [2][2]f32le, where each [2]f32le denotes a (TODO: row? column? We will match OpenGL here)
-- mat3le: 3x3 matrix of f32le, stored as [3][3]f32le, where each [3]f32le denotes a (TODO: row? column? We will match OpenGL here)
-- mat4le: 4x4 matrix of f32le, stored as [4][4]f32le, where each [4]f32le denotes a (TODO: row? column? We will match OpenGL here)
+- mat2le: 2x2 matrix of f32le, stored as [2][2]f32le, or 2 vec2 columns as [2]vec2.
+- mat3le: 3x3 matrix of f32le, stored as [3][3]f32le, or 3 vec3 columns as [3]vec3.
+- mat4le: 4x4 matrix of f32le, stored as [4][4]f32le, or 4 vec4 columns as [4]vec4.
 
 NOTE: Normalised signed integers have not been defined yet, assuming they ever will be. This is because certain versions of OpenGL differ as to how they should be mapped. Earlier versions do not have a mapping for 0.0. Later versions do have one.
 
@@ -77,13 +77,13 @@ typegroup 01: Frame Control
 
 `(typegroup, subtype)` list:
 
-- 01 01: Current full time
+- 01 01: Current time
 - 01 02: Frame start
 - 01 03: Frame end
 
 Packets:
 
-01 01: Current full time:
+01 01: Current time:
     i64le time_usec,
 
 Indicates the current full time for synchronisation.
@@ -127,6 +127,7 @@ Packets:
 02 01: Set camera:
     u16le camera_idx,
     mat4 view_matrix,
+    mat4 projection_matrix,
 
 Sets the view matrix for the given camera.
 

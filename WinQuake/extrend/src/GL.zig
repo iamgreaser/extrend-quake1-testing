@@ -1,0 +1,166 @@
+// GLES 2.0 extension loader and wrapper.
+
+const std = @import("std");
+const Io = std.Io;
+const log = std.log.scoped(.GL);
+
+const C = @import("C");
+
+const helpers = @import("helpers.zig");
+
+//
+// Loader for everything
+//
+
+pub fn init() !void {
+    // Auto-fill function pointers
+    inline for (
+        @typeInfo(@This()).@"struct".decl_names,
+    ) |decl_name| {
+        switch (@typeInfo(@TypeOf(@field(@This(), decl_name)))) {
+            .pointer => |ti| {
+                if (ti.size == .one) {
+                    switch (@typeInfo(ti.child)) {
+                        .@"fn" => {
+                            const used_decl_name = if (decl_name[0] == '_') decl_name[1..] else decl_name;
+                            // NOTE: SDL_GL_GetProcAddress() seems to load a dummy pointer on failure, so this cannot fail?
+                            const ptr = try helpers.ensure_nonnull(
+                                log,
+                                @as(?*const ti.child, @ptrCast(C.SDL_GL_GetProcAddress(used_decl_name))),
+                                error.Failed,
+                                "could not load function \"{s}\"",
+                                .{decl_name},
+                            );
+                            //log.debug("name {s} ptr {*}", .{ decl_name, ptr });
+                            @field(@This(), decl_name) = @ptrCast(ptr);
+                        },
+                        else => {}, // Don't care
+                    }
+                }
+            },
+            else => {}, // Don't care
+        }
+    }
+}
+
+//
+// Types
+//
+pub const GLboolean = C.GLboolean;
+pub const GLbyte = C.GLbyte;
+pub const GLubyte = C.GLubyte;
+pub const GLchar = C.GLchar;
+pub const GLshort = C.GLshort;
+pub const GLushort = C.GLushort;
+pub const GLint = C.GLint;
+pub const GLuint = C.GLuint;
+pub const GLsizei = C.GLsizei;
+
+pub const GLintptr = C.GLintptr;
+pub const GLsizeiptr = C.GLsizeiptr;
+
+pub const GLfixed = C.GLfixed;
+
+pub const GLenum = C.GLenum;
+pub const GLbitfield = C.GLbitfield;
+
+pub const GLfloat = C.GLfloat;
+pub const GLclampf = C.GLclampf;
+
+//
+// GLES20: 2.5 GL Errors
+//
+
+pub var GetError: *const fn () callconv(.c) GLenum = undefined;
+
+//
+// GLES20: 2.7 Current Vertex State
+//
+
+pub var VertexAttrib1f: *const fn (GLuint, GLfloat) callconv(.c) void = undefined;
+pub var VertexAttrib2f: *const fn (GLuint, GLfloat, GLfloat) callconv(.c) void = undefined;
+pub var VertexAttrib3f: *const fn (GLuint, GLfloat, GLfloat, GLfloat) callconv(.c) void = undefined;
+pub var VertexAttrib4f: *const fn (GLuint, GLfloat, GLfloat, GLfloat, GLfloat) callconv(.c) void = undefined;
+pub var VertexAttrib1fv: *const fn (GLuint, [*]const GLfloat) callconv(.c) void = undefined;
+pub var VertexAttrib2fv: *const fn (GLuint, [*]const GLfloat) callconv(.c) void = undefined;
+pub var VertexAttrib3fv: *const fn (GLuint, [*]const GLfloat) callconv(.c) void = undefined;
+pub var VertexAttrib4fv: *const fn (GLuint, [*]const GLfloat) callconv(.c) void = undefined;
+
+//
+// GLES20: 2.8 Vertex Arrays
+//
+
+pub var VertexAttribPointer: *const fn (GLuint, GLint, GLenum, GLboolean, GLsizei, *allowzero const anyopaque) callconv(.c) void = undefined;
+
+pub var EnableVertexAttribArray: *const fn (GLuint) callconv(.c) void = undefined;
+pub var DisableVertexAttribArray: *const fn (GLuint) callconv(.c) void = undefined;
+
+pub var DrawArrays: *const fn (GLenum, GLint, GLsizei) callconv(.c) void = undefined;
+pub var DrawElements: *const fn (GLenum, GLsizei, GLenum, *allowzero const anyopaque) callconv(.c) void = undefined;
+
+//
+// GLES20: 2.9 Buffer Objects
+//
+
+pub var BindBuffer: *const fn (GLenum, GLuint) callconv(.c) void = undefined;
+
+pub var DeleteBuffers: *const fn (GLenum, [*]const GLuint) callconv(.c) void = undefined;
+pub fn DeleteBuffer(buffer: GLuint) void {
+    DeleteBuffers(1, &.{buffer});
+}
+pub var GenBuffers: *const fn (GLenum, [*]GLuint) callconv(.c) void = undefined;
+pub fn GenBuffer() GLuint {
+    var result = [1]GLuint{0};
+    GenBuffers(1, &result);
+    return result[0];
+}
+
+pub var BufferData: *const fn (GLenum, GLsizeiptr, ?*const anyopaque, GLenum) callconv(.c) void = undefined;
+pub var BufferSubData: *const fn (GLenum, GLintptr, GLsizeiptr, *const anyopaque) callconv(.c) void = undefined;
+
+//
+// GLES20: 2.10 Vertex Shaders
+//
+
+pub var CreateShader: *const fn (GLenum) callconv(.c) GLuint = undefined;
+pub var ShaderSource: *const fn (GLuint, GLsizei, [*]const [*:0]const GLchar, ?*const GLint) callconv(.c) void = undefined;
+pub var CompileShader: *const fn (GLuint) callconv(.c) void = undefined;
+pub var ReleaseShaderCompiler: *const fn () callconv(.c) void = undefined;
+pub var DeleteShader: *const fn (GLuint) callconv(.c) void = undefined;
+// not bothering with ShaderBinary for now
+
+pub var CreateProgram: *const fn () callconv(.c) GLuint = undefined;
+pub var AttachShader: *const fn (GLuint, GLuint) callconv(.c) void = undefined;
+pub var DetachShader: *const fn (GLuint, GLuint) callconv(.c) void = undefined;
+pub var LinkProgram: *const fn (GLuint) callconv(.c) void = undefined;
+pub var UseProgram: *const fn (GLuint) callconv(.c) void = undefined;
+pub var DeleteProgram: *const fn (GLuint) callconv(.c) void = undefined;
+
+// TODO: GetActiveAttrib
+pub var GetAttribLocation: *const fn (GLint, [*:0]const GLchar) callconv(.c) GLint = undefined;
+pub var BindAttribLocation: *const fn (GLint, GLuint, [*:0]const GLchar) callconv(.c) void = undefined;
+
+pub var GetUniformLocation: *const fn (GLint, [*:0]const GLchar) callconv(.c) GLint = undefined;
+// TODO: GetActiveUniform
+
+pub var Uniform1f: *const fn (GLint, GLfloat) callconv(.c) void = undefined;
+pub var Uniform2f: *const fn (GLint, GLfloat, GLfloat) callconv(.c) void = undefined;
+pub var Uniform3f: *const fn (GLint, GLfloat, GLfloat, GLfloat) callconv(.c) void = undefined;
+pub var Uniform4f: *const fn (GLint, GLfloat, GLfloat, GLfloat, GLfloat) callconv(.c) void = undefined;
+pub var Uniform1i: *const fn (GLint, GLint) callconv(.c) void = undefined;
+pub var Uniform2i: *const fn (GLint, GLint, GLint) callconv(.c) void = undefined;
+pub var Uniform3i: *const fn (GLint, GLint, GLint, GLint) callconv(.c) void = undefined;
+pub var Uniform4i: *const fn (GLint, GLint, GLint, GLint, GLint) callconv(.c) void = undefined;
+pub var Uniform1fv: *const fn (GLint, GLsizei, [*]const GLfloat) callconv(.c) void = undefined;
+pub var Uniform2fv: *const fn (GLint, GLsizei, [*]const GLfloat) callconv(.c) void = undefined;
+pub var Uniform3fv: *const fn (GLint, GLsizei, [*]const GLfloat) callconv(.c) void = undefined;
+pub var Uniform4fv: *const fn (GLint, GLsizei, [*]const GLfloat) callconv(.c) void = undefined;
+pub var Uniform1iv: *const fn (GLint, GLsizei, [*]const GLint) callconv(.c) void = undefined;
+pub var Uniform2iv: *const fn (GLint, GLsizei, [*]const GLint) callconv(.c) void = undefined;
+pub var Uniform3iv: *const fn (GLint, GLsizei, [*]const GLint) callconv(.c) void = undefined;
+pub var Uniform4iv: *const fn (GLint, GLsizei, [*]const GLint) callconv(.c) void = undefined;
+pub var UniformMatrix2fv: *const fn (GLint, GLsizei, GLboolean, [*]const GLfloat) callconv(.c) void = undefined;
+pub var UniformMatrix3fv: *const fn (GLint, GLsizei, GLboolean, [*]const GLfloat) callconv(.c) void = undefined;
+pub var UniformMatrix4fv: *const fn (GLint, GLsizei, GLboolean, [*]const GLfloat) callconv(.c) void = undefined;
+
+pub var ValidateProgram: *const fn (GLuint) callconv(.c) void = undefined;

@@ -5,6 +5,9 @@ const log = std.log.scoped(.main);
 const extrend = @import("extrend");
 const C = @import("C");
 
+const helpers = @import("helpers.zig");
+const GL = @import("GL.zig");
+
 var sdlwnd: ?*C.SDL_Window = null;
 var glctx: C.SDL_GLContext = null;
 const screen_w = 1024;
@@ -16,15 +19,15 @@ pub fn main(init: std.process.Init) !void {
 
     const io = init.io;
 
-    _ = try ensure_nonzero(C.SDL_Init(C.SDL_INIT_VIDEO | C.SDL_INIT_EVENTS), error.Failed, "could not initialise SDL");
+    _ = try helpers.ensure_nonzero(log, C.SDL_Init(C.SDL_INIT_VIDEO | C.SDL_INIT_EVENTS), error.Failed, "could not initialise SDL", .{});
     defer _ = C.SDL_Quit();
 
-    sdlwnd = try ensure_nonnull(C.SDL_CreateWindow(
+    sdlwnd = try helpers.ensure_nonnull(log, C.SDL_CreateWindow(
         "external renderer",
         screen_w,
         screen_h,
         C.SDL_WINDOW_OPENGL,
-    ), error.Failed, "could not create a window");
+    ), error.Failed, "could not create a window", .{});
     defer ({
         C.SDL_DestroyWindow(sdlwnd);
         sdlwnd = null;
@@ -46,25 +49,30 @@ pub fn main(init: std.process.Init) !void {
             .CONTEXT_MINOR_VERSION = 0,
         };
         inline for (@typeInfo(@TypeOf(ctx_attrs)).@"struct".field_names) |fi_name| {
-            _ = try ensure_nonzero(
+            _ = try helpers.ensure_nonzero(
+                log,
                 C.SDL_GL_SetAttribute(@field(C, "SDL_GL_" ++ fi_name), @field(ctx_attrs, fi_name)),
                 error.Failed,
-                "could not set OpenGL attribute \"" ++ fi_name ++ "\"",
+                "could not set OpenGL attribute \"{s}\"",
+                .{fi_name},
             );
         }
     }
-    glctx = try ensure_nonnull(C.SDL_GL_CreateContext(sdlwnd), error.Failed, "could not create an OpenGL context");
+    glctx = try helpers.ensure_nonnull(log, C.SDL_GL_CreateContext(sdlwnd), error.Failed, "could not create an OpenGL context", .{});
     defer ({
         _ = C.SDL_GL_DestroyContext(glctx);
         glctx = null;
     });
 
-    _ = try ensure_nonzero(C.SDL_GL_MakeCurrent(sdlwnd, glctx), error.Failed, "could not use OpenGL context");
+    _ = try helpers.ensure_nonzero(log, C.SDL_GL_MakeCurrent(sdlwnd, glctx), error.Failed, "could not use OpenGL context", .{});
     defer ({
         _ = C.SDL_GL_MakeCurrent(sdlwnd, null);
     });
 
-    const glad_version = try ensure_nonzero(C.gladLoadGL(C.SDL_GL_GetProcAddress), error.Failed, "could not prepare the GLAD OpenGL extension loader");
+    // Load function pointers
+    try GL.init();
+
+    const glad_version = try helpers.ensure_nonzero(log, C.gladLoadGL(C.SDL_GL_GetProcAddress), error.Failed, "could not prepare the GLAD OpenGL extension loader", .{});
     log.info("GLAD reported version {d}", .{glad_version});
     // Fix up some breakage with GLAD not detecting stuff for GLES
     inline for (&.{
@@ -75,7 +83,13 @@ pub fn main(init: std.process.Init) !void {
         "glShaderBinary",
     }) |name| {
         if (@field(C, "glad_" ++ name) == null) {
-            @field(C, "glad_" ++ name) = @ptrCast(try ensure_nonnull(C.SDL_GL_GetProcAddress(name), error.Failed, "could not load the required GLES2 extension functions that GLAD forgot about (specifically \"" ++ name ++ "\")"));
+            @field(C, "glad_" ++ name) = @ptrCast(try helpers.ensure_nonnull(
+                log,
+                C.SDL_GL_GetProcAddress(name),
+                error.Failed,
+                "could not load the required GLES2 extension functions that GLAD forgot about (specifically \"{s}\")",
+                .{name},
+            ));
         }
     }
 
@@ -84,12 +98,12 @@ pub fn main(init: std.process.Init) !void {
     log.info("Debug hook prepared", .{});
 
     // Create shader
-    const sprog_example: C.GLuint = @truncate(try ensure_nonzero(C.glCreateProgram(), error.Failed, "could not create shader program"));
-    defer C.glDeleteProgram(sprog_example);
-    const sprog_example_prog_v = try ensure_nonzero(C.glCreateShader(C.GL_VERTEX_SHADER), error.Failed, "could not create vertex shader");
-    defer C.glDeleteShader(sprog_example_prog_v);
-    const sprog_example_prog_f = try ensure_nonzero(C.glCreateShader(C.GL_FRAGMENT_SHADER), error.Failed, "could not create fragment shader");
-    defer C.glDeleteShader(sprog_example_prog_f);
+    const sprog_example: GL.GLuint = @truncate(try helpers.ensure_nonzero(log, GL.CreateProgram(), error.Failed, "could not create shader program", .{}));
+    defer GL.DeleteProgram(sprog_example);
+    const sprog_example_prog_v = try helpers.ensure_nonzero(log, GL.CreateShader(C.GL_VERTEX_SHADER), error.Failed, "could not create vertex shader", .{});
+    defer GL.DeleteShader(sprog_example_prog_v);
+    const sprog_example_prog_f = try helpers.ensure_nonzero(log, GL.CreateShader(C.GL_FRAGMENT_SHADER), error.Failed, "could not create fragment shader", .{});
+    defer GL.DeleteShader(sprog_example_prog_f);
     const va_tri_t = struct { i_vertex: [3]f32, i_color: [3]f32 };
 
     const header_v, const header_f = result: {
@@ -111,7 +125,7 @@ pub fn main(init: std.process.Init) !void {
         }
         break :result .{ header_v_build, header_f_build };
     };
-    C.glShaderSource(sprog_example_prog_v, 2, &[_][*c]const u8{
+    GL.ShaderSource(sprog_example_prog_v, 2, &[_][*:0]const u8{
         ("#version 100\n" ++ header_v ++ "#line 1\n"),
         \\varying mediump vec4 v_color;
         \\void main() {
@@ -119,18 +133,18 @@ pub fn main(init: std.process.Init) !void {
         \\  v_color = vec4(i_color, 1.0);
         \\}
     }, null);
-    C.glShaderSource(sprog_example_prog_f, 2, &[_][*c]const u8{
+    GL.ShaderSource(sprog_example_prog_f, 2, &[_][*:0]const u8{
         ("#version 100\n" ++ header_f ++ "#line 1\n"),
         \\varying mediump vec4 v_color;
         \\void main() {
         \\  gl_FragColor = v_color;
         \\}
     }, null);
-    C.glCompileShader(sprog_example_prog_v);
-    C.glCompileShader(sprog_example_prog_f);
-    C.glAttachShader(sprog_example, sprog_example_prog_v);
-    C.glAttachShader(sprog_example, sprog_example_prog_f);
-    C.glLinkProgram(sprog_example);
+    GL.CompileShader(sprog_example_prog_v);
+    GL.CompileShader(sprog_example_prog_f);
+    GL.AttachShader(sprog_example, sprog_example_prog_v);
+    GL.AttachShader(sprog_example, sprog_example_prog_f);
+    GL.LinkProgram(sprog_example);
 
     // Create VBO+VA
     const va_tri = [_]va_tri_t{
@@ -138,15 +152,14 @@ pub fn main(init: std.process.Init) !void {
         .{ .i_vertex = .{ 0.7, -0.5, 0.5 }, .i_color = .{ 0.0, 1.0, 0.0 } },
         .{ .i_vertex = .{ -0.7, -0.5, 0.5 }, .i_color = .{ 0.0, 0.0, 1.0 } },
     };
-    var vbo_tri: C.GLuint = 0;
-    C.glGenBuffers(1, &vbo_tri);
+    var vbo_tri: GL.GLuint = GL.GenBuffer();
     defer ({
-        C.glDeleteBuffers(1, &vbo_tri);
+        GL.DeleteBuffer(vbo_tri);
         vbo_tri = 0;
     });
-    C.glBindBuffer(C.GL_ARRAY_BUFFER, vbo_tri);
-    C.glBufferData(C.GL_ARRAY_BUFFER, @sizeOf(@TypeOf(va_tri)), &va_tri, C.GL_STATIC_DRAW);
-    C.glBindBuffer(C.GL_ARRAY_BUFFER, 0);
+    GL.BindBuffer(C.GL_ARRAY_BUFFER, vbo_tri);
+    GL.BufferData(C.GL_ARRAY_BUFFER, @sizeOf(@TypeOf(va_tri)), &va_tri, C.GL_STATIC_DRAW);
+    GL.BindBuffer(C.GL_ARRAY_BUFFER, 0);
 
     // Load input data filename
     const input_data_fname = "../protodump.binlog";
@@ -171,16 +184,16 @@ pub fn main(init: std.process.Init) !void {
         // Render
         // GLES 2.0 doesn't have VAOs, so we need to do this every time.
         {
-            C.glUseProgram(sprog_example);
-            defer C.glUseProgram(0);
+            GL.UseProgram(sprog_example);
+            defer GL.UseProgram(0);
             defer ({
                 inline for (@typeInfo(@TypeOf(va_tri[0])).@"struct".field_names) |fi_name| {
-                    C.glDisableVertexAttribArray(@intCast(C.glGetAttribLocation(@intCast(sprog_example), fi_name)));
+                    GL.DisableVertexAttribArray(@intCast(GL.GetAttribLocation(@intCast(sprog_example), fi_name)));
                 }
             });
             {
-                C.glBindBuffer(C.GL_ARRAY_BUFFER, vbo_tri);
-                defer C.glBindBuffer(C.GL_ARRAY_BUFFER, 0);
+                GL.BindBuffer(C.GL_ARRAY_BUFFER, vbo_tri);
+                defer GL.BindBuffer(C.GL_ARRAY_BUFFER, 0);
                 inline for (
                     @typeInfo(@TypeOf(va_tri[0])).@"struct".field_names,
                     @typeInfo(@TypeOf(va_tri[0])).@"struct".field_types,
@@ -193,18 +206,18 @@ pub fn main(init: std.process.Init) !void {
                         f32 => C.GL_FLOAT,
                         else => |ct_type| @compileError("unhandled element type " ++ @typeName(ct_type)),
                     };
-                    C.glVertexAttribPointer(
-                        @intCast(C.glGetAttribLocation(@intCast(sprog_example), fi_name)),
+                    GL.VertexAttribPointer(
+                        @intCast(GL.GetAttribLocation(@intCast(sprog_example), fi_name)),
                         T_len,
                         gl_type,
                         C.GL_FALSE,
                         @sizeOf(@TypeOf(va_tri[0])),
                         @ptrCast(@as([*c]const u8, @ptrFromInt(@intFromPtr(&@field(va_tri[0], fi_name)) - @intFromPtr(&va_tri[0])))),
                     );
-                    C.glEnableVertexAttribArray(@intCast(C.glGetAttribLocation(@intCast(sprog_example), fi_name)));
+                    GL.EnableVertexAttribArray(@intCast(GL.GetAttribLocation(@intCast(sprog_example), fi_name)));
                 }
             }
-            C.glDrawArrays(C.GL_TRIANGLES, 0, va_tri.len);
+            GL.DrawArrays(C.GL_TRIANGLES, 0, va_tri.len);
         }
 
         // Flip
@@ -212,10 +225,10 @@ pub fn main(init: std.process.Init) !void {
         _ = C.SDL_GL_SwapWindow(sdlwnd);
     }
 
-    log.info("Final GL error status: {d}", .{C.glGetError()});
+    log.info("Final GL error status: {d}", .{GL.GetError()});
 }
 
-fn on_gl_debug(source: C.GLenum, mtype: C.GLenum, id: C.GLuint, severity: C.GLenum, length: C.GLsizei, message: [*c]const C.GLchar, ud: ?*const anyopaque) callconv(.c) void {
+fn on_gl_debug(source: GL.GLenum, mtype: GL.GLenum, id: GL.GLuint, severity: GL.GLenum, length: GL.GLsizei, message: [*c]const GL.GLchar, ud: ?*const anyopaque) callconv(.c) void {
     _ = ud;
 
     _ = source;
@@ -224,22 +237,4 @@ fn on_gl_debug(source: C.GLenum, mtype: C.GLenum, id: C.GLuint, severity: C.GLen
     _ = severity;
 
     log.info("GLDBG: {s}", .{if (message) |msg| msg[0..@intCast(length)] else "(null)"});
-}
-
-pub fn ensure_nonzero(v: anytype, fail_type: anyerror, msg_err: []const u8) !@TypeOf(v) {
-    if (if (@TypeOf(v) == bool) (!v) else (v == @as(@TypeOf(v), 0))) {
-        log.err("ERROR: {s}", .{msg_err});
-        return fail_type;
-    } else {
-        return v;
-    }
-}
-
-pub fn ensure_nonnull(v: anytype, fail_type: anyerror, msg_err: []const u8) !@typeInfo(@TypeOf(v)).optional.child {
-    if (v) |result| {
-        return result;
-    } else {
-        log.err("ERROR: {s}", .{msg_err});
-        return fail_type;
-    }
 }

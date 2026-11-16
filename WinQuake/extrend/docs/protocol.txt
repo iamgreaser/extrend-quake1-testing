@@ -1,0 +1,140 @@
+Stuff to also read:
+
+- docs/concepts.txt
+
+Let's start with the fundamentals!
+
+- 8 bits per byte - that is, we use octets and we align to octets
+- Little-endian byte ordering - that is, the least-significant byte comes first
+- Byte-packed structures - that is, we don't care about trying to align stuff to their natural alignment
+- Reliable ordered datagram stream - that is, we deal with whole packets (datagrams) which arrive perfectly (reliable) in the order we send them (ordered).
+
+Number types are denoted similar to Zig. Here's what they are!
+
+- u8: Unsigned 8-bit integer
+- i8: Signed 8-bit integer
+- w8: 8-bit integer which wraps around
+- nu8: Normalised unsigned 8-bit integer (floating-point equivalents: 0x00 = 0.0, 0xFF = 1.0, linear mapping)
+- u16le/i16le/w16le/nu16le: 16-bit integer, little-endian
+- u32le/i32le/w32le/nu32le: 32-bit integer, little-endian
+- u64le/i64le/w64le/nu64le: 64-bit integer, little-endian
+- f16le: IEEE 16-bit floating-point number, little-endian
+- f32le: IEEE 32-bit floating-point number, little-endian
+- f64le: IEEE 64-bit floating-point number, little-endian
+- [4]u8: Array of 4 `u8` elements
+- [some_name]u8: Array of `u8` elements, the number of which is determined by `some_name`
+- [_]u8: Array of `u8` elements, the number of which is determined by how much space you have left in the packet
+- [3][6]f32le: Array of 3 arrays of 6 `f32le` elements
+- vec2le: 2D vector of f32le, stored as [2]f32le
+- vec3le: 3D vector of f32le, stored as [3]f32le
+- vec4le: 4D vector of f32le, stored as [4]f32le
+- qvec4le: 4-element quaternion, stored as vec4le
+- ivec2le/ivec3le/ivec4le: Vector of i32le
+- uvec2le/uvec3le/uvec4le: Vector of u32le
+- mat2le: 2x2 matrix of f32le, stored as [2][2]f32le, where each [2]f32le denotes a (TODO: row? column? We will match OpenGL here)
+- mat3le: 3x3 matrix of f32le, stored as [3][3]f32le, where each [3]f32le denotes a (TODO: row? column? We will match OpenGL here)
+- mat4le: 4x4 matrix of f32le, stored as [4][4]f32le, where each [4]f32le denotes a (TODO: row? column? We will match OpenGL here)
+
+NOTE: Normalised signed integers have not been defined yet, assuming they ever will be. This is because certain versions of OpenGL differ as to how they should be mapped. Earlier versions do not have a mapping for 0.0. Later versions do have one.
+
+------------------------------
+
+Of course, "reliable" and "ordered" usually don't go with "datagram".
+So, over a **reliable ordered octet stream** (e.g. TCP, file, serial port), all packets are encapsulated into this form:
+
+    length: u32le,
+    body: [length]u8,
+
+Every packet body starts like so:
+
+    typegroup: u8,
+    subtype: u8,
+    body: [_]u8,
+
+where `body` depends on the values of `typegroup` and `subtype`.
+
+typegroup and subtype numbers are specified in upper-case hexadecimal without a prefix or suffix, e.g. `1A` is equivalent to 26 in decimal. If a prefix and/or suffix is explicitly provided, it will be a `0x` prefix, e.g. `0x1A`.
+
+For typegroup and subtype, `00` and `FF` are both reserved, so we start counting these at `01`, and we panic when we reach `FE` as that's a sign we almost certainly need to extend the space somehow.
+
+For typegroup, `7F` and `80` are also both reserved.
+`81` through `FE` is for messages being sent back from the renderer.
+
+And yes, I did say serial port. This is something we call "foreshadowing". (You won't find it in this document, you will only find it in my future shitposts.)
+
+------------------------------
+
+typegroup is one of the following:
+
+- 01: Frame Control
+- 81: Renderer Status
+- 02: Camera Control
+- 82: Camera Status
+
+------------------------------
+
+typegroup 01: Frame Control
+
+`(typegroup, subtype)` list:
+
+- 01 01: Current full time
+- 01 02: Frame start
+- 01 03: Frame end
+
+Packets:
+
+01 01: Current full time:
+    i64le time_usec,
+
+Indicates the current full time for synchronisation.
+
+
+01 02: Frame start:
+    i64le used_time_usec,
+
+We are about to start a new frame.
+`used_time_usec` denotes what time is to be used for shaders.
+
+
+01 03: Finish frame:
+    i64le present_time_usec,
+
+Our new frame is complete, so now we need to show this frame.
+`present_time_usec` denotes when this frame should be presented.
+If frames are being prepared ahead of time, then `present_time_usec` can be equal to the `used_time_usec` in a Frame Start message.
+
+------------------------------
+
+typegroup 81: Renderer Status
+
+`(typegroup, subtype)` list:
+
+TODO: work something out here
+- 82 ??: Add camera
+
+
+------------------------------
+
+typegroup 02: Camera Control
+
+`(typegroup, subtype)` list:
+
+- 02 01: Update camera
+
+Packets:
+
+
+02 01: Set camera:
+    u16le camera_idx,
+    mat4 view_matrix,
+
+Sets the view matrix for the given camera.
+
+------------------------------
+
+typegroup 82: Camera Status
+
+`(typegroup, subtype)` list:
+
+TODO: work something out here
+- 82 ??: Add camera

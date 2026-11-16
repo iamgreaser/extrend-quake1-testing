@@ -1,0 +1,16 @@
+
+------------------------------
+
+In this protocol, there is no concept of clearing the screen between frames. Actually, there's not really a concept of a screen in general, only "here's a point that we kinda want you to be at".
+
+------------------------------
+
+Time
+
+Measured in microseconds ("usecs"). Ideally starts from 0.
+We use a 64-bit signed integer for this. It's signed because it makes it easier to offset things by a duration.
+
+Considering that the times really only needs to be provided 2-or-so times each frame, and there's likely to be a lot more data being sent, it should be OK to give a full 64-bit number.
+I did consider reporting only the lower 32 bits, but that doesn't really help.
+
+------------------------------

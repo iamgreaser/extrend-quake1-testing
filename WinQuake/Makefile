@@ -48,7 +48,7 @@ MESAGLLDFLAGS=-L/usr/X11/lib -L/usr/local/lib -L$(MESA_DIR)/lib -lMesaGL -lglide
 TDFXGLLDFLAGS=-L$(TDFXGL_DIR)/release$(ARCH)$(GLIBC) -l3dfxgl -lglide2x -ldl
 #GLLDFLAGS=-L/usr/X11/lib -L/usr/local/lib -lGL -lX11 -lXext -ldl -lXxf86dga -lXxf86vm -lm
 GLLDFLAGS=-L/usr/local/lib -lGL -lX11 -lXext -ldl -lm
-GLCFLAGS=-DGLQUAKE -I$(MESA_DIR)/include -I/usr/include/glide -Iglad/include/
+GLCFLAGS=-DGLQUAKE -I$(MESA_DIR)/include -I/usr/include/glide -Iglad/include/ -Iextrend/capi/include/
 
 DO_CC=$(CC) $(CFLAGS) -o $@ -c $<
 DO_DEBUG_CC=$(CC) $(DEBUG_CFLAGS) -o $@ -c $<
@@ -148,6 +148,8 @@ GLQUAKE_OBJS= \
 	\
 	$(BUILDDIR)/glquake/glad_gl.o \
 	$(BUILDDIR)/glquake/glad_glx.o \
+	\
+	$(BUILDDIR)/glquake/extrend.o \
 	#
 
 GLX_OBJS=$(BUILDDIR)/glquake/gl_vidlinuxglx.o
@@ -159,6 +161,9 @@ $(BUILDDIR)/glquake/glad_gl.o :      $(MOUNT_DIR)/glad/src/gl.c
 	$(DO_GL_CC)
 
 $(BUILDDIR)/glquake/glad_glx.o :      $(MOUNT_DIR)/glad/src/glx.c
+	$(DO_GL_CC)
+
+$(BUILDDIR)/glquake/extrend.o :      $(MOUNT_DIR)/extrend/capi/src/extrend.c
 	$(DO_GL_CC)
 
 $(BUILDDIR)/glquake/cl_demo.o :      $(MOUNT_DIR)/cl_demo.c

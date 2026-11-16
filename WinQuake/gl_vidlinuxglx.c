@@ -41,6 +41,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 //include <X11/extensions/xf86vmode.h>
 
 qboolean is_opengl_es = false;
+xtr_handle_t base_xtr;
 
 #define WARP_WIDTH              320
 #define WARP_HEIGHT             200
@@ -445,6 +446,7 @@ void VID_Shutdown(void)
 		//	XF86VidModeSwitchToMode(dpy, scrnum, vidmodes[0]);
 		XCloseDisplay(dpy);
 	}
+	xtr_close(&base_xtr);
 	vidmode_active = false;
 	dpy = NULL;
 	win = 0;
@@ -711,6 +713,11 @@ void VID_Init(unsigned char *palette)
 		vid.conheight = Q_atoi(com_argv[i+1]);
 	if (vid.conheight < 200)
 		vid.conheight = 200;
+
+	if (xtr_open(&base_xtr) != XTR_OK) {
+		fprintf(stderr, "Error couldn't open external renderer\n");
+		exit(1);
+	}
 
 	if (!(dpy = XOpenDisplay(NULL))) {
 		fprintf(stderr, "Error couldn't open the X display\n");

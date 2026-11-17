@@ -83,7 +83,11 @@ pub fn main(init: std.process.Init) !void {
     defer GL.DeleteShader(sprog_example_prog_v);
     const sprog_example_prog_f = try helpers.ensure_nonzero(log, GL.CreateShader(.FRAGMENT_SHADER), error.Failed, "could not create fragment shader", .{});
     defer GL.DeleteShader(sprog_example_prog_f);
-    const va_tri_t = struct { i_vertex: [3]f32, i_color: [3]f32 };
+    const va_tri_t = struct {
+        i_vertex: [3]f32,
+        i_color: [3]f32,
+        i_light: f32,
+    };
 
     const header_v, const header_f = result: {
         comptime var header_v_build: []const u8 = "";
@@ -109,7 +113,7 @@ pub fn main(init: std.process.Init) !void {
         \\varying mediump vec4 v_color;
         \\void main() {
         \\  gl_Position = vec4(i_vertex, 1.0);
-        \\  v_color = vec4(i_color, 1.0);
+        \\  v_color = vec4(i_color * i_light, 1.0);
         \\}
     }, null);
     GL.ShaderSource(sprog_example_prog_f, 2, &[_][*:0]const u8{
@@ -127,9 +131,9 @@ pub fn main(init: std.process.Init) !void {
 
     // Create VBO+VA
     const va_tri = [_]va_tri_t{
-        .{ .i_vertex = .{ 0.0, 0.9, 0.5 }, .i_color = .{ 1.0, 0.0, 0.0 } },
-        .{ .i_vertex = .{ 0.7, -0.5, 0.5 }, .i_color = .{ 0.0, 1.0, 0.0 } },
-        .{ .i_vertex = .{ -0.7, -0.5, 0.5 }, .i_color = .{ 0.0, 0.0, 1.0 } },
+        .{ .i_vertex = .{ 0.0, 0.9, 0.5 }, .i_color = .{ 1.0, 0.0, 0.0 }, .i_light = 1.0 / 3.0 },
+        .{ .i_vertex = .{ 0.7, -0.5, 0.5 }, .i_color = .{ 0.0, 1.0, 0.0 }, .i_light = 2.0 / 3.0 },
+        .{ .i_vertex = .{ -0.7, -0.5, 0.5 }, .i_color = .{ 0.0, 0.0, 1.0 }, .i_light = 3.0 / 3.0 },
     };
     var vbo_tri: GL.GLuint = GL.GenBuffer();
     defer ({
@@ -170,7 +174,10 @@ pub fn main(init: std.process.Init) !void {
             defer GL.UseProgram(0);
             defer ({
                 inline for (@typeInfo(@TypeOf(va_tri[0])).@"struct".field_names) |fi_name| {
-                    GL.DisableVertexAttribArray(@intCast(GL.GetAttribLocation(@intCast(sprog_example), fi_name)));
+                    const loc = GL.GetAttribLocation(@intCast(sprog_example), fi_name);
+                    if (loc >= 0) {
+                        GL.DisableVertexAttribArray(@intCast(loc));
+                    }
                 }
             });
             {
@@ -182,17 +189,20 @@ pub fn main(init: std.process.Init) !void {
                 ) |fi_name, fi_type| {
                     const T_len, const T_base = switch (@typeInfo(fi_type)) {
                         .array => |a| .{ a.len, a.child },
-                        else => |ct_tag| @compileError("unhandled typeinfo " ++ @tagName(ct_tag)),
+                        else => .{ 1, fi_type },
                     };
-                    GL.VertexAttribPointer(
-                        @intCast(GL.GetAttribLocation(@intCast(sprog_example), fi_name)),
-                        T_len,
-                        .from_zig_type(T_base),
-                        .FALSE,
-                        @sizeOf(@TypeOf(va_tri[0])),
-                        helpers.named_field_offset_ptr(@TypeOf(va_tri[0]), fi_name),
-                    );
-                    GL.EnableVertexAttribArray(@intCast(GL.GetAttribLocation(@intCast(sprog_example), fi_name)));
+                    const loc = GL.GetAttribLocation(@intCast(sprog_example), fi_name);
+                    if (loc >= 0) {
+                        GL.VertexAttribPointer(
+                            @intCast(loc),
+                            T_len,
+                            .from_zig_type(T_base),
+                            .FALSE,
+                            @sizeOf(@TypeOf(va_tri[0])),
+                            helpers.named_field_offset_ptr(@TypeOf(va_tri[0]), fi_name),
+                        );
+                        GL.EnableVertexAttribArray(@intCast(loc));
+                    }
                 }
             }
             GL.DrawArrays(.TRIANGLES, 0, va_tri.len);

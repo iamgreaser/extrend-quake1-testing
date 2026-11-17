@@ -27,57 +27,28 @@ pub fn main(init: std.process.Init) !void {
     log.info("Debug hook prepared", .{});
 
     // Create shader
-    const sprog_example: GL.GLuint = @truncate(try helpers.ensure_nonzero(log, GL.CreateProgram(), error.Failed, "could not create shader program", .{}));
-    defer GL.DeleteProgram(sprog_example);
-    const sprog_example_prog_v = try helpers.ensure_nonzero(log, GL.CreateShader(.VERTEX_SHADER), error.Failed, "could not create vertex shader", .{});
-    defer GL.DeleteShader(sprog_example_prog_v);
-    const sprog_example_prog_f = try helpers.ensure_nonzero(log, GL.CreateShader(.FRAGMENT_SHADER), error.Failed, "could not create fragment shader", .{});
-    defer GL.DeleteShader(sprog_example_prog_f);
     const va_tri_t = struct {
         i_vertex: [3]f32,
         i_color: [3]f32,
         i_light: f32,
     };
 
-    const header_v, const header_f = result: {
-        comptime var header_v_build: []const u8 = "";
-        comptime var header_f_build: []const u8 = "";
-        inline for (
-            @typeInfo(va_tri_t).@"struct".field_names,
-            @typeInfo(va_tri_t).@"struct".field_types,
-        ) |fi_name, fi_type| {
-            const gl_type_str = switch (fi_type) {
-                f32 => "float",
-                [2]f32 => "vec2",
-                [3]f32 => "vec3",
-                [4]f32 => "vec4",
-                else => |ct_type| @compileError("unhandled output type " ++ @typeName(ct_type)),
-            };
-            header_v_build = header_v_build ++ "attribute highp " ++ gl_type_str ++ " " ++ fi_name ++ ";\n";
-            header_f_build = header_f_build ++ "";
-        }
-        break :result .{ header_v_build, header_f_build };
-    };
-    GL.ShaderSource(sprog_example_prog_v, 2, &[_][*:0]const u8{
-        ("#version 100\n" ++ header_v ++ "#line 1\n"),
+    var sprog_example = try shader_program_t(va_tri_t).create(.{
+        .vertex =
         \\varying mediump vec4 v_color;
         \\void main() {
         \\  gl_Position = vec4(i_vertex, 1.0);
         \\  v_color = vec4(i_color * i_light, 1.0);
         \\}
-    }, null);
-    GL.ShaderSource(sprog_example_prog_f, 2, &[_][*:0]const u8{
-        ("#version 100\n" ++ header_f ++ "#line 1\n"),
+        ,
+        .fragment =
         \\varying mediump vec4 v_color;
         \\void main() {
         \\  gl_FragColor = v_color;
         \\}
-    }, null);
-    GL.CompileShader(sprog_example_prog_v);
-    GL.CompileShader(sprog_example_prog_f);
-    GL.AttachShader(sprog_example, sprog_example_prog_v);
-    GL.AttachShader(sprog_example, sprog_example_prog_f);
-    GL.LinkProgram(sprog_example);
+        ,
+    });
+    defer sprog_example.delete();
 
     // Create VBO+VA
     const va_tri = [_]va_tri_t{
@@ -120,41 +91,8 @@ pub fn main(init: std.process.Init) !void {
         // Render
         // GLES 2.0 doesn't have VAOs, so we need to do this every time.
         {
-            GL.UseProgram(sprog_example);
-            defer GL.UseProgram(0);
-            defer ({
-                inline for (@typeInfo(@TypeOf(va_tri[0])).@"struct".field_names) |fi_name| {
-                    const loc = GL.GetAttribLocation(@intCast(sprog_example), fi_name);
-                    if (loc >= 0) {
-                        GL.DisableVertexAttribArray(@intCast(loc));
-                    }
-                }
-            });
-            {
-                GL.BindBuffer(.ARRAY_BUFFER, vbo_tri);
-                defer GL.BindBuffer(.ARRAY_BUFFER, 0);
-                inline for (
-                    @typeInfo(@TypeOf(va_tri[0])).@"struct".field_names,
-                    @typeInfo(@TypeOf(va_tri[0])).@"struct".field_types,
-                ) |fi_name, fi_type| {
-                    const T_len, const T_base = switch (@typeInfo(fi_type)) {
-                        .array => |a| .{ a.len, a.child },
-                        else => .{ 1, fi_type },
-                    };
-                    const loc = GL.GetAttribLocation(@intCast(sprog_example), fi_name);
-                    if (loc >= 0) {
-                        GL.VertexAttribPointer(
-                            @intCast(loc),
-                            T_len,
-                            .from_zig_type(T_base),
-                            .FALSE,
-                            @sizeOf(@TypeOf(va_tri[0])),
-                            helpers.named_field_offset_ptr(@TypeOf(va_tri[0]), fi_name),
-                        );
-                        GL.EnableVertexAttribArray(@intCast(loc));
-                    }
-                }
-            }
+            sprog_example.begin(vbo_tri);
+            defer sprog_example.end();
             GL.DrawArrays(.TRIANGLES, 0, va_tri.len);
         }
 
@@ -175,4 +113,111 @@ fn on_gl_debug(source: GL.GLenum, mtype: GL.GLenum, id: GL.GLuint, severity: GL.
     _ = severity;
 
     log.info("GLDBG: {s}", .{if (message) |msg| msg[0..@intCast(length)] else "(null)"});
+}
+
+pub fn shader_program_t(comptime T_va: type) type {
+    return struct {
+        const Self = @This();
+        pub const CreateOptions = struct {
+            vertex: [*:0]const u8,
+            fragment: [*:0]const u8,
+        };
+
+        program: GL.GLuint,
+        shader_v: GL.GLuint,
+        shader_f: GL.GLuint,
+
+        pub fn create(options: CreateOptions) !Self {
+            const program: GL.GLuint = @truncate(try helpers.ensure_nonzero(log, GL.CreateProgram(), error.Failed, "could not create shader program", .{}));
+            errdefer GL.DeleteProgram(program);
+            const shader_v = try helpers.ensure_nonzero(log, GL.CreateShader(.VERTEX_SHADER), error.Failed, "could not create vertex shader", .{});
+            errdefer GL.DeleteShader(shader_v);
+            const shader_f = try helpers.ensure_nonzero(log, GL.CreateShader(.FRAGMENT_SHADER), error.Failed, "could not create fragment shader", .{});
+            errdefer GL.DeleteShader(shader_f);
+
+            const header_v, const header_f = result: {
+                comptime var header_v_build: []const u8 = "";
+                comptime var header_f_build: []const u8 = "";
+                inline for (
+                    @typeInfo(T_va).@"struct".field_names,
+                    @typeInfo(T_va).@"struct".field_types,
+                ) |fi_name, fi_type| {
+                    const gl_type_str = switch (fi_type) {
+                        f32 => "float",
+                        [2]f32 => "vec2",
+                        [3]f32 => "vec3",
+                        [4]f32 => "vec4",
+                        else => |ct_type| @compileError("unhandled output type " ++ @typeName(ct_type)),
+                    };
+                    header_v_build = header_v_build ++ "attribute highp " ++ gl_type_str ++ " " ++ fi_name ++ ";\n";
+                    header_f_build = header_f_build ++ "";
+                }
+                break :result .{ header_v_build, header_f_build };
+            };
+            GL.ShaderSource(shader_v, 2, &[_][*:0]const u8{
+                ("#version 100\n" ++ header_v ++ "#line 1\n"),
+                options.vertex,
+            }, null);
+            GL.ShaderSource(shader_f, 2, &[_][*:0]const u8{
+                ("#version 100\n" ++ header_f ++ "#line 1\n"),
+                options.fragment,
+            }, null);
+            GL.CompileShader(shader_v);
+            GL.CompileShader(shader_f);
+            GL.AttachShader(program, shader_v);
+            GL.AttachShader(program, shader_f);
+            GL.LinkProgram(program);
+            // TODO: Program logs!
+            return .{
+                .program = program,
+                .shader_v = shader_v,
+                .shader_f = shader_f,
+            };
+        }
+
+        pub fn delete(self: *Self) void {
+            GL.DeleteShader(self.shader_f);
+            GL.DeleteShader(self.shader_v);
+            GL.DeleteProgram(self.program);
+        }
+
+        pub fn begin(self: *const Self, vbo: GL.GLuint) void {
+            GL.UseProgram(self.program);
+            {
+                GL.BindBuffer(.ARRAY_BUFFER, vbo);
+                defer GL.BindBuffer(.ARRAY_BUFFER, 0);
+                inline for (
+                    @typeInfo(T_va).@"struct".field_names,
+                    @typeInfo(T_va).@"struct".field_types,
+                ) |fi_name, fi_type| {
+                    const T_len, const T_base = switch (@typeInfo(fi_type)) {
+                        .array => |a| .{ a.len, a.child },
+                        else => .{ 1, fi_type },
+                    };
+                    const loc = GL.GetAttribLocation(@intCast(self.program), fi_name);
+                    if (loc >= 0) {
+                        GL.VertexAttribPointer(
+                            @intCast(loc),
+                            T_len,
+                            .from_zig_type(T_base),
+                            .FALSE,
+                            @sizeOf(T_va),
+                            helpers.named_field_offset_ptr(T_va, fi_name),
+                        );
+                        GL.EnableVertexAttribArray(@intCast(loc));
+                    }
+                }
+            }
+        }
+
+        pub fn end(self: *const Self) void {
+            inline for (@typeInfo(T_va).@"struct".field_names) |fi_name| {
+                const loc = GL.GetAttribLocation(@intCast(self.program), fi_name);
+                if (loc >= 0) {
+                    GL.DisableVertexAttribArray(@intCast(loc));
+                }
+            }
+            GL.UseProgram(0);
+        }
+    };
 }

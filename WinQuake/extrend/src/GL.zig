@@ -144,12 +144,12 @@ pub var LinkProgram: *const fn (GLuint) callconv(.c) void = undefined;
 pub var UseProgram: *const fn (GLuint) callconv(.c) void = undefined;
 pub var DeleteProgram: *const fn (GLuint) callconv(.c) void = undefined;
 
-// TODO: GetActiveAttrib
+pub var GetActiveAttrib: *const fn (GLuint, GLuint, GLsizei, ?*GLsizei, *GLint, *GLenum, [*:0]GLchar) callconv(.c) GLint = undefined;
 pub var GetAttribLocation: *const fn (GLint, [*:0]const GLchar) callconv(.c) GLint = undefined;
 pub var BindAttribLocation: *const fn (GLint, GLuint, [*:0]const GLchar) callconv(.c) void = undefined;
 
 pub var GetUniformLocation: *const fn (GLint, [*:0]const GLchar) callconv(.c) GLint = undefined;
-// TODO: GetActiveUniform
+pub var GetActiveUniform: *const fn (GLuint, GLuint, GLsizei, ?*GLsizei, *GLint, *GLenum, [*:0]GLchar) callconv(.c) GLint = undefined;
 
 pub var Uniform1f: *const fn (GLint, GLfloat) callconv(.c) void = undefined;
 pub var Uniform2f: *const fn (GLint, GLfloat, GLfloat) callconv(.c) void = undefined;

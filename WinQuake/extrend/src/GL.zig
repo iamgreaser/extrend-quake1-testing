@@ -72,8 +72,20 @@ pub const GLclampf = C.GLclampf;
 // GLES20: Not actually defined anywhere, but can be worked out
 //
 
-pub var Enable: *const fn (GLenum) callconv(.c) void = undefined;
-pub var Disable: *const fn (GLenum) callconv(.c) void = undefined;
+// Sort these using Unix `sort`!
+pub const enable_type_t = enum(GLenum) {
+    BLEND = C.GL_BLEND,
+    CULL_FACE = C.GL_CULL_FACE,
+    DEPTH_TEST = C.GL_DEPTH_TEST,
+    DITHER = C.GL_DITHER,
+    POLYGON_OFFSET_FILL = C.GL_POLYGON_OFFSET_FILL,
+    SAMPLE_ALPHA_TO_COVERAGE = C.GL_SAMPLE_ALPHA_TO_COVERAGE,
+    SAMPLE_COVERAGE = C.GL_SAMPLE_COVERAGE,
+    SCISSOR_TEST = C.GL_SCISSOR_TEST,
+    STENCIL_TEST = C.GL_STENCIL_TEST,
+};
+pub var Enable: *const fn (enable_type_t) callconv(.c) void = undefined;
+pub var Disable: *const fn (enable_type_t) callconv(.c) void = undefined;
 
 //
 // GLES20: 2.5 GL Errors
@@ -316,7 +328,7 @@ pub var GetBooleanv: *const fn (GLenum, [*]GLboolean) callconv(.c) void = undefi
 pub var GetIntegerv: *const fn (GLenum, [*]GLint) callconv(.c) void = undefined;
 pub var GetFloatv: *const fn (GLenum, [*]GLfloat) callconv(.c) void = undefined;
 
-pub var IsEnabled: *const fn (GLenum) callconv(.c) GLboolean = undefined;
+pub var IsEnabled: *const fn (enable_type_t) callconv(.c) GLboolean = undefined;
 
 pub var GetTexParameteriv: *const fn (GLenum, GLenum, [*]GLint) callconv(.c) void = undefined;
 pub var GetTexParameterfv: *const fn (GLenum, GLenum, [*]GLfloat) callconv(.c) void = undefined;

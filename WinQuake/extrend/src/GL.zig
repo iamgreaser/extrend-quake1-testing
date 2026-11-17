@@ -110,13 +110,34 @@ pub var VertexAttrib4fv: *const fn (GLuint, [*]const GLfloat) callconv(.c) void 
 // GLES20: 2.8 Vertex Arrays
 //
 
-pub var VertexAttribPointer: *const fn (GLuint, GLint, GLenum, GLboolean, GLsizei, *allowzero const anyopaque) callconv(.c) void = undefined;
+pub const attribute_type_t = enum(GLenum) {
+    BYTE = C.GL_BYTE,
+    UNSIGNED_BYTE = C.GL_UNSIGNED_BYTE,
+    SHORT = C.GL_SHORT,
+    UNSIGNED_SHORT = C.GL_UNSIGNED_SHORT,
+    FIXED = C.GL_FIXED,
+    FLOAT = C.GL_FLOAT,
+};
+pub var VertexAttribPointer: *const fn (GLuint, GLint, attribute_type_t, GLboolean, GLsizei, *allowzero const anyopaque) callconv(.c) void = undefined;
 
 pub var EnableVertexAttribArray: *const fn (GLuint) callconv(.c) void = undefined;
 pub var DisableVertexAttribArray: *const fn (GLuint) callconv(.c) void = undefined;
 
-pub var DrawArrays: *const fn (GLenum, GLint, GLsizei) callconv(.c) void = undefined;
-pub var DrawElements: *const fn (GLenum, GLsizei, GLenum, *allowzero const anyopaque) callconv(.c) void = undefined;
+pub const primitive_type_t = enum(GLenum) {
+    POINTS = C.GL_POINTS,
+    LINE_STRIP = C.GL_LINE_STRIP,
+    LINE_LOOP = C.GL_LINE_LOOP,
+    LINES = C.GL_LINES,
+    TRIANGLE_STRIP = C.GL_TRIANGLE_STRIP,
+    TRIANGLE_FAN = C.GL_TRIANGLE_FAN,
+    TRIANGLES = C.GL_TRIANGLES,
+};
+pub var DrawArrays: *const fn (primitive_type_t, GLint, GLsizei) callconv(.c) void = undefined;
+pub const element_index_type_t = enum(GLenum) {
+    UNSIGNED_BYTE = C.GL_UNSIGNED_BYTE,
+    UNSIGNED_SHORT = C.GL_UNSIGNED_SHORT,
+};
+pub var DrawElements: *const fn (primitive_type_t, GLsizei, element_index_type_t, *allowzero const anyopaque) callconv(.c) void = undefined;
 
 //
 // GLES20: 2.9 Buffer Objects

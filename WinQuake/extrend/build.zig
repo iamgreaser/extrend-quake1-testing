@@ -11,13 +11,7 @@ pub fn build(b: *std.Build) void {
         .c_source_file = b.path("src/c_base.c"),
         .target = target,
         .optimize = optimize,
-        //.include_paths = &.{ "src/glad/include/" },
-        //.link_system_libs = &.{
-        //    "sdl3",
-        //    "GL",
-        //},
     });
-    xlat_c.addIncludePath(b.path("src/glad/include/"));
 
     const mod = b.addModule("extrend", .{
         .root_source_file = b.path("src/root.zig"),

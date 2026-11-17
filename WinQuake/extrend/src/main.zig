@@ -72,29 +72,8 @@ pub fn main(init: std.process.Init) !void {
     // Load function pointers
     try GL.init();
 
-    const glad_version = try helpers.ensure_nonzero(log, C.gladLoadGL(C.SDL_GL_GetProcAddress), error.Failed, "could not prepare the GLAD OpenGL extension loader", .{});
-    log.info("GLAD reported version {d}", .{glad_version});
-    // Fix up some breakage with GLAD not detecting stuff for GLES
-    inline for (&.{
-        "glClearDepthf",
-        "glDepthRangef",
-        "glGetShaderPrecisionFormat",
-        "glReleaseShaderCompiler",
-        "glShaderBinary",
-    }) |name| {
-        if (@field(C, "glad_" ++ name) == null) {
-            @field(C, "glad_" ++ name) = @ptrCast(try helpers.ensure_nonnull(
-                log,
-                C.SDL_GL_GetProcAddress(name),
-                error.Failed,
-                "could not load the required GLES2 extension functions that GLAD forgot about (specifically \"{s}\")",
-                .{name},
-            ));
-        }
-    }
-
     // Set up debug hook
-    _ = C.glDebugMessageCallback(on_gl_debug, null);
+    GL.DebugMessageCallback(on_gl_debug, null);
     log.info("Debug hook prepared", .{});
 
     // Create shader
@@ -176,10 +155,10 @@ pub fn main(init: std.process.Init) !void {
 
     for (0..30) |_| {
         // Initialise scene
-        C.glClearColor(0.1, 0.0, 0.2, 0.0);
-        C.glClearDepthf(0.0);
+        GL.ClearColor(0.1, 0.0, 0.2, 0.0);
+        GL.ClearDepthf(0.0);
         GL.Disable(C.GL_DEPTH_TEST);
-        C.glClear(C.GL_COLOR_BUFFER_BIT | C.GL_DEPTH_BUFFER_BIT);
+        GL.Clear(C.GL_COLOR_BUFFER_BIT | C.GL_DEPTH_BUFFER_BIT);
 
         // Render
         // GLES 2.0 doesn't have VAOs, so we need to do this every time.
@@ -221,7 +200,7 @@ pub fn main(init: std.process.Init) !void {
         }
 
         // Flip
-        //C.glFinish();
+        GL.Finish();
         _ = C.SDL_GL_SwapWindow(sdlwnd);
     }
 

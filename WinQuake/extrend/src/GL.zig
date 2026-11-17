@@ -46,6 +46,7 @@ pub fn init() !void {
 //
 // Types
 //
+
 pub const GLboolean = C.GLboolean;
 pub const GLbyte = C.GLbyte;
 pub const GLubyte = C.GLubyte;
@@ -216,3 +217,82 @@ pub var GenerateMipmap: *const fn (GLenum) callconv(.c) void = undefined;
 pub var BindTexture: *const fn (GLenum, GLuint) callconv(.c) void = undefined;
 pub var GenTextures: *const fn (GLsizei, [*]GLuint) callconv(.c) void = undefined;
 pub var DeleteTextures: *const fn (GLsizei, [*]const GLuint) callconv(.c) void = undefined; // TODO: Confirm that this is actually treated as const, despite not being declared as such
+
+//
+// GLES20: 4.1 Per-Fragment Operations
+//
+
+pub var Scissor: *const fn (GLint, GLint, GLsizei, GLsizei) callconv(.c) void = undefined;
+
+pub var SampleCoverage: *const fn (GLclampf, GLboolean) callconv(.c) void = undefined;
+
+pub var StencilFunc: *const fn (GLenum, GLint, GLuint) callconv(.c) void = undefined;
+pub var StencilFuncSeparate: *const fn (GLenum, GLenum, GLint, GLuint) callconv(.c) void = undefined;
+pub var StencilOp: *const fn (GLenum, GLenum, GLenum) callconv(.c) void = undefined;
+pub var StencilOpSeparate: *const fn (GLenum, GLenum, GLenum, GLenum) callconv(.c) void = undefined;
+
+pub var DepthFunc: *const fn (GLenum) callconv(.c) void = undefined;
+
+pub var BlendEquation: *const fn (GLenum) callconv(.c) void = undefined;
+pub var BlendEquationSeparate: *const fn (GLenum, GLenum) callconv(.c) void = undefined;
+pub var BlendFunc: *const fn (GLenum, GLenum) callconv(.c) void = undefined;
+pub var BlendFuncSeparate: *const fn (GLenum, GLenum, GLenum, GLenum) callconv(.c) void = undefined;
+pub var BlendColor: *const fn (GLclampf, GLclampf, GLclampf, GLclampf) callconv(.c) void = undefined;
+
+//
+// GLES20: 4.2 Whole Framebuffer Operations
+//
+
+pub var ColorMask: *const fn (GLboolean, GLboolean, GLboolean, GLboolean) callconv(.c) void = undefined;
+pub var DepthMask: *const fn (GLboolean) callconv(.c) void = undefined;
+pub var StencilMask: *const fn (GLuint) callconv(.c) void = undefined;
+pub var StencilMaskSeparate: *const fn (GLenum, GLuint) callconv(.c) void = undefined;
+
+pub var Clear: *const fn (GLbitfield) callconv(.c) void = undefined;
+pub var ClearColor: *const fn (GLclampf, GLclampf, GLclampf, GLclampf) callconv(.c) void = undefined;
+pub var ClearDepthf: *const fn (GLclampf) callconv(.c) void = undefined;
+pub var ClearStencil: *const fn (GLint) callconv(.c) void = undefined;
+
+//
+// GLES20: 4.3 Reading Pixels
+//
+
+pub var ReadPixels: *const fn (GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, ?*anyopaque) callconv(.c) void = undefined;
+
+//
+// GLES20: 4.4 Framebuffer Objects
+//
+
+pub var BindFramebuffer: *const fn (GLenum, GLuint) callconv(.c) void = undefined;
+pub var GenFramebuffers: *const fn (GLsizei, [*]GLuint) callconv(.c) void = undefined;
+pub var DeleteFramebuffers: *const fn (GLsizei, [*]const GLuint) callconv(.c) void = undefined; // TODO: Confirm that this is actually treated as const, despite not being declared as such
+
+pub var BindRenderbuffer: *const fn (GLenum, GLuint) callconv(.c) void = undefined;
+pub var GenRenderbuffers: *const fn (GLsizei, [*]GLuint) callconv(.c) void = undefined;
+pub var DeleteRenderbuffers: *const fn (GLsizei, [*]const GLuint) callconv(.c) void = undefined; // TODO: Confirm that this is actually treated as const, despite not being declared as such
+pub var RenderbufferStorage: *const fn (GLenum, GLenum, GLsizei, GLsizei) callconv(.c) void = undefined;
+pub var FramebufferRenderbuffer: *const fn (GLenum, GLenum, GLenum, GLuint) callconv(.c) void = undefined;
+
+pub var FramebufferTexture2D: *const fn (GLenum, GLenum, GLenum, GLuint, GLint) callconv(.c) void = undefined;
+
+pub var CheckFramebufferStatus: *const fn (GLenum) callconv(.c) GLenum = undefined;
+
+//
+// GLES20: 5.1 Flush and Finish
+//
+
+pub var Flush: *const fn () callconv(.c) void = undefined;
+pub var Finish: *const fn () callconv(.c) void = undefined;
+
+//
+// GLES20: 5.2 Hints
+//
+
+pub var Hint: *const fn (GLenum, GLenum) callconv(.c) void = undefined;
+
+//
+// KHR_debug
+//
+
+pub const GLDEBUGPROC = *const fn (GLenum, GLenum, GLuint, GLenum, GLsizei, [*c]const GLchar, ?*const anyopaque) callconv(.c) void;
+pub var DebugMessageCallback: *const fn (GLDEBUGPROC, ?*const anyopaque) callconv(.c) void = undefined;

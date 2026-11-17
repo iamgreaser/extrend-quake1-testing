@@ -47,7 +47,7 @@ pub fn init() !void {
 // Types
 //
 
-pub const GLboolean = C.GLboolean;
+pub const GLboolean = enum(C.GLboolean) { FALSE = @intCast(C.GL_FALSE), TRUE = @intCast(C.GL_TRUE) };
 pub const GLbyte = C.GLbyte;
 pub const GLubyte = C.GLubyte;
 pub const GLchar = C.GLchar;
@@ -289,6 +289,49 @@ pub var Finish: *const fn () callconv(.c) void = undefined;
 //
 
 pub var Hint: *const fn (GLenum, GLenum) callconv(.c) void = undefined;
+
+//
+// GLES20: 6.1 Querying GL State
+//
+
+pub var GetBooleanv: *const fn (GLenum, [*]GLboolean) callconv(.c) void = undefined;
+pub var GetIntegerv: *const fn (GLenum, [*]GLint) callconv(.c) void = undefined;
+pub var GetFloatv: *const fn (GLenum, [*]GLfloat) callconv(.c) void = undefined;
+
+pub var IsEnabled: *const fn (GLenum) callconv(.c) GLboolean = undefined;
+
+pub var GetTexParameteriv: *const fn (GLenum, GLenum, [*]GLint) callconv(.c) void = undefined;
+pub var GetTexParameterfv: *const fn (GLenum, GLenum, [*]GLfloat) callconv(.c) void = undefined;
+
+pub var GetBufferParameteriv: *const fn (GLenum, GLenum, [*]GLint) callconv(.c) void = undefined;
+
+pub var GetFramebufferAttachmentParameteriv: *const fn (GLenum, GLenum, GLenum, [*]GLint) callconv(.c) void = undefined;
+pub var GetRenderbufferParameteriv: *const fn (GLenum, GLenum, [*]GLint) callconv(.c) void = undefined;
+
+pub var IsTexture: *const fn (GLuint) callconv(.c) GLboolean = undefined;
+
+pub var GetString: *const fn (GLenum) callconv(.c) ?[*:0]GLubyte = undefined;
+
+pub var IsBuffer: *const fn (GLuint) callconv(.c) GLboolean = undefined;
+pub var IsFramebuffer: *const fn (GLuint) callconv(.c) GLboolean = undefined;
+pub var IsRenderbuffer: *const fn (GLuint) callconv(.c) GLboolean = undefined;
+
+pub var IsShader: *const fn (GLuint) callconv(.c) GLboolean = undefined;
+pub var GetShaderiv: *const fn (GLuint, GLenum, [*]GLint) callconv(.c) void = undefined;
+pub var IsProgram: *const fn (GLuint) callconv(.c) GLboolean = undefined;
+pub var GetProgramiv: *const fn (GLuint, GLenum, [*]GLint) callconv(.c) void = undefined;
+
+pub var GetAttachedShaders: *const fn (GLuint, GLsizei, ?*GLsizei, [*]GLint) callconv(.c) void = undefined;
+pub var GetShaderInfoLog: *const fn (GLuint, GLsizei, ?*GLsizei, [*:0]GLchar) callconv(.c) void = undefined;
+pub var GetProgramInfoLog: *const fn (GLuint, GLsizei, ?*GLsizei, [*:0]GLchar) callconv(.c) void = undefined;
+pub var GetShaderSource: *const fn (GLuint, GLsizei, ?*GLsizei, [*:0]GLchar) callconv(.c) void = undefined;
+pub var GetShaderPrecisionFormat: *const fn (GLenum, GLenum, GLint, *GLint) callconv(.c) void = undefined;
+
+pub var GetVertexAttribfv: *const fn (GLuint, GLenum, [*]GLfloat) callconv(.c) void = undefined;
+pub var GetVertexAttribiv: *const fn (GLuint, GLenum, [*]GLint) callconv(.c) void = undefined;
+pub var GetVertexAttribPointerv: *const fn (GLuint, GLenum, [*]*allowzero anyopaque) callconv(.c) void = undefined;
+pub var GetUniformfv: *const fn (GLuint, GLint, [*]GLfloat) callconv(.c) void = undefined;
+pub var GetUniformiv: *const fn (GLuint, GLint, [*]GLint) callconv(.c) void = undefined;
 
 //
 // KHR_debug

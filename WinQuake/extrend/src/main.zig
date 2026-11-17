@@ -189,7 +189,7 @@ pub fn main(init: std.process.Init) !void {
                         @intCast(GL.GetAttribLocation(@intCast(sprog_example), fi_name)),
                         T_len,
                         gl_type,
-                        C.GL_FALSE,
+                        .FALSE,
                         @sizeOf(@TypeOf(va_tri[0])),
                         @ptrCast(@as([*c]const u8, @ptrFromInt(@intFromPtr(&@field(va_tri[0], fi_name)) - @intFromPtr(&va_tri[0])))),
                     );

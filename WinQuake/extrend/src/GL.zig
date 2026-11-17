@@ -117,6 +117,18 @@ pub const attribute_type_t = enum(GLenum) {
     UNSIGNED_SHORT = C.GL_UNSIGNED_SHORT,
     FIXED = C.GL_FIXED,
     FLOAT = C.GL_FLOAT,
+
+    pub fn from_zig_type(comptime T: type) @This() {
+        return switch (T) {
+            i8 => .BYTE,
+            u8 => .UNSIGNED_BYTE,
+            i16 => .SHORT,
+            u16 => .UNSIGNED_SHORT,
+            // Not sure how to handle FIXED, and also not really interested in supporting it properly, I think this mostly for partial compatibility with GLES1?
+            f32 => .FLOAT,
+            else => |ct_type| @compileError("unhandled attribute type " ++ @typeName(ct_type)),
+        };
+    }
 };
 pub var VertexAttribPointer: *const fn (GLuint, GLint, attribute_type_t, GLboolean, GLsizei, *allowzero const anyopaque) callconv(.c) void = undefined;
 
@@ -136,6 +148,14 @@ pub var DrawArrays: *const fn (primitive_type_t, GLint, GLsizei) callconv(.c) vo
 pub const element_index_type_t = enum(GLenum) {
     UNSIGNED_BYTE = C.GL_UNSIGNED_BYTE,
     UNSIGNED_SHORT = C.GL_UNSIGNED_SHORT,
+
+    pub fn from_zig_type(comptime T: type) @This() {
+        return switch (T) {
+            u8 => .UNSIGNED_BYTE,
+            u16 => .UNSIGNED_SHORT,
+            else => |ct_type| @compileError("unhandled element type " ++ @typeName(ct_type)),
+        };
+    }
 };
 pub var DrawElements: *const fn (primitive_type_t, GLsizei, element_index_type_t, *allowzero const anyopaque) callconv(.c) void = undefined;
 

@@ -184,14 +184,10 @@ pub fn main(init: std.process.Init) !void {
                         .array => |a| .{ a.len, a.child },
                         else => |ct_tag| @compileError("unhandled typeinfo " ++ @tagName(ct_tag)),
                     };
-                    const gl_type: GL.attribute_type_t = switch (T_base) {
-                        f32 => .FLOAT,
-                        else => |ct_type| @compileError("unhandled element type " ++ @typeName(ct_type)),
-                    };
                     GL.VertexAttribPointer(
                         @intCast(GL.GetAttribLocation(@intCast(sprog_example), fi_name)),
                         T_len,
-                        gl_type,
+                        .from_zig_type(T_base),
                         .FALSE,
                         @sizeOf(@TypeOf(va_tri[0])),
                         @ptrCast(@as([*c]const u8, @ptrFromInt(@intFromPtr(&@field(va_tri[0], fi_name)) - @intFromPtr(&va_tri[0])))),

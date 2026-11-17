@@ -79,3 +79,16 @@ pub fn deinit() void {
 pub fn present_frame() !void {
     _ = C.SDL_GL_SwapWindow(sdlwnd);
 }
+
+pub fn update() !bool {
+    var ev: C.SDL_Event = undefined;
+    while (C.SDL_PollEvent(&ev)) {
+        switch (ev.type) {
+            C.SDL_EVENT_QUIT => return false,
+            else => {}, // TODO: whatever type this is
+        }
+    }
+
+    // Keep looping!
+    return true;
+}

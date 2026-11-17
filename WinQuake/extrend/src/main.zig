@@ -81,7 +81,7 @@ pub fn main(init: std.process.Init) !void {
     // Start!
     log.info("Ready!", .{});
 
-    for (0..30) |_| {
+    while (true) {
         // Initialise scene
         GL.ClearColor(0.1, 0.0, 0.2, 0.0);
         GL.ClearDepthf(0.0);
@@ -99,6 +99,10 @@ pub fn main(init: std.process.Init) !void {
         // Flip
         GL.Finish();
         try sdl_host.present_frame();
+
+        if (!try sdl_host.update()) {
+            break;
+        }
     }
 
     log.info("Final GL error status: {d}", .{GL.GetError()});

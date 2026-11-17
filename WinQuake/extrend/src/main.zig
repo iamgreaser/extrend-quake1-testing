@@ -190,7 +190,7 @@ pub fn main(init: std.process.Init) !void {
                         .from_zig_type(T_base),
                         .FALSE,
                         @sizeOf(@TypeOf(va_tri[0])),
-                        @ptrCast(&@field(@as(*allowzero const @TypeOf(va_tri[0]), @ptrFromInt(0)), fi_name)),
+                        helpers.named_field_offset_ptr(@TypeOf(va_tri[0]), fi_name),
                     );
                     GL.EnableVertexAttribArray(@intCast(GL.GetAttribLocation(@intCast(sprog_example), fi_name)));
                 }

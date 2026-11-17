@@ -15,3 +15,7 @@ pub fn ensure_nonnull(log: anytype, v: anytype, fail_type: anyerror, comptime ms
         return fail_type;
     }
 }
+
+pub fn named_field_offset_ptr(comptime T: type, comptime field_name: []const u8) *allowzero const anyopaque {
+    return @ptrCast(&@field(@as(*allowzero const T, @ptrFromInt(0)), field_name));
+}

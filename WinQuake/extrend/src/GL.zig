@@ -68,6 +68,13 @@ pub const GLfloat = C.GLfloat;
 pub const GLclampf = C.GLclampf;
 
 //
+// GLES20: Not actually defined anywhere, but can be worked out
+//
+
+pub var Enable: *const fn (GLenum) callconv(.c) void = undefined;
+pub var Disable: *const fn (GLenum) callconv(.c) void = undefined;
+
+//
 // GLES20: 2.5 GL Errors
 //
 

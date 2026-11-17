@@ -2,8 +2,10 @@
 
 Notable differences from OpenGL
 
+In OpenGL, you give instructions to draw things onto at least one screen or surface.
+Whereas here, you modify a scene graph, and the renderer works out how to draw it.
+
 There is no concept of "the previous frame's data". Each frame is distinct.
-We do not assume that one has a single screen.
 
 ------------------------------
 
@@ -18,7 +20,7 @@ Texture filtering is specified by how they are interpolated when magnified. Mini
 Basics of: Scenes, cameras, views, frames
 
 A scene is a 3D space with 3D geometry in it.
-A camera is a view into a scene.
+A camera is an oriented point in a scene for looking at said scene.
 A view is a group of cameras, composed using a set of rules onto some kind of screen.
 
 A frame is a snapshot of all of this at a single point in time.
@@ -32,7 +34,7 @@ Within a group, geometry can intersect.
 Between any pair of groups, one group is rendered strictly in front of the other group using alpha blending.
 
 Some views may potentially be stereo views where the eyes may not be parallel.
-Billboard sprites have to be based on the average position
+Billboard sprites have to be based on the average position.
 
 ------------------------------
 

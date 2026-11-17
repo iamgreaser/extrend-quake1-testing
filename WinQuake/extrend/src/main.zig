@@ -178,7 +178,7 @@ pub fn main(init: std.process.Init) !void {
         // Initialise scene
         C.glClearColor(0.1, 0.0, 0.2, 0.0);
         C.glClearDepthf(0.0);
-        C.glDisable(C.GL_DEPTH_TEST);
+        GL.Disable(C.GL_DEPTH_TEST);
         C.glClear(C.GL_COLOR_BUFFER_BIT | C.GL_DEPTH_BUFFER_BIT);
 
         // Render

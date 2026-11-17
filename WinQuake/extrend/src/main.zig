@@ -65,7 +65,7 @@ pub fn main(init: std.process.Init) !void {
     {
         GL.BindBuffer(.ARRAY_BUFFER, vbo_tri);
         defer GL.BindBuffer(.ARRAY_BUFFER, 0);
-        GL.BufferData(.ARRAY_BUFFER, @sizeOf(@TypeOf(va_tri)), &va_tri, C.GL_STATIC_DRAW);
+        GL.BufferData(.ARRAY_BUFFER, @sizeOf(@TypeOf(va_tri)), &va_tri, .STATIC_DRAW);
     }
 
     // Load input data filename

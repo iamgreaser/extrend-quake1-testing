@@ -180,7 +180,12 @@ pub fn GenBuffer() GLuint {
     return result[0];
 }
 
-pub var BufferData: *const fn (buffer_type_t, GLsizeiptr, ?*const anyopaque, GLenum) callconv(.c) void = undefined;
+pub const buffer_usage_t = enum(GLenum) {
+    STATIC_DRAW = C.GL_STATIC_DRAW,
+    DYNAMIC_DRAW = C.GL_DYNAMIC_DRAW,
+    STREAM_DRAW = C.GL_STREAM_DRAW,
+};
+pub var BufferData: *const fn (buffer_type_t, GLsizeiptr, ?*const anyopaque, buffer_usage_t) callconv(.c) void = undefined;
 pub var BufferSubData: *const fn (buffer_type_t, GLintptr, GLsizeiptr, *const anyopaque) callconv(.c) void = undefined;
 
 //

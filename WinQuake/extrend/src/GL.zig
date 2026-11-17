@@ -110,27 +110,35 @@ pub var DrawElements: *const fn (GLenum, GLsizei, GLenum, *allowzero const anyop
 // GLES20: 2.9 Buffer Objects
 //
 
-pub var BindBuffer: *const fn (GLenum, GLuint) callconv(.c) void = undefined;
+pub const buffer_type_t = enum(GLenum) {
+    ARRAY_BUFFER = C.GL_ARRAY_BUFFER,
+    ELEMENT_ARRAY_BUFFER = C.GL_ELEMENT_ARRAY_BUFFER,
+};
+pub var BindBuffer: *const fn (buffer_type_t, GLuint) callconv(.c) void = undefined;
 
-pub var DeleteBuffers: *const fn (GLenum, [*]const GLuint) callconv(.c) void = undefined;
+pub var DeleteBuffers: *const fn (GLsizei, [*]const GLuint) callconv(.c) void = undefined;
 pub fn DeleteBuffer(buffer: GLuint) void {
     DeleteBuffers(1, &.{buffer});
 }
-pub var GenBuffers: *const fn (GLenum, [*]GLuint) callconv(.c) void = undefined;
+pub var GenBuffers: *const fn (GLsizei, [*]GLuint) callconv(.c) void = undefined;
 pub fn GenBuffer() GLuint {
     var result = [1]GLuint{0};
     GenBuffers(1, &result);
     return result[0];
 }
 
-pub var BufferData: *const fn (GLenum, GLsizeiptr, ?*const anyopaque, GLenum) callconv(.c) void = undefined;
-pub var BufferSubData: *const fn (GLenum, GLintptr, GLsizeiptr, *const anyopaque) callconv(.c) void = undefined;
+pub var BufferData: *const fn (buffer_type_t, GLsizeiptr, ?*const anyopaque, GLenum) callconv(.c) void = undefined;
+pub var BufferSubData: *const fn (buffer_type_t, GLintptr, GLsizeiptr, *const anyopaque) callconv(.c) void = undefined;
 
 //
 // GLES20: 2.10 Vertex Shaders
 //
 
-pub var CreateShader: *const fn (GLenum) callconv(.c) GLuint = undefined;
+pub const shader_type_t = enum(GLenum) {
+    VERTEX_SHADER = C.GL_VERTEX_SHADER,
+    FRAGMENT_SHADER = C.GL_FRAGMENT_SHADER,
+};
+pub var CreateShader: *const fn (shader_type_t) callconv(.c) GLuint = undefined;
 pub var ShaderSource: *const fn (GLuint, GLsizei, [*]const [*:0]const GLchar, ?*const GLint) callconv(.c) void = undefined;
 pub var CompileShader: *const fn (GLuint) callconv(.c) void = undefined;
 pub var ReleaseShaderCompiler: *const fn () callconv(.c) void = undefined;
@@ -248,7 +256,17 @@ pub var DepthMask: *const fn (GLboolean) callconv(.c) void = undefined;
 pub var StencilMask: *const fn (GLuint) callconv(.c) void = undefined;
 pub var StencilMaskSeparate: *const fn (GLenum, GLuint) callconv(.c) void = undefined;
 
-pub var Clear: *const fn (GLbitfield) callconv(.c) void = undefined;
+// We actually need the values here...
+pub const clear_mask_t = packed struct(GLbitfield) {
+    _pad0: u8 = 0,
+    DEPTH_BUFFER_BIT: bool = false, // 2^8
+    _pad9: u1 = 0,
+    STENCIL_BUFFER_BIT: bool = false, // 2^10
+    _pad13: u3 = 0,
+    COLOR_BUFFER_BIT: bool = false, // 2^14
+    _pad15: u17 = 0,
+};
+pub var Clear: *const fn (clear_mask_t) callconv(.c) void = undefined;
 pub var ClearColor: *const fn (GLclampf, GLclampf, GLclampf, GLclampf) callconv(.c) void = undefined;
 pub var ClearDepthf: *const fn (GLclampf) callconv(.c) void = undefined;
 pub var ClearStencil: *const fn (GLint) callconv(.c) void = undefined;

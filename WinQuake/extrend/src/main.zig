@@ -79,9 +79,9 @@ pub fn main(init: std.process.Init) !void {
     // Create shader
     const sprog_example: GL.GLuint = @truncate(try helpers.ensure_nonzero(log, GL.CreateProgram(), error.Failed, "could not create shader program", .{}));
     defer GL.DeleteProgram(sprog_example);
-    const sprog_example_prog_v = try helpers.ensure_nonzero(log, GL.CreateShader(C.GL_VERTEX_SHADER), error.Failed, "could not create vertex shader", .{});
+    const sprog_example_prog_v = try helpers.ensure_nonzero(log, GL.CreateShader(.VERTEX_SHADER), error.Failed, "could not create vertex shader", .{});
     defer GL.DeleteShader(sprog_example_prog_v);
-    const sprog_example_prog_f = try helpers.ensure_nonzero(log, GL.CreateShader(C.GL_FRAGMENT_SHADER), error.Failed, "could not create fragment shader", .{});
+    const sprog_example_prog_f = try helpers.ensure_nonzero(log, GL.CreateShader(.FRAGMENT_SHADER), error.Failed, "could not create fragment shader", .{});
     defer GL.DeleteShader(sprog_example_prog_f);
     const va_tri_t = struct { i_vertex: [3]f32, i_color: [3]f32 };
 
@@ -136,9 +136,12 @@ pub fn main(init: std.process.Init) !void {
         GL.DeleteBuffer(vbo_tri);
         vbo_tri = 0;
     });
-    GL.BindBuffer(C.GL_ARRAY_BUFFER, vbo_tri);
-    GL.BufferData(C.GL_ARRAY_BUFFER, @sizeOf(@TypeOf(va_tri)), &va_tri, C.GL_STATIC_DRAW);
-    GL.BindBuffer(C.GL_ARRAY_BUFFER, 0);
+
+    {
+        GL.BindBuffer(.ARRAY_BUFFER, vbo_tri);
+        defer GL.BindBuffer(.ARRAY_BUFFER, 0);
+        GL.BufferData(.ARRAY_BUFFER, @sizeOf(@TypeOf(va_tri)), &va_tri, C.GL_STATIC_DRAW);
+    }
 
     // Load input data filename
     const input_data_fname = "../protodump.binlog";
@@ -158,7 +161,7 @@ pub fn main(init: std.process.Init) !void {
         GL.ClearColor(0.1, 0.0, 0.2, 0.0);
         GL.ClearDepthf(0.0);
         GL.Disable(C.GL_DEPTH_TEST);
-        GL.Clear(C.GL_COLOR_BUFFER_BIT | C.GL_DEPTH_BUFFER_BIT);
+        GL.Clear(.{ .COLOR_BUFFER_BIT = true, .DEPTH_BUFFER_BIT = true });
 
         // Render
         // GLES 2.0 doesn't have VAOs, so we need to do this every time.
@@ -171,8 +174,8 @@ pub fn main(init: std.process.Init) !void {
                 }
             });
             {
-                GL.BindBuffer(C.GL_ARRAY_BUFFER, vbo_tri);
-                defer GL.BindBuffer(C.GL_ARRAY_BUFFER, 0);
+                GL.BindBuffer(.ARRAY_BUFFER, vbo_tri);
+                defer GL.BindBuffer(.ARRAY_BUFFER, 0);
                 inline for (
                     @typeInfo(@TypeOf(va_tri[0])).@"struct".field_names,
                     @typeInfo(@TypeOf(va_tri[0])).@"struct".field_types,

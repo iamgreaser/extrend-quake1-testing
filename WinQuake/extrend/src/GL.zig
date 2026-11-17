@@ -124,7 +124,7 @@ pub const attribute_type_t = enum(GLenum) {
             u8 => .UNSIGNED_BYTE,
             i16 => .SHORT,
             u16 => .UNSIGNED_SHORT,
-            // Not sure how to handle FIXED, and also not really interested in supporting it properly, I think this mostly for partial compatibility with GLES1?
+            // Not sure how to handle FIXED, and also not really interested in supporting it properly, I think this is mostly for partial compatibility with GLES1?
             f32 => .FLOAT,
             else => |ct_type| @compileError("unhandled attribute type " ++ @typeName(ct_type)),
         };

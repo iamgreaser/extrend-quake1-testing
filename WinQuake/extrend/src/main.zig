@@ -16,6 +16,14 @@ pub const msgtype_t = enum(u16) {
 
     camera_control_camera_set = 0x0201,
 
+    buffer_control_buffer_deallocate = 0x0301,
+    buffer_control_buffer_allocate = 0x0302,
+    buffer_control_buffer_load = 0x0303,
+
+    texture_control_buffer_deallocate = 0x0401,
+    texture_control_buffer_allocate_2d = 0x0402,
+    texture_control_buffer_load_2d = 0x0403,
+
     // Make this nonexhaustive
     _,
 };
@@ -278,6 +286,9 @@ pub fn main(init: std.process.Init) !void {
                             }
                         }
                     },
+
+                    //.buffer_control_buffer_allocate => {
+                    //},
 
                     else => |msgtype| {
                         log.err("unhandled input message type {X:0>4} ({})", .{ @backingInt(msgtype), msgtype });

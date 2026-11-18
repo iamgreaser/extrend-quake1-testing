@@ -73,6 +73,7 @@ typegroup is one of the following:
 - 81: Renderer Status
 - 02: Camera Control
 - 82: Camera Status
+- 03: Buffer Control
 
 ------------------------------
 
@@ -126,12 +127,14 @@ msgtype list:
 Packets:
 
 
-02 01: Camera set:
+0201: Camera set:
     u16le camera_idx,
     mat4 view_matrix,
     mat4 projection_matrix,
 
 Sets the view matrix for the given camera.
+
+camera_idx must be at least 1.
 
 ------------------------------
 
@@ -141,3 +144,122 @@ msgtype list:
 
 TODO: work something out here
 - 82??: Add camera
+
+------------------------------
+
+typegroup 03: Buffer Control
+
+msgtype list:
+
+- 0301: Buffer deallocate
+- 0302: Buffer allocate
+- 0303: Buffer load
+
+Packets:
+
+
+0301: Buffer deallocate:
+    u16le buffer_idx,
+
+Deallocates the given buffer. If it is already deallocated, then this is a no-op.
+
+buffer_idx must be at least 1.
+
+
+0302: Buffer allocate:
+    u16le buffer_idx,
+    u32le size,
+    u8 buffer_type,
+    u8 access_hint,
+
+Allocates a buffer.
+
+buffer_idx must be at least 1.
+
+buffer_type must be one of the following hexadecimal numbers:
+
+- 01: Vertex attributes
+- 02: Vertex indices
+
+access_hint must be one of the following hexadecimal numbers:
+
+- 00: No hint. If a hint is needed, it will be treated as 03 Draw Dynamic.
+- 01: Draw Streaming: Load data once, use data only a few times (possibly only once), reallocate the next buffer.
+- 02: Draw Static: Load data once, use data many times. When done, you should explicitly delete this buffer.
+- 03: Draw Dynamic: Allocate data once, update data often, keep using the same buffer.
+
+
+0303: Buffer load:
+    u16le buffer_idx,
+    u32le offset,
+    [_]u8 data,
+
+Puts the given block of data into the buffer at the given offset.
+
+buffer_idx must be at least 1.
+
+offset + size of data must be less than or equal to the buffer size.
+
+
+------------------------------
+
+typegroup 04: Texture Control
+
+msgtype list:
+
+- 0401: Texture deallocate
+- 0402: Texture allocate 2D
+- 0403: Texture load 2D
+
+
+Packets:
+
+
+0401: Buffer deallocate:
+    u16le texture_idx,
+
+Deallocates the given texture. If it is already deallocated, then this is a no-op.
+
+texture_idx must be at least 1.
+
+
+0402: Texture allocate 2D:
+    u16le texture_idx,
+    u16le data_type,
+    u16le x_len,
+    u16le y_len,
+
+Allocates a texture.
+
+data_type must be one of the following hexadecimal numbers (generally thought of as 0xABGR, or 0xA0L0 in the luminance case just in case we eventually support red-only textures in future):
+- 0080: (u8)    Luminance8
+- 0565: (u16le) RGB565
+- 0888: ([4]u8) RGB888
+- 1555: (u16le) RGBA5551
+- 4444: (u16le) RGBA4444
+- 8000: (u8)    Alpha8
+- 8080: (u16le) Luminance8+Alpha8
+- 8888: ([4]u8) RGBA8888
+
+texture_idx must be at least 1.
+
+x_len and y_len must be powers of 2 in the range of 1 <= *_len <= 2048.
+
+Texture compression is not supported through this API.
+
+
+0403: Texture load:
+    u16le texture_idx,
+    u16 x_offset,
+    u16 y_offset,
+    u16 x_len,
+    u16 y_len,
+    [_]u8 data,
+
+Puts the given block of data into the buffer at the given offset.
+
+buffer_idx must be at least 1.
+x_offset + x_len must be less than or equal to the texture's x length.
+y_offset + y_len must be less than or equal to the texture's y length.
+
+Texture compression is not supported through this API.

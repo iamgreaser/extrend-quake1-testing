@@ -15,7 +15,7 @@ pub fn init() !void {
     errdefer _ = C.SDL_Quit();
 
     sdlwnd = try helpers.ensure_nonnull(log, C.SDL_CreateWindow(
-        "external renderer",
+        "レンデ",
         screen_w,
         screen_h,
         C.SDL_WINDOW_OPENGL,

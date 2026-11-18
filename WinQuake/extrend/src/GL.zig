@@ -69,6 +69,45 @@ pub const GLfloat = C.GLfloat;
 pub const GLclampf = C.GLclampf;
 
 //
+// GLSL-compatible types
+//
+fn vec(comptime T: type, comptime N: u8) type {
+    return extern union {
+        // Array
+        a: [N]T,
+        // Vertex
+        v: switch (N) {
+            2 => extern struct { x: T, y: T},
+            3 => extern struct { x: T, y: T, z: T},
+            4 => extern struct { x: T, y: T, z: T, w: T },
+            else => @compileError("unhandled vector width"),
+        },
+        // Color
+        c: switch (N) {
+            2 => extern struct { r: T, g: T},
+            3 => extern struct { r: T, g: T, b: T},
+            4 => extern struct { r: T, g: T, b: T, a: T },
+            else => @compileError("unhandled vector width"),
+        },
+        // Texture Coordinate
+        tc: switch (N) {
+            2 => extern struct { s: T, t: T},
+            3 => extern struct { s: T, t: T, p: T},
+            4 => extern struct { s: T, t: T, p: T, q: T },
+            else => @compileError("unhandled vector width"),
+        },
+
+        // Constructor
+        pub fn A(a: [N]T) @This() {
+            return .{ .a = a };
+        }
+    };
+}
+pub const vec2 = vec(f32, 2);
+pub const vec3 = vec(f32, 3);
+pub const vec4 = vec(f32, 4);
+
+//
 // GLES20: Not actually defined anywhere, but can be worked out
 //
 

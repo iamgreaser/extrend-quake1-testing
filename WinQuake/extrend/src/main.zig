@@ -28,9 +28,9 @@ pub fn main(init: std.process.Init) !void {
 
     // Create shader
     const va_tri_t = struct {
-        i_vertex: [3]f32,
-        i_color: [3]f32,
-        i_tc: [2]f32,
+        i_vertex: GL.vec3,
+        i_color: GL.vec3,
+        i_tc: GL.vec2,
         i_light: f32,
     };
 
@@ -85,9 +85,9 @@ pub fn main(init: std.process.Init) !void {
 
     // Create VBO+VA
     const va_tri = [_]va_tri_t{
-        .{ .i_vertex = .{ 0.0, 0.9, 0.5 }, .i_color = .{ 1.0, 0.0, 0.0 }, .i_tc = .{ 0.0, 0.0 }, .i_light = 1.0 / 3.0 },
-        .{ .i_vertex = .{ 0.7, -0.5, 0.5 }, .i_color = .{ 0.0, 1.0, 0.0 }, .i_tc = .{ 1.0, 0.0 }, .i_light = 2.0 / 3.0 },
-        .{ .i_vertex = .{ -0.7, -0.5, 0.5 }, .i_color = .{ 0.0, 0.0, 1.0 }, .i_tc = .{ 0.0, 1.0 }, .i_light = 3.0 / 3.0 },
+        .{ .i_vertex = .A(.{ 0.0, 0.9, 0.5 }), .i_color = .A(.{ 1.0, 0.0, 0.0 }), .i_tc = .A(.{ 0.0, 0.0 } ), .i_light = 1.0 / 3.0 },
+        .{ .i_vertex = .A(.{ 0.7, -0.5, 0.5 }), .i_color = .A(.{ 0.0, 1.0, 0.0 }), .i_tc = .A(.{ 1.0, 0.0 } ), .i_light = 2.0 / 3.0 },
+        .{ .i_vertex = .A(.{ -0.7, -0.5, 0.5 }), .i_color = .A(.{ 0.0, 0.0, 1.0 }), .i_tc = .A(.{ 0.0, 1.0 } ), .i_light = 3.0 / 3.0 },
     };
     var vbo_tri: GL.GLuint = GL.GenBuffer();
     defer ({
@@ -188,9 +188,9 @@ pub fn shader_program_t(comptime T_va: type) type {
                 ) |fi_name, fi_type| {
                     const gl_type_str = switch (fi_type) {
                         f32 => "float",
-                        [2]f32 => "vec2",
-                        [3]f32 => "vec3",
-                        [4]f32 => "vec4",
+                        GL.vec2 => "vec2",
+                        GL.vec3 => "vec3",
+                        GL.vec4 => "vec4",
                         else => |ct_type| @compileError("unhandled output type " ++ @typeName(ct_type)),
                     };
                     header_v_build = header_v_build ++ "attribute highp " ++ gl_type_str ++ " " ++ fi_name ++ ";\n";
@@ -238,7 +238,12 @@ pub fn shader_program_t(comptime T_va: type) type {
                 ) |fi_name, fi_type| {
                     const T_len, const T_base = switch (@typeInfo(fi_type)) {
                         .array => |a| .{ a.len, a.child },
-                        else => .{ 1, fi_type },
+                        else => switch (fi_type) {
+                            GL.vec2 => .{ 2, f32 },
+                            GL.vec3 => .{ 3, f32 },
+                            GL.vec4 => .{ 4, f32 },
+                            else => .{ 1, fi_type },
+                        }
                     };
                     const loc = GL.GetAttribLocation(@intCast(self.program), fi_name);
                     if (loc >= 0) {

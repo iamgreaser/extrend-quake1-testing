@@ -48,6 +48,7 @@ pub fn init() !void {
 //
 
 pub const GLboolean = enum(C.GLboolean) { FALSE = @intCast(C.GL_FALSE), TRUE = @intCast(C.GL_TRUE) };
+pub const GLboolean_alwaysfalse = enum(C.GLboolean) { FALSE = @intCast(C.GL_FALSE) };
 pub const GLbyte = C.GLbyte;
 pub const GLubyte = C.GLubyte;
 pub const GLchar = C.GLchar;
@@ -106,6 +107,31 @@ fn vec(comptime T: type, comptime N: u8) type {
 pub const vec2 = vec(f32, 2);
 pub const vec3 = vec(f32, 3);
 pub const vec4 = vec(f32, 4);
+
+fn mat(comptime T: type, comptime N: u8) type {
+    return extern union {
+        // Array
+        a: [N][N]T,
+
+        // Constructor
+        pub fn A(a: [N][N]T) @This() {
+            return .{ .a = a };
+        }
+
+        pub fn identity() @This() {
+            return comptime m: {
+                var m: [N][N]T = @splat(0);
+                for (0..N) |i| {
+                    m[i][i] = 1;
+                }
+                break :m m;
+            };
+        }
+    };
+}
+pub const mat2 = mat(f32, 2);
+pub const mat3 = mat(f32, 3);
+pub const mat4 = mat(f32, 4);
 
 //
 // GLES20: Not actually defined anywhere, but can be worked out
@@ -272,9 +298,9 @@ pub var Uniform1iv: *const fn (GLint, GLsizei, [*]const GLint) callconv(.c) void
 pub var Uniform2iv: *const fn (GLint, GLsizei, [*]const GLint) callconv(.c) void = undefined;
 pub var Uniform3iv: *const fn (GLint, GLsizei, [*]const GLint) callconv(.c) void = undefined;
 pub var Uniform4iv: *const fn (GLint, GLsizei, [*]const GLint) callconv(.c) void = undefined;
-pub var UniformMatrix2fv: *const fn (GLint, GLsizei, GLboolean, [*]const GLfloat) callconv(.c) void = undefined;
-pub var UniformMatrix3fv: *const fn (GLint, GLsizei, GLboolean, [*]const GLfloat) callconv(.c) void = undefined;
-pub var UniformMatrix4fv: *const fn (GLint, GLsizei, GLboolean, [*]const GLfloat) callconv(.c) void = undefined;
+pub var UniformMatrix2fv: *const fn (GLint, GLsizei, GLboolean_alwaysfalse, *const mat2) callconv(.c) void = undefined;
+pub var UniformMatrix3fv: *const fn (GLint, GLsizei, GLboolean_alwaysfalse, *const mat3) callconv(.c) void = undefined;
+pub var UniformMatrix4fv: *const fn (GLint, GLsizei, GLboolean_alwaysfalse, *const mat4) callconv(.c) void = undefined;
 
 pub var ValidateProgram: *const fn (GLuint) callconv(.c) void = undefined;
 

@@ -40,8 +40,11 @@ pub fn main(init: std.process.Init) !void {
         \\varying mediump vec2 v_tc;
         ,
         .vertex =
+        \\uniform highp mat4 mat_proj;
+        \\uniform highp mat4 mat_model;
+        \\uniform highp mat4 mat_view;
         \\void main() {
-        \\  gl_Position = vec4(i_vertex, 1.0);
+        \\  gl_Position = mat_proj * mat_view * mat_model * vec4(i_vertex, 1.0);
         \\  v_color = vec4(i_color * i_light, 1.0);
         \\  v_tc = i_tc;
         \\}
@@ -54,6 +57,30 @@ pub fn main(init: std.process.Init) !void {
         ,
     });
     defer sprog_example.delete();
+
+    // Prepare matrices
+    var mat_proj: GL.mat4 = .A(.{
+        .{1.0, 0.0, 0.0, 0.0},
+        .{0.0, 1.0, 0.0, 0.0},
+        .{0.0, 0.0, 1.0, 0.0},
+        .{0.0, 0.0, 0.0, 1.0},
+    });
+    var mat_model: GL.mat4 = .A(.{
+        .{1.0, 0.0, 0.0, 0.0},
+        .{0.0, 1.0, 0.0, 0.0},
+        .{0.0, 0.0, 1.0, 0.0},
+        .{0.0, 0.0, 0.0, 1.0},
+    });
+    var mat_view: GL.mat4 = .A(.{
+        .{1.0, 0.0, 0.0, 0.0},
+        .{0.0, 1.0, 0.0, 0.0},
+        .{0.0, 0.0, 1.0, 0.0},
+        .{0.0, 0.0, 0.0, 1.0},
+    });
+    // and honestly, I don't care if these get modified or not.
+    _ = &mat_proj;
+    _ = &mat_model;
+    _ = &mat_view;
 
     // Bind texture uniforms
     {
@@ -126,6 +153,9 @@ pub fn main(init: std.process.Init) !void {
         {
             sprog_example.begin(vbo_tri);
             defer sprog_example.end();
+            GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_example.program), "mat_proj"), 1, .FALSE, &mat_proj);
+            GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_example.program), "mat_view"), 1, .FALSE, &mat_view);
+            GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_example.program), "mat_model"), 1, .FALSE, &mat_model);
             GL.ActiveTexture(C.GL_TEXTURE0 + 0);
             GL.BindTexture(.TEXTURE_2D, tex_example);
             defer ({

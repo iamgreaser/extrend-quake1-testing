@@ -37,11 +37,10 @@ static void xtrint_packet_write_i16le(xtr_handle_t *xtr, int16_t v) { xtrint_pac
 static void xtrint_packet_write_i32le(xtr_handle_t *xtr, int32_t v) { xtrint_packet_write_block(xtr, (const uint8_t *)&v, sizeof(v)); }
 static void xtrint_packet_write_i64le(xtr_handle_t *xtr, int64_t v) { xtrint_packet_write_block(xtr, (const uint8_t *)&v, sizeof(v)); }
 
-static void xtrint_packet_start(xtr_handle_t *xtr, xtr_typegroup_t typegroup, xtr_subtype_t subtype) {
+static void xtrint_packet_start(xtr_handle_t *xtr, xtr_msgtype_t msgtype) {
 	xtrint_assert(xtr->packet_buf_used == 0, "xtrint_packet_start while already building a packet!");
 	xtrint_packet_write_u32le(xtr, 0); // Skip length
-	xtrint_packet_write_u8(xtr, (uint8_t)typegroup);
-	xtrint_packet_write_u8(xtr, (uint8_t)subtype);
+	xtrint_packet_write_u16le(xtr, (uint16_t)msgtype);
 }
 
 static void xtrint_packet_end(xtr_handle_t *xtr) {
@@ -102,7 +101,7 @@ xtr_result_t xtr_connection_open(xtr_handle_t *xtr) {
 	xtr->fd = -1;
 
 	// Dump into a file
-	xtr->fd = open("protodump.binlog", O_WRONLY|O_CREAT, 0600);
+	xtr->fd = open("protodump.binlog", O_WRONLY|O_CREAT|O_TRUNC, 0600);
 	if (xtr->fd < 0) {
 		perror("open(xtr_connection_open)");
 		xtr->fd = -1;
@@ -117,7 +116,7 @@ xtr_result_t xtr_connection_open(xtr_handle_t *xtr) {
 	// Emit initial time
 	xtrint_time_fetch_usec(xtr, &now);
 	{
-		xtrint_packet_start(xtr, XTR_TYPEGROUP_FRAME_CONTROL, XTR_SUBTYPE_FRAME_CONTROL_CURRENT_TIME);
+		xtrint_packet_start(xtr, XTR_MSGTYPE_FRAME_CONTROL_CURRENT_TIME);
 		xtrint_packet_write_i64le(xtr, now);
 		xtrint_packet_end(xtr);
 	}
@@ -138,7 +137,7 @@ void xtr_frame_start(xtr_handle_t *xtr) {
 	xtr->frame_started_bool = XTR_TRUE;
 	xtrint_time_fetch_usec(xtr, &(xtr->frame_started_at_usec));
 	{
-		xtrint_packet_start(xtr, XTR_TYPEGROUP_FRAME_CONTROL, XTR_SUBTYPE_FRAME_CONTROL_FRAME_START);
+		xtrint_packet_start(xtr, XTR_MSGTYPE_FRAME_CONTROL_FRAME_START);
 		xtrint_packet_write_i64le(xtr, xtr->frame_started_at_usec);
 		xtrint_packet_end(xtr);
 	}
@@ -150,8 +149,25 @@ void xtr_frame_end(xtr_handle_t *xtr) {
 	xtrint_assert(xtr->frame_started_bool, "xtr_frame_end called but there is no active frame!");
 	xtr->frame_started_bool = XTR_FALSE;
 	{
-		xtrint_packet_start(xtr, XTR_TYPEGROUP_FRAME_CONTROL, XTR_SUBTYPE_FRAME_CONTROL_FRAME_END);
+		xtrint_packet_start(xtr, XTR_MSGTYPE_FRAME_CONTROL_FRAME_END);
 		xtrint_packet_write_i64le(xtr, now);
+		xtrint_packet_end(xtr);
+	}
+}
+
+void xtr_camera_set(xtr_handle_t *xtr, int camera_idx, float *mat4_view, float *mat4_proj) {
+	int i;
+
+	xtrint_assert(camera_idx >= 1 && camera_idx <= 0xFFFF, "invalid camera index for xtr_camera_set");
+	{
+		xtrint_packet_start(xtr, XTR_MSGTYPE_CAMERA_CONTROL_CAMERA_SET);
+		xtrint_packet_write_u16le(xtr, camera_idx);
+		for (i = 0; i < 4*4; i++) {
+			xtrint_packet_write_u32le(xtr, *(uint32_t *)&mat4_view[i]);
+		}
+		for (i = 0; i < 4*4; i++) {
+			xtrint_packet_write_u32le(xtr, *(uint32_t *)&mat4_proj[i]);
+		}
 		xtrint_packet_end(xtr);
 	}
 }

@@ -29,19 +29,19 @@ enum xtr_result_e {
 	XTR_ERROR_MISC_FAILURE = 1,
 };
 
-typedef enum xtr_typegroup_e xtr_typegroup_t;
-enum xtr_typegroup_e {
-	XTR_TYPEGROUP_FRAME_CONTROL = 0x01,
-};
+typedef enum xtr_msgtype_e xtr_msgtype_t;
+enum xtr_msgtype_e {
+	XTR_MSGTYPE_FRAME_CONTROL_CURRENT_TIME = 0x0101,
+	XTR_MSGTYPE_FRAME_CONTROL_FRAME_START = 0x0102,
+	XTR_MSGTYPE_FRAME_CONTROL_FRAME_END = 0x0103,
 
-typedef enum xtr_subtype_e xtr_subtype_t;
-enum xtr_subtype_e {
-	XTR_SUBTYPE_FRAME_CONTROL_CURRENT_TIME = 0x01,
-	XTR_SUBTYPE_FRAME_CONTROL_FRAME_START = 0x02,
-	XTR_SUBTYPE_FRAME_CONTROL_FRAME_END = 0x03,
+	XTR_MSGTYPE_CAMERA_CONTROL_CAMERA_SET = 0x0201,
 };
 
 xtr_result_t xtr_connection_open(xtr_handle_t *xtr);
 void xtr_connection_close(xtr_handle_t *xtr);
+
 void xtr_frame_start(xtr_handle_t *xtr);
 void xtr_frame_end(xtr_handle_t *xtr);
+
+void xtr_camera_set(xtr_handle_t *xtr, int camera_idx, float *mat4_view, float *mat4_proj);

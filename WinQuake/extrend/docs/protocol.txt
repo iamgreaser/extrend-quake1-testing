@@ -47,13 +47,16 @@ So, over a **reliable ordered octet stream** (e.g. TCP, file, serial port), all 
 
 Every packet body starts like so:
 
-    typegroup: u8,
-    subtype: u8,
+    msgtype: u16le,
     body: [_]u8,
 
-where `body` depends on the values of `typegroup` and `subtype`.
+where `body` depends on the value of `msgtype`.
+
+The upper byte of `msgtype` is a group (`typegroup`), and the lower byte of `msgtype` is a type within that group (`subtype`).
 
 typegroup and subtype numbers are specified in upper-case hexadecimal without a prefix or suffix, e.g. `1A` is equivalent to 26 in decimal. If a prefix and/or suffix is explicitly provided, it will be a `0x` prefix, e.g. `0x1A`.
+
+msgtype itself is denoted in a similar way, e.g. `7A65`, or `0x7A65` if a prefix is needed.
 
 For typegroup and subtype, `00` and `FF` are both reserved, so we start counting these at `01`, and we panic when we reach `FE` as that's a sign we almost certainly need to extend the space somehow.
 
@@ -75,28 +78,28 @@ typegroup is one of the following:
 
 typegroup 01: Frame Control
 
-`(typegroup, subtype)` list:
+msgtype list:
 
-- 01 01: Current time
-- 01 02: Frame start
-- 01 03: Frame end
+- 0101: Current time
+- 0102: Frame start
+- 0103: Frame end
 
 Packets:
 
-01 01: Current time:
+0101: Current time:
     i64le time_usec,
 
 Indicates the current full time for synchronisation.
 
 
-01 02: Frame start:
+0102: Frame start:
     i64le used_time_usec,
 
 We are about to start a new frame.
 `used_time_usec` denotes what time is to be used for shaders.
 
 
-01 03: Finish frame:
+0103: Frame end:
     i64le present_time_usec,
 
 Our new frame is complete, so now we need to show this frame.
@@ -107,24 +110,23 @@ If frames are being prepared ahead of time, then `present_time_usec` can be equa
 
 typegroup 81: Renderer Status
 
-`(typegroup, subtype)` list:
+msgtype list:
 
 TODO: work something out here
-- 82 ??: Add camera
 
 
 ------------------------------
 
 typegroup 02: Camera Control
 
-`(typegroup, subtype)` list:
+msgtype list:
 
-- 02 01: Update camera
+- 0201: Camera set (TEMPORARY)
 
 Packets:
 
 
-02 01: Set camera:
+02 01: Camera set:
     u16le camera_idx,
     mat4 view_matrix,
     mat4 projection_matrix,
@@ -135,7 +137,7 @@ Sets the view matrix for the given camera.
 
 typegroup 82: Camera Status
 
-`(typegroup, subtype)` list:
+msgtype list:
 
 TODO: work something out here
-- 82 ??: Add camera
+- 82??: Add camera

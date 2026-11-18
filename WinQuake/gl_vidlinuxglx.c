@@ -591,6 +591,7 @@ void GL_BeginRendering (int *x, int *y, int *width, int *height)
 
 void GL_EndRendering (void)
 {
+	xtr_camera_set(&base_xtr, 1, r_world_matrix, r_proj_3d_matrix);
 	xtr_frame_end(&base_xtr);
 	glFlush();
 	glXSwapBuffers(dpy, win);

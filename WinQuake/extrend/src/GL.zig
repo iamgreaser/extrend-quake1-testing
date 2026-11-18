@@ -263,26 +263,114 @@ pub var PixelStorei: *const fn (GLenum, GLint) callconv(.c) void = undefined;
 // GLES20: 3.7 Texturing
 //
 
+pub const texture_full_type_t = enum(GLenum) {
+    TEXTURE_2D = C.GL_TEXTURE_2D,
+    TEXTURE_CUBE_MAP = C.GL_TEXTURE_CUBE_MAP,
+};
+pub const texture_partial_type_t = enum(GLenum) {
+    TEXTURE_2D = C.GL_TEXTURE_2D,
+    TEXTURE_CUBE_MAP_POSITIVE_X = C.GL_TEXTURE_CUBE_MAP_POSITIVE_X,
+    TEXTURE_CUBE_MAP_NEGATIVE_X = C.GL_TEXTURE_CUBE_MAP_NEGATIVE_X,
+    TEXTURE_CUBE_MAP_POSITIVE_Y = C.GL_TEXTURE_CUBE_MAP_POSITIVE_Y,
+    TEXTURE_CUBE_MAP_NEGATIVE_Y = C.GL_TEXTURE_CUBE_MAP_NEGATIVE_Y,
+    TEXTURE_CUBE_MAP_POSITIVE_Z = C.GL_TEXTURE_CUBE_MAP_POSITIVE_Z,
+    TEXTURE_CUBE_MAP_NEGATIVE_Z = C.GL_TEXTURE_CUBE_MAP_NEGATIVE_Z,
+};
+
+pub const texture_format_t = enum(GLenum) {
+    ALPHA = C.GL_ALPHA,
+    RGB = C.GL_RGB,
+    RGBA = C.GL_RGBA,
+    LUMINANCE = C.GL_LUMINANCE,
+    LUMINANCE_ALPHA = C.GL_LUMINANCE_ALPHA,
+};
+pub const texture_type_t = enum(GLenum) {
+    UNSIGNED_BYTE = C.GL_UNSIGNED_BYTE,
+    UNSIGNED_SHORT_5_6_5 = C.GL_UNSIGNED_SHORT_5_6_5,
+    UNSIGNED_SHORT_4_4_4_4 = C.GL_UNSIGNED_SHORT_4_4_4_4,
+    UNSIGNED_SHORT_5_5_5_1 = C.GL_UNSIGNED_SHORT_5_5_5_1,
+};
+
 pub var ActiveTexture: *const fn (GLenum) callconv(.c) void = undefined;
 
-pub var TexImage2D: *const fn (GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, ?*const anyopaque) callconv(.c) void = undefined;
-pub var CopyTexImage2D: *const fn (GLenum, GLint, GLenum, GLint, GLint, GLsizei, GLsizei, GLint) callconv(.c) void = undefined;
-pub var TexSubImage2D: *const fn (GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, ?*const anyopaque) callconv(.c) void = undefined;
-pub var CopyTexSubImage2D: *const fn (GLenum, GLint, GLint, GLint, GLint, GLint, GLsizei, GLsizei) callconv(.c) void = undefined;
+// actually GLint for internalformat but that's for compatibility with using literal numbers 1,2,3,4 which isn't a thing in GLES2 as far as I can tell
+pub var _TexImage2D: *const fn (texture_partial_type_t, GLint, texture_format_t, GLsizei, GLsizei, GLint, texture_format_t, texture_type_t, ?*const anyopaque) callconv(.c) void = undefined;
+pub inline fn TexImage2D(target: texture_partial_type_t, level: GLint, comptime internalformat: texture_format_t, width: GLsizei, height: GLsizei, comptime border: GLint, comptime format: texture_format_t, comptime type_: texture_type_t, data: ?*const anyopaque) void {
+    // Compile-time checks
+    if (internalformat != format) {
+        @compileError("internalformat " ++ @tagName(internalformat) ++ " must match format " ++ @tagName(format));
+    }
+    if (!switch (format) {
+        .ALPHA, .LUMINANCE, .LUMINANCE_ALPHA => type_ == .UNSIGNED_BYTE,
+        .RGB => type_ == .UNSIGNED_BYTE or type_ == .UNSIGNED_SHORT_5_6_5,
+        .RGBA => type_ == .UNSIGNED_BYTE or type_ == .UNSIGNED_SHORT_4_4_4_4 or type_ == .UNSIGNED_SHORT_5_5_5_1,
+    }) {
+        @compileError("format " ++ @tagName(format) ++ " not compatible with type " ++ @tagName(type_));
+    }
+    if (border != 0) {
+        @compileError("border must be 0");
+    }
+    _TexImage2D(target, level, internalformat, width, height, border, format, type_, data);
+}
+pub var CopyTexImage2D: *const fn (texture_partial_type_t, GLint, GLenum, GLint, GLint, GLsizei, GLsizei, GLint) callconv(.c) void = undefined;
+pub var TexSubImage2D: *const fn (texture_partial_type_t, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, ?*const anyopaque) callconv(.c) void = undefined;
+pub var CopyTexSubImage2D: *const fn (texture_partial_type_t, GLint, GLint, GLint, GLint, GLint, GLsizei, GLsizei) callconv(.c) void = undefined;
 
-pub var CompressedTexImage2D: *const fn (GLenum, GLint, GLenum, GLsizei, GLsizei, GLint, GLsizei, ?*const anyopaque) callconv(.c) void = undefined;
-pub var CompressedTexSubImage2D: *const fn (GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLsizei, ?*const anyopaque) callconv(.c) void = undefined;
+pub var CompressedTexImage2D: *const fn (texture_partial_type_t, GLint, GLenum, GLsizei, GLsizei, GLint, GLsizei, ?*const anyopaque) callconv(.c) void = undefined;
+pub var CompressedTexSubImage2D: *const fn (texture_partial_type_t, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLsizei, ?*const anyopaque) callconv(.c) void = undefined;
 
-pub var TexParameteri: *const fn (GLenum, GLenum, GLint) callconv(.c) void = undefined;
-pub var TexParameterf: *const fn (GLenum, GLenum, GLfloat) callconv(.c) void = undefined;
-pub var TexParameteriv: *const fn (GLenum, GLenum, [*]const GLint) callconv(.c) void = undefined;
-pub var TexParameterfv: *const fn (GLenum, GLenum, [*]const GLfloat) callconv(.c) void = undefined;
+pub const texparameter_type_int_t = enum(GLenum) {
+    TEXTURE_WRAP_S = C.GL_TEXTURE_WRAP_S,
+    TEXTURE_WRAP_T = C.GL_TEXTURE_WRAP_T,
+    TEXTURE_MIN_FILTER = C.GL_TEXTURE_MIN_FILTER,
+    TEXTURE_MAG_FILTER = C.GL_TEXTURE_MAG_FILTER,
+};
+pub const texparameter_wrap_t = enum(GLint) {
+    CLAMP_TO_EDGE = C.GL_CLAMP_TO_EDGE,
+    REPEAT = C.GL_REPEAT,
+    MIRRORED_REPEAT = C.GL_MIRRORED_REPEAT,
+};
+pub const texparameter_min_filter_t = enum(GLint) {
+    NEAREST = C.GL_NEAREST,
+    LINEAR = C.GL_LINEAR,
+    NEAREST_MIPMAP_NEAREST = C.GL_NEAREST_MIPMAP_NEAREST,
+    NEAREST_MIPMAP_LINEAR = C.GL_NEAREST_MIPMAP_LINEAR,
+    LINEAR_MIPMAP_NEAREST = C.GL_LINEAR_MIPMAP_NEAREST,
+    LINEAR_MIPMAP_LINEAR = C.GL_LINEAR_MIPMAP_LINEAR,
+};
+pub const texparameter_mag_filter_t = enum(GLint) {
+    NEAREST = C.GL_NEAREST,
+    LINEAR = C.GL_LINEAR,
+};
+pub fn texparameter_val_int_t(comptime t: texparameter_type_int_t) type {
+    return switch (t) {
+        .TEXTURE_WRAP_S, .TEXTURE_WRAP_T => texparameter_wrap_t,
+        .TEXTURE_MIN_FILTER => texparameter_min_filter_t,
+        .TEXTURE_MAG_FILTER => texparameter_mag_filter_t,
+    };
+}
+// There are no float parameters in GLES2 apparently?
+pub var _TexParameteri: *const fn (texture_full_type_t, texparameter_type_int_t, GLint) callconv(.c) void = undefined;
+pub inline fn TexParameteri(target: texture_full_type_t, comptime pname: texparameter_type_int_t, param: texparameter_val_int_t(pname)) void {
+    _TexParameteri(target, pname, @backingInt(param));
+}
+//pub var TexParameterf: *const fn (texture_full_type_t, GLenum, GLfloat) callconv(.c) void = undefined;
+//pub var TexParameteriv: *const fn (texture_full_type_t, GLenum, [*]const GLint) callconv(.c) void = undefined;
+//pub var TexParameterfv: *const fn (texture_full_type_t, GLenum, [*]const GLfloat) callconv(.c) void = undefined;
 
-pub var GenerateMipmap: *const fn (GLenum) callconv(.c) void = undefined;
+pub var GenerateMipmap: *const fn (texture_full_type_t) callconv(.c) void = undefined;
 
-pub var BindTexture: *const fn (GLenum, GLuint) callconv(.c) void = undefined;
+pub var BindTexture: *const fn (texture_full_type_t, GLuint) callconv(.c) void = undefined;
 pub var GenTextures: *const fn (GLsizei, [*]GLuint) callconv(.c) void = undefined;
+pub fn GenTexture() GLuint {
+    var result = [1]GLuint{0};
+    GenTextures(1, &result);
+    return result[0];
+}
 pub var DeleteTextures: *const fn (GLsizei, [*]const GLuint) callconv(.c) void = undefined; // TODO: Confirm that this is actually treated as const, despite not being declared as such
+pub fn DeleteTexture(tex: GLuint) void {
+    DeleteTextures(1, &.{tex});
+}
 
 //
 // GLES20: 4.1 Per-Fragment Operations

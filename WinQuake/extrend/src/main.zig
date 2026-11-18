@@ -30,31 +30,64 @@ pub fn main(init: std.process.Init) !void {
     const va_tri_t = struct {
         i_vertex: [3]f32,
         i_color: [3]f32,
+        i_tc: [2]f32,
         i_light: f32,
     };
 
     var sprog_example = try shader_program_t(va_tri_t).create(.{
-        .vertex =
+        .common =
         \\varying mediump vec4 v_color;
+        \\varying mediump vec2 v_tc;
+        ,
+        .vertex =
         \\void main() {
         \\  gl_Position = vec4(i_vertex, 1.0);
         \\  v_color = vec4(i_color * i_light, 1.0);
+        \\  v_tc = i_tc;
         \\}
         ,
         .fragment =
-        \\varying mediump vec4 v_color;
+        \\uniform sampler2D tex_main;
         \\void main() {
-        \\  gl_FragColor = v_color;
+        \\  gl_FragColor = v_color * texture2D(tex_main, v_tc);
         \\}
         ,
     });
     defer sprog_example.delete();
 
+    // Bind texture uniforms
+    {
+        GL.UseProgram(sprog_example.program);
+        defer GL.UseProgram(0);
+        GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_example.program), "tex_main"), 0);
+    }
+
+    // Build texture
+    const tex_example = GL.GenTexture();
+    defer GL.DeleteTexture(tex_example);
+    {
+        GL.BindTexture(.TEXTURE_2D, tex_example);
+        defer GL.BindTexture(.TEXTURE_2D, 0);
+        GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MIN_FILTER, .LINEAR_MIPMAP_LINEAR);
+        GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MAG_FILTER, .LINEAR);
+        var buf: [64][64][1]u8 = undefined;
+        for (&buf, 0..) |*row, ysz| {
+            for (row, 0..) |*d, xsz| {
+                const x: i32 = @intCast(xsz);
+                const y: i32 = @intCast(ysz);
+                const v: u8 = @intCast(((x ^ y) << 2) | ((x ^ y) >> (6 - 2)));
+                d[0] = v;
+            }
+        }
+        GL.TexImage2D(.TEXTURE_2D, 0, .LUMINANCE, 64, 64, 0, .LUMINANCE, .UNSIGNED_BYTE, &buf);
+        GL.GenerateMipmap(.TEXTURE_2D);
+    }
+
     // Create VBO+VA
     const va_tri = [_]va_tri_t{
-        .{ .i_vertex = .{ 0.0, 0.9, 0.5 }, .i_color = .{ 1.0, 0.0, 0.0 }, .i_light = 1.0 / 3.0 },
-        .{ .i_vertex = .{ 0.7, -0.5, 0.5 }, .i_color = .{ 0.0, 1.0, 0.0 }, .i_light = 2.0 / 3.0 },
-        .{ .i_vertex = .{ -0.7, -0.5, 0.5 }, .i_color = .{ 0.0, 0.0, 1.0 }, .i_light = 3.0 / 3.0 },
+        .{ .i_vertex = .{ 0.0, 0.9, 0.5 }, .i_color = .{ 1.0, 0.0, 0.0 }, .i_tc = .{ 0.0, 0.0 }, .i_light = 1.0 / 3.0 },
+        .{ .i_vertex = .{ 0.7, -0.5, 0.5 }, .i_color = .{ 0.0, 1.0, 0.0 }, .i_tc = .{ 1.0, 0.0 }, .i_light = 2.0 / 3.0 },
+        .{ .i_vertex = .{ -0.7, -0.5, 0.5 }, .i_color = .{ 0.0, 0.0, 1.0 }, .i_tc = .{ 0.0, 1.0 }, .i_light = 3.0 / 3.0 },
     };
     var vbo_tri: GL.GLuint = GL.GenBuffer();
     defer ({
@@ -93,6 +126,12 @@ pub fn main(init: std.process.Init) !void {
         {
             sprog_example.begin(vbo_tri);
             defer sprog_example.end();
+            GL.ActiveTexture(C.GL_TEXTURE0 + 0);
+            GL.BindTexture(.TEXTURE_2D, tex_example);
+            defer ({
+                GL.ActiveTexture(C.GL_TEXTURE0 + 0);
+                GL.BindTexture(.TEXTURE_2D, 0);
+            });
             GL.DrawArrays(.TRIANGLES, 0, va_tri.len);
         }
 
@@ -123,6 +162,7 @@ pub fn shader_program_t(comptime T_va: type) type {
     return struct {
         const Self = @This();
         pub const CreateOptions = struct {
+            common: [*:0]const u8 = "",
             vertex: [*:0]const u8,
             fragment: [*:0]const u8,
         };
@@ -158,12 +198,14 @@ pub fn shader_program_t(comptime T_va: type) type {
                 }
                 break :result .{ header_v_build, header_f_build };
             };
-            GL.ShaderSource(shader_v, 2, &[_][*:0]const u8{
+            GL.ShaderSource(shader_v, 3, &[_][*:0]const u8{
                 ("#version 100\n" ++ header_v ++ "#line 1\n"),
+                options.common,
                 options.vertex,
             }, null);
-            GL.ShaderSource(shader_f, 2, &[_][*:0]const u8{
+            GL.ShaderSource(shader_f, 3, &[_][*:0]const u8{
                 ("#version 100\n" ++ header_f ++ "#line 1\n"),
+                options.common,
                 options.fragment,
             }, null);
             GL.CompileShader(shader_v);

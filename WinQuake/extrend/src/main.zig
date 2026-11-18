@@ -27,14 +27,13 @@ pub fn main(init: std.process.Init) !void {
     log.info("Debug hook prepared", .{});
 
     // Create shader
-    const va_tri_t = struct {
+    const va_model_t = struct {
         i_vertex: GL.vec3,
         i_color: GL.vec3,
         i_tc: GL.vec2,
-        i_light: f32,
     };
 
-    var sprog_example = try shader_program_t(va_tri_t).create(.{
+    var sprog_example = try shader_program_t(va_model_t).create(.{
         .common =
         \\varying mediump vec4 v_color;
         \\varying mediump vec2 v_tc;
@@ -45,7 +44,7 @@ pub fn main(init: std.process.Init) !void {
         \\uniform highp mat4 mat_view;
         \\void main() {
         \\  gl_Position = mat_proj * mat_view * mat_model * vec4(i_vertex, 1.0);
-        \\  v_color = vec4(i_color * i_light, 1.0);
+        \\  v_color = vec4(i_color, 1.0);
         \\  v_tc = i_tc;
         \\}
         ,
@@ -59,27 +58,23 @@ pub fn main(init: std.process.Init) !void {
     defer sprog_example.delete();
 
     // Prepare matrices
-    var mat_proj: GL.mat4 = .A(.{
-        .{1.0, 0.0, 0.0, 0.0},
-        .{0.0, 1.0, 0.0, 0.0},
-        .{0.0, 0.0, 1.0, 0.0},
-        .{0.0, 0.0, 0.0, 1.0},
-    });
-    var mat_model: GL.mat4 = .A(.{
-        .{1.0, 0.0, 0.0, 0.0},
-        .{0.0, 1.0, 0.0, 0.0},
-        .{0.0, 0.0, 1.0, 0.0},
-        .{0.0, 0.0, 0.0, 1.0},
-    });
-    var mat_view: GL.mat4 = .A(.{
-        .{1.0, 0.0, 0.0, 0.0},
-        .{0.0, 1.0, 0.0, 0.0},
-        .{0.0, 0.0, 1.0, 0.0},
-        .{0.0, 0.0, 0.0, 1.0},
-    });
+    const scale_x: f32 = @as(f32, sdl_host.screen_w) / @as(f32, sdl_host.screen_h);
+    const scale_y: f32 = 1.0;
+    const z_near: f32 = 0.1;
+    const z_far: f32 = 100.0;
+    var mat_proj = GL.mat4.make_frustum_3d(
+        -scale_x * z_near,
+        scale_x * z_near,
+        -scale_y * z_near,
+        scale_y * z_near,
+        z_near,
+        z_far,
+    ); // l,r,b,t,n,f
+    //var mat_proj = GL.mat4.identity();
+    //mat_proj = GL.mat4.identity();
+    var mat_view = GL.mat4.identity().matmul(&GL.mat4.make_translate_3d(0.0, 0.0, -3.0));
     // and honestly, I don't care if these get modified or not.
     _ = &mat_proj;
-    _ = &mat_model;
     _ = &mat_view;
 
     // Bind texture uniforms
@@ -111,21 +106,77 @@ pub fn main(init: std.process.Init) !void {
     }
 
     // Create VBO+VA
-    const va_tri = [_]va_tri_t{
-        .{ .i_vertex = .A(.{ 0.0, 0.9, 0.5 }), .i_color = .A(.{ 1.0, 0.0, 0.0 }), .i_tc = .A(.{ 0.0, 0.0 } ), .i_light = 1.0 / 3.0 },
-        .{ .i_vertex = .A(.{ 0.7, -0.5, 0.5 }), .i_color = .A(.{ 0.0, 1.0, 0.0 }), .i_tc = .A(.{ 1.0, 0.0 } ), .i_light = 2.0 / 3.0 },
-        .{ .i_vertex = .A(.{ -0.7, -0.5, 0.5 }), .i_color = .A(.{ 0.0, 0.0, 1.0 }), .i_tc = .A(.{ 0.0, 1.0 } ), .i_light = 3.0 / 3.0 },
-    };
-    var vbo_tri: GL.GLuint = GL.GenBuffer();
-    defer ({
-        GL.DeleteBuffer(vbo_tri);
-        vbo_tri = 0;
-    });
+    const va_model = [_]va_model_t{
+        // +Z
+        .{ .i_vertex = .A(.{ -1.0, -1.0, 1.0 }), .i_color = .A(.{ 1.0, 0.0, 0.0 }), .i_tc = .A(.{ 0.0, 1.0 }) },
+        .{ .i_vertex = .A(.{ 1.0, -1.0, 1.0 }), .i_color = .A(.{ 0.0, 1.0, 0.0 }), .i_tc = .A(.{ 1.0, 1.0 }) },
+        .{ .i_vertex = .A(.{ -1.0, 1.0, 1.0 }), .i_color = .A(.{ 0.0, 0.0, 1.0 }), .i_tc = .A(.{ 0.0, 0.0 }) },
+        .{ .i_vertex = .A(.{ 1.0, 1.0, 1.0 }), .i_color = .A(.{ 0.7, 0.7, 0.0 }), .i_tc = .A(.{ 1.0, 0.0 }) },
 
+        // +X
+        .{ .i_vertex = .A(.{ 1.0, -1.0, 1.0 }), .i_color = .A(.{ 1.0, 0.0, 0.0 }), .i_tc = .A(.{ 0.0, 1.0 }) },
+        .{ .i_vertex = .A(.{ 1.0, -1.0, -1.0 }), .i_color = .A(.{ 0.0, 1.0, 0.0 }), .i_tc = .A(.{ 1.0, 1.0 }) },
+        .{ .i_vertex = .A(.{ 1.0, 1.0, 1.0 }), .i_color = .A(.{ 0.0, 0.0, 1.0 }), .i_tc = .A(.{ 0.0, 0.0 }) },
+        .{ .i_vertex = .A(.{ 1.0, 1.0, -1.0 }), .i_color = .A(.{ 0.7, 0.7, 0.0 }), .i_tc = .A(.{ 1.0, 0.0 }) },
+
+        // -Z
+        .{ .i_vertex = .A(.{ 1.0, -1.0, -1.0 }), .i_color = .A(.{ 1.0, 0.0, 0.0 }), .i_tc = .A(.{ 0.0, 1.0 }) },
+        .{ .i_vertex = .A(.{ -1.0, -1.0, -1.0 }), .i_color = .A(.{ 0.0, 1.0, 0.0 }), .i_tc = .A(.{ 1.0, 1.0 }) },
+        .{ .i_vertex = .A(.{ 1.0, 1.0, -1.0 }), .i_color = .A(.{ 0.0, 0.0, 1.0 }), .i_tc = .A(.{ 0.0, 0.0 }) },
+        .{ .i_vertex = .A(.{ -1.0, 1.0, -1.0 }), .i_color = .A(.{ 0.7, 0.7, 0.0 }), .i_tc = .A(.{ 1.0, 0.0 }) },
+
+        // -X
+        .{ .i_vertex = .A(.{ -1.0, -1.0, -1.0 }), .i_color = .A(.{ 1.0, 0.0, 0.0 }), .i_tc = .A(.{ 0.0, 1.0 }) },
+        .{ .i_vertex = .A(.{ -1.0, -1.0, 1.0 }), .i_color = .A(.{ 0.0, 1.0, 0.0 }), .i_tc = .A(.{ 1.0, 1.0 }) },
+        .{ .i_vertex = .A(.{ -1.0, 1.0, -1.0 }), .i_color = .A(.{ 0.0, 0.0, 1.0 }), .i_tc = .A(.{ 0.0, 0.0 }) },
+        .{ .i_vertex = .A(.{ -1.0, 1.0, 1.0 }), .i_color = .A(.{ 0.7, 0.7, 0.0 }), .i_tc = .A(.{ 1.0, 0.0 }) },
+
+        // +Y
+        .{ .i_vertex = .A(.{ -1.0, 1.0, 1.0 }), .i_color = .A(.{ 1.0, 0.0, 0.0 }), .i_tc = .A(.{ 0.0, 1.0 }) },
+        .{ .i_vertex = .A(.{  1.0, 1.0, 1.0 }), .i_color = .A(.{ 0.0, 1.0, 0.0 }), .i_tc = .A(.{ 1.0, 1.0 }) },
+        .{ .i_vertex = .A(.{ -1.0, 1.0, -1.0 }), .i_color = .A(.{ 0.0, 0.0, 1.0 }), .i_tc = .A(.{ 0.0, 0.0 }) },
+        .{ .i_vertex = .A(.{  1.0, 1.0, -1.0 }), .i_color = .A(.{ 0.7, 0.7, 0.0 }), .i_tc = .A(.{ 1.0, 0.0 }) },
+
+        // -Y
+        .{ .i_vertex = .A(.{ -1.0, -1.0, -1.0 }), .i_color = .A(.{ 1.0, 0.0, 0.0 }), .i_tc = .A(.{ 0.0, 1.0 }) },
+        .{ .i_vertex = .A(.{  1.0, -1.0, -1.0 }), .i_color = .A(.{ 0.0, 1.0, 0.0 }), .i_tc = .A(.{ 1.0, 1.0 }) },
+        .{ .i_vertex = .A(.{ -1.0, -1.0, 1.0 }), .i_color = .A(.{ 0.0, 0.0, 1.0 }), .i_tc = .A(.{ 0.0, 0.0 }) },
+        .{ .i_vertex = .A(.{  1.0, -1.0, 1.0 }), .i_color = .A(.{ 0.7, 0.7, 0.0 }), .i_tc = .A(.{ 1.0, 0.0 }) },
+
+    };
+    const va_model_idx = [_][3]u16{
+        .{ 0, 1, 2 },
+        .{ 3, 2, 1 },
+        .{ 4, 5, 6 },
+        .{ 7, 6, 5 },
+        .{ 8, 9, 10 },
+        .{ 11, 10, 9 },
+        .{ 12, 13, 14 },
+        .{ 15, 14, 13 },
+        .{ 16, 17, 18 },
+        .{ 19, 18, 17 },
+        .{ 20, 21, 22 },
+        .{ 23, 22, 21 },
+    };
+    var vbo_model: GL.GLuint = GL.GenBuffer();
+    defer ({
+        GL.DeleteBuffer(vbo_model);
+        vbo_model = 0;
+    });
     {
-        GL.BindBuffer(.ARRAY_BUFFER, vbo_tri);
+        GL.BindBuffer(.ARRAY_BUFFER, vbo_model);
         defer GL.BindBuffer(.ARRAY_BUFFER, 0);
-        GL.BufferData(.ARRAY_BUFFER, @sizeOf(@TypeOf(va_tri)), &va_tri, .STATIC_DRAW);
+        GL.BufferData(.ARRAY_BUFFER, @sizeOf(@TypeOf(va_model)), &va_model, .STATIC_DRAW);
+    }
+    var vbo_model_idx: GL.GLuint = GL.GenBuffer();
+    defer ({
+        GL.DeleteBuffer(vbo_model_idx);
+        vbo_model_idx = 0;
+    });
+    {
+        GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, vbo_model_idx);
+        defer GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, 0);
+        GL.BufferData(.ELEMENT_ARRAY_BUFFER, @sizeOf(@TypeOf(va_model_idx)), &va_model_idx, .STATIC_DRAW);
     }
 
     // Load input data filename
@@ -141,17 +192,25 @@ pub fn main(init: std.process.Init) !void {
     // Start!
     log.info("Ready!", .{});
 
+    var now: f64 = 0.0;
     while (true) {
         // Initialise scene
         GL.ClearColor(0.1, 0.0, 0.2, 0.0);
-        GL.ClearDepthf(0.0);
-        GL.Disable(.DEPTH_TEST);
+        //GL.ClearDepthf(1.0); // range is 0 <= depth <= 1; default is 1
+        GL.Enable(.DEPTH_TEST);
+        GL.Enable(.CULL_FACE);
         GL.Clear(.{ .COLOR_BUFFER_BIT = true, .DEPTH_BUFFER_BIT = true });
+
+        // Apply transformations
+        var mat_model = GL.mat4.identity();
+        _ = &mat_model;
+        mat_model = mat_model.matmul(&GL.mat4.make_rotate_rad(@floatCast(@mod(now * 3.141593 * 2.0 * 0.3, 3.141593 * 2.0)), 1.0, 0.0, 0.0));
+        mat_model = mat_model.matmul(&GL.mat4.make_rotate_rad(@floatCast(@mod(now * 3.141593 * 2.0 * 0.9, 3.141593 * 2.0)), 0.0, 1.0, 0.0));
 
         // Render
         // GLES 2.0 doesn't have VAOs, so we need to do this every time.
         {
-            sprog_example.begin(vbo_tri);
+            sprog_example.begin(vbo_model);
             defer sprog_example.end();
             GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_example.program), "mat_proj"), 1, .FALSE, &mat_proj);
             GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_example.program), "mat_view"), 1, .FALSE, &mat_view);
@@ -162,7 +221,11 @@ pub fn main(init: std.process.Init) !void {
                 GL.ActiveTexture(C.GL_TEXTURE0 + 0);
                 GL.BindTexture(.TEXTURE_2D, 0);
             });
-            GL.DrawArrays(.TRIANGLES, 0, va_tri.len);
+            {
+                GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, vbo_model_idx);
+                defer GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, 0);
+                GL.DrawElements(.TRIANGLES, va_model_idx.len * 3, .UNSIGNED_SHORT, @ptrFromInt(0));
+            }
         }
 
         // Flip
@@ -172,6 +235,10 @@ pub fn main(init: std.process.Init) !void {
         if (!try sdl_host.update()) {
             break;
         }
+
+        // Next frame!
+        // TODO: Time things properly!
+        now = now + 1.0 / 60.0;
     }
 
     log.info("Final GL error status: {d}", .{GL.GetError()});
@@ -273,7 +340,7 @@ pub fn shader_program_t(comptime T_va: type) type {
                             GL.vec3 => .{ 3, f32 },
                             GL.vec4 => .{ 4, f32 },
                             else => .{ 1, fi_type },
-                        }
+                        },
                     };
                     const loc = GL.GetAttribLocation(@intCast(self.program), fi_name);
                     if (loc >= 0) {

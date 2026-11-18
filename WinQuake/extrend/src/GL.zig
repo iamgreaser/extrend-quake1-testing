@@ -102,6 +102,10 @@ fn vec(comptime T: type, comptime N: u8) type {
         pub fn A(a: [N]T) @This() {
             return .{ .a = a };
         }
+
+        pub fn zero() @This() {
+            return .{ .a = @splat(0) };
+        }
     };
 }
 pub const vec2 = vec(f32, 2);
@@ -109,23 +113,150 @@ pub const vec3 = vec(f32, 3);
 pub const vec4 = vec(f32, 4);
 
 fn mat(comptime T: type, comptime N: u8) type {
+    // In this case, T *MUST* be a floating-point type.
+    const vec_type = switch(N) {
+        2 => vec2,
+        3 => vec3,
+        4 => vec4,
+        else => @compileError("unhandled matrix dimension"),
+    };
     return extern union {
-        // Array
+        // Array: [column][row]
         a: [N][N]T,
 
-        // Constructor
+        // Constructors
         pub fn A(a: [N][N]T) @This() {
             return .{ .a = a };
         }
 
+        pub fn zero() @This() {
+            return .{ .a = @splat(@splat(0)) };
+        }
+
         pub fn identity() @This() {
             return comptime m: {
-                var m: [N][N]T = @splat(0);
+                var m = @This().zero();
                 for (0..N) |i| {
-                    m[i][i] = 1;
+                    m.a[i][i] = 1;
                 }
                 break :m m;
             };
+        }
+
+        // Classic OpenGL 1.0 constructors
+        pub fn make_rotate_rad(angle: T, x: T, y: T, z: T) @This() {
+            if (N != 4) {
+                @compileError("cannot use this function for a non-4x4 matrix");
+            }
+            const vl = @max(0.0001, @sqrt(x*x + y*y + z*z));
+            const xn = x/vl;
+            const yn = y/vl;
+            const zn = z/vl;
+            const s: T = @sin(angle);
+            const c: T = @cos(angle);
+            //
+            // u = normalized (x,y,z) T
+            //
+            //     (  0 -zn  yn )
+            // S = ( zn   0 -xn )
+            //     (-yn  xn   0 )
+            //
+            // top-left 3x3 = u.uT + cos(ang)*(Identity - u.uT) + sin(ang)*S
+            return (@This(){ .a = .{
+                .{(xn*xn)*(1-c) + c, -zn*s + (xn*yn)*(1-c), yn*s + (xn*zn)*(1-c), 0},
+                .{zn*s + (yn*xn)*(1-c), (yn*yn)*(1-c) + c, -xn*s + (yn*zn)*(1-c), 0},
+                .{-yn*s + (zn*xn)*(1-c), xn*s + (zn*yn)*(1-c), (zn*xn)*(1-c) + c, 0},
+                .{0, 0, 0, 1},
+            }}).transpose();
+        }
+
+        pub fn make_scale_3d(x: T, y: T, z: T) @This() {
+            if (N != 4) {
+                @compileError("cannot use this function for a non-4x4 matrix");
+            }
+            return (@This(){ .a = .{
+                .{x, 0, 0, 0},
+                .{0, y, 0, 0},
+                .{0, 0, z, 0},
+                .{0, 0, 0, 1},
+            }}).transpose();
+        }
+
+        pub fn make_translate_3d(x: T, y: T, z: T) @This() {
+            if (N != 4) {
+                @compileError("cannot use this function for a non-4x4 matrix");
+            }
+            return (@This(){ .a = .{
+                .{1, 0, 0, x},
+                .{0, 1, 0, y},
+                .{0, 0, 1, z},
+                .{0, 0, 0, 1},
+            }}).transpose();
+        }
+
+        pub fn make_frustum_3d(l: T, r: T, b: T, t: T, n: T, f: T) @This() {
+            if (N != 4) {
+                @compileError("cannot use this function for a non-4x4 matrix");
+            }
+            return (@This(){ .a = .{
+                .{2*n/(r-l), 0, (r+l)/(r-l), 0},
+                .{0, 2*n/(t-b), (t+b)/(t-b), 0},
+                .{0, 0, -(f+n)/(f-n), -2*f*n/(f-n)},
+                .{0, 0, -1, 0},
+            }}).transpose();
+        }
+
+        pub fn make_ortho_3d(l: T, r: T, b: T, t: T, n: T, f: T) @This() {
+            if (N != 4) {
+                @compileError("cannot use this function for a non-4x4 matrix");
+            }
+            return (@This(){ .a = .{
+                .{2/(r-l), 0, 0, -(r+l)/(r-l)},
+                .{0, 2/(t-b), 0, -(t+b)/(t-b)},
+                .{0, 0, -2/(f-n), -(f+n)/(f-n)},
+                .{0, 0, 0, 1},
+            }}).transpose();
+        }
+
+        // Basic operations
+        pub fn transpose(self: *const @This()) @This() {
+            var m = @This().zero();
+            for (0..N) |i| {
+                for (0..N) |j| {
+                    m.a[i][j] = self.a[j][i];
+                }
+            }
+            return m;
+        }
+
+        pub fn matmul(self: *const @This(), other: *const @This()) @This() {
+            var m = @This().zero();
+            for (0..N) |i| {
+                for (0..N) |j| {
+                    // i = column, j = row
+                    var accum: T = 0;
+                    for (0..N) |k| {
+                        // row of self, column of other
+                        accum += self.a[k][j] * other.a[i][k];
+                    }
+                    m.a[i][j] = accum;
+                }
+            }
+            return m;
+        }
+
+        pub fn mul(self: *const @This(), other: *const vec_type) vec_type {
+            var v = vec_type.zero();
+            for (0..N) |i| {
+                // i = row
+                var accum: T = 0;
+                for (0..N) |j| {
+                    // row of self, column of other
+                    accum += self.a[j][i] * other.a[j];
+                }
+                v[i] = accum;
+            }
+            return v;
         }
     };
 }

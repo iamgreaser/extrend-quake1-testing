@@ -9,6 +9,17 @@ const helpers = @import("helpers.zig");
 const GL = @import("GL.zig");
 const sdl_host = @import("sdl_host.zig");
 
+pub const msgtype_t = enum(u16) {
+    frame_control_current_time = 0x0101,
+    frame_control_frame_start = 0x0102,
+    frame_control_frame_end = 0x0103,
+
+    camera_control_camera_set = 0x0201,
+
+    // Make this nonexhaustive
+    _,
+};
+
 pub fn main(init: std.process.Init) !void {
     // This is appropriate for anything that lives as long as the process.
     //const arena: std.mem.Allocator = init.arena.allocator();
@@ -61,7 +72,7 @@ pub fn main(init: std.process.Init) !void {
     const scale_x: f32 = @as(f32, sdl_host.screen_w) / @as(f32, sdl_host.screen_h);
     const scale_y: f32 = 1.0;
     const z_near: f32 = 0.1;
-    const z_far: f32 = 100.0;
+    const z_far: f32 = 1000.0;
     var mat_proj = GL.mat4.make_frustum_3d(
         -scale_x * z_near,
         scale_x * z_near,
@@ -188,11 +199,18 @@ pub fn main(init: std.process.Init) !void {
     });
     defer input_file.close(io);
 
+    // Set up input reader
+    // Force the streaming syscall API as the input is normally a stream.
+    var proto_reader_buffer: [0x10000 + 4]u8 = undefined;
+    var proto_reader_file = input_file.readerStreaming(io, &proto_reader_buffer);
+    var proto_reader = &proto_reader_file.interface;
+    var proto_reader_alive: bool = true;
+
     // Start!
     log.info("Ready!", .{});
 
     var now: f64 = 0.0;
-    while (true) {
+    each_frame: while (true) {
         // Initialise scene
         GL.ClearColor(0.1, 0.0, 0.2, 0.0);
         //GL.ClearDepthf(1.0); // range is 0 <= depth <= 1; default is 1
@@ -205,6 +223,70 @@ pub fn main(init: std.process.Init) !void {
         _ = &mat_model;
         mat_model = mat_model.matmul(&GL.mat4.make_rotate_rad(@floatCast(@mod(now * 3.141593 * 2.0 * 0.3, 3.141593 * 2.0)), 1.0, 0.0, 0.0));
         mat_model = mat_model.matmul(&GL.mat4.make_rotate_rad(@floatCast(@mod(now * 3.141593 * 2.0 * 0.9, 3.141593 * 2.0)), 0.0, 1.0, 0.0));
+        mat_model = mat_model.matmul(&GL.mat4.make_scale_3d(100.0, 100.0, 100.0));
+
+        // Update scene
+        each_msg: while (proto_reader_alive) {
+            const msglen = proto_reader.takeInt(u32, .little) catch |e| switch (e) {
+                error.EndOfStream => {
+                    log.warn("Input stream ended", .{});
+                    proto_reader_alive = false;
+                    break :each_msg;
+                },
+                else => |specific_e| return specific_e,
+            };
+            const msgbuf = try proto_reader.peek(msglen);
+            var reader = std.Io.Reader.fixed(msgbuf);
+            {
+                // DO NOT TOUCH proto_reader WHILE WE LOOK AT THE BUFFER, IT WILL BREAK THINGS
+                switch (@as(msgtype_t, @fromBackingInt(@intCast(try reader.takeInt(u16, .little))))) {
+                    .frame_control_current_time => {
+                        const proto_now = try reader.takeInt(u64, .little);
+                        _ = &proto_now;
+                        // TODO!
+                        // ...9 digits of seconds will be enough for now
+                        log.debug("@{d:0>9}.{d:0>6} current time", .{ @divFloor(proto_now, 1000 * 1000), @mod(proto_now, 1000 * 1000) });
+                    },
+
+                    .frame_control_frame_start => {
+                        const proto_now = try reader.takeInt(u64, .little);
+                        _ = &proto_now;
+                        log.debug("@{d:0>9}.{d:0>6} frame start", .{ @divFloor(proto_now, 1000 * 1000), @mod(proto_now, 1000 * 1000) });
+                    },
+
+                    .frame_control_frame_end => {
+                        const proto_now = try reader.takeInt(u64, .little);
+                        _ = &proto_now;
+                        log.debug("@{d:0>9}.{d:0>6} frame end", .{ @divFloor(proto_now, 1000 * 1000), @mod(proto_now, 1000 * 1000) });
+                        // Present it!
+                        try proto_reader.discardAll(msglen);
+                        break :each_msg;
+                    },
+
+                    .camera_control_camera_set => {
+                        const camera_idx = try reader.takeInt(u16, .little);
+                        if (camera_idx == 1) {
+                            for (&mat_view.a) |*col| {
+                                for (col) |*d| {
+                                    d.* = @bitCast(try reader.takeInt(u32, .little));
+                                }
+                            }
+                            for (&mat_proj.a) |*col| {
+                                for (col) |*d| {
+                                    d.* = @bitCast(try reader.takeInt(u32, .little));
+                                }
+                            }
+                        }
+                    },
+
+                    else => |msgtype| {
+                        log.err("unhandled input message type {X:0>4} ({})", .{ @backingInt(msgtype), msgtype });
+                        return error.UnhandledInputMessage;
+                    },
+                }
+            }
+            try proto_reader.discardAll(msglen);
+        }
 
         // Render
         // GLES 2.0 doesn't have VAOs, so we need to do this every time.
@@ -232,7 +314,7 @@ pub fn main(init: std.process.Init) !void {
         try sdl_host.present_frame();
 
         if (!try sdl_host.update()) {
-            break;
+            break :each_frame;
         }
 
         // Next frame!

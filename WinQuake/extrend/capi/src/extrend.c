@@ -150,6 +150,7 @@ void xtr_frame_end(xtr_handle_t *xtr) {
 	xtr->frame_started_bool = XTR_FALSE;
 	{
 		xtrint_packet_start(xtr, XTR_MSGTYPE_FRAME_CONTROL_FRAME_END);
+		xtrint_time_fetch_usec(xtr, &now);
 		xtrint_packet_write_i64le(xtr, now);
 		xtrint_packet_end(xtr);
 	}

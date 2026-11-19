@@ -1,4 +1,4 @@
-// GLES 2.0 extension loader and wrapper.
+// GLES 3.0 extension loader and wrapper.
 
 const std = @import("std");
 const Io = std.Io;

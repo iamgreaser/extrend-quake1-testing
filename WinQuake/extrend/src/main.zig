@@ -372,7 +372,7 @@ pub fn main(init: std.process.Init) !void {
         log.debug("realtime {d:9.4}", .{realtime});
 
         // Render
-        // GLES 2.0 doesn't have VAOs, so we need to do this every time.
+        // GLES 2.0 doesn't have VAOs, so we need to do this every time. - TODO: Not do the binds every time, because we're using GLES 3.0 now and that does have VAOs
         if (buf_map[1 - 1].gl_object != 0) {
             // Face windings are reversed from usual in Quake
             GL.FrontFace(.CW);

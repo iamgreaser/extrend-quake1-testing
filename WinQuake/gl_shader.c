@@ -9,6 +9,7 @@ struct sprog_dlight_attribs_s sprog_dlight_attribs;
 struct sprog_dlight_uniforms_s sprog_dlight_uniforms;
 GLuint vao_dlight = 0;
 GLuint vbo_dlight = 0;
+GLuint vbo_dlight_indices = 0;
 
 GLenum sprog_aliasmodel;
 struct sprog_aliasmodel_attribs_s sprog_aliasmodel_attribs;

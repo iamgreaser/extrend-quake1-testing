@@ -141,6 +141,55 @@ pub fn main(init: std.process.Init) !void {
     });
     defer sprog_part.delete();
 
+    // Create shader for world mesh while I don't have that functionality properly implemented yet
+    const glpolyvert_t = extern struct {
+        i_vertex: GL.vec3,
+        i_tc_main: GL.vec2,
+        i_tc_lightmap: GL.vec2,
+        i_light_style: GL.vec4,
+    };
+    var sprog_dlight = try shader_program_t(glpolyvert_t).create(.{
+        .common =
+        \\varying mediump vec2 v_tc_main;
+        \\varying mediump vec2 v_tc_lightmap;
+        \\varying mediump vec4 v_light_scale;
+        ,
+        .vertex =
+        \\uniform highp mat4 mat_proj;
+        \\uniform highp mat4 mat_view;
+        \\uniform highp mat4 mat_model;
+        \\// uniform float realtime;
+        \\// uniform float distortion_strength;
+        \\// uniform float light_style_table[256];
+        \\void main() {
+        \\  highp vec4 v = vec4(i_vertex, 1.0);
+        \\  // v.xy += vec2(
+        \\  //   distortion_strength*sin(v.y*0.05+realtime)*sin(v.z*0.05+realtime),
+        \\  //   distortion_strength*sin(v.x*0.05+realtime)*sin(v.z*0.05+realtime));
+        \\  gl_Position = mat_proj * mat_view * mat_model * v;
+        \\  // v_light_scale = vec4(
+        \\  //   light_style_table[int(floor(i_light_style[0]))],
+        \\  //   light_style_table[int(floor(i_light_style[1]))],
+        \\  //   light_style_table[int(floor(i_light_style[2]))],
+        \\  //   light_style_table[int(floor(i_light_style[3]))]);
+        \\  v_light_scale = vec4(1.0, 0.0, 0.0, 0.0);
+        \\  v_tc_main = i_tc_main;
+        \\  v_tc_lightmap = i_tc_lightmap;
+        \\}
+        ,
+        .fragment =
+        \\// uniform sampler2D tex_main;
+        \\// uniform sampler2D tex_lightmap;
+        \\void main() {
+        \\  // mediump vec4 t_main = texture2D(tex_main, v_tc_main);
+        \\  // mediump float t_light = min(1.0, dot(texture2D(tex_lightmap, v_tc_lightmap), v_light_scale));
+        \\  // gl_FragColor = t_main * vec4(vec3(t_light), 1.0);
+        \\  gl_FragColor = vec4(v_tc_lightmap, 0.5, 1.0);
+        \\}
+        ,
+    });
+    defer sprog_dlight.delete();
+
     // Prepare matrices
     const scale_x: f32 = @as(f32, sdl_host.screen_w) / @as(f32, sdl_host.screen_h);
     const scale_y: f32 = 1.0;
@@ -282,7 +331,7 @@ pub fn main(init: std.process.Init) !void {
     // Start!
     log.info("Ready!", .{});
 
-    var buf_map: [1]xtr_buffer_t = @splat(.{});
+    var buf_map: [3]xtr_buffer_t = @splat(.{});
     _ = &buf_map;
 
     var now: f64 = 0.0;
@@ -485,6 +534,38 @@ pub fn main(init: std.process.Init) !void {
             const points_to_render: c_int = @intCast(@divExact(@as(usize, buf.size), @sizeOf(glparticlevert_t)));
             //log.debug("render {d} points", .{points_to_render});
             GL.DrawArrays(.TRIANGLES, 0, points_to_render);
+        }
+
+        if (buf_map[2 - 1].gl_object != 0 and buf_map[3 - 1].gl_object != 0) {
+            // Face windings are reversed from usual in Quake
+            GL.FrontFace(.CW);
+            defer GL.FrontFace(.CCW);
+            const buf = &buf_map[2 - 1];
+            const ibuf = &buf_map[3 - 1];
+            sprog_dlight.begin(buf.gl_object);
+            defer sprog_dlight.end();
+            GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_dlight.program), "mat_proj"), 1, .FALSE, &mat_proj);
+            GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_dlight.program), "mat_view"), 1, .FALSE, &mat_view);
+            GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_dlight.program), "mat_model"), 1, .FALSE, &GL.mat4.identity());
+            //GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_dlight.program), "tex_main"), 0);
+            //GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_dlight.program), "tex_lightmap"), 1);
+            //GL.ActiveTexture(C.GL_TEXTURE0 + 0);
+            //GL.BindTexture(.TEXTURE_2D, tex_example);
+            //GL.ActiveTexture(C.GL_TEXTURE0 + 1);
+            //GL.BindTexture(.TEXTURE_2D, tex_example);
+            //defer ({
+            //    GL.ActiveTexture(C.GL_TEXTURE0 + 1);
+            //    GL.BindTexture(.TEXTURE_2D, 0);
+            //    GL.ActiveTexture(C.GL_TEXTURE0 + 0);
+            //    GL.BindTexture(.TEXTURE_2D, 0);
+            //});
+            const tris_to_render: c_int = @intCast(@divExact(@as(usize, ibuf.size), 3 * @sizeOf(u16)));
+            {
+                GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, ibuf.gl_object);
+                defer GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, 0);
+                //log.debug("render {d} tris", .{tris_to_render});
+                GL.DrawElements(.TRIANGLES, tris_to_render * 3, .UNSIGNED_SHORT, @ptrFromInt(0));
+            }
         }
 
         // Flip

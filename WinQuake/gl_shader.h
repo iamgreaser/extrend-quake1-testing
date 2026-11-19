@@ -21,6 +21,7 @@ extern struct sprog_dlight_uniforms_s {
 } sprog_dlight_uniforms;
 extern GLuint vao_dlight;
 extern GLuint vbo_dlight;
+extern GLuint vbo_dlight_indices;
 
 extern GLenum sprog_aliasmodel;
 extern struct sprog_aliasmodel_attribs_s {

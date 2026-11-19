@@ -186,7 +186,9 @@ void R_DrawSequentialPoly (msurface_t *s)
 
 		glUniform1f(sprog_dlight_uniforms.distortion_strength, s->flags & SURF_UNDERWATER ? 8.0f : 0.0f);
 
-		glDrawArrays(GL_TRIANGLE_FAN, p->firstvert, p->numverts);
+		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, vbo_dlight_indices);
+		glDrawElements(GL_TRIANGLES, p->numtris*3, GL_UNSIGNED_SHORT, &(((unsigned short *)0)[p->firsttri*3]));
+		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 
 		GLSL_DefaultShader();
 
@@ -592,7 +594,7 @@ int	nColinElim;
 BuildSurfaceDisplayList
 ================
 */
-void BuildSurfaceDisplayList (msurface_t *fa, int *pnextvert)
+void BuildSurfaceDisplayList (msurface_t *fa, int *pnextvert, int *pnexttri)
 {
 	int			i, lindex, lnumverts, s_axis, t_axis;
 	float		dist, lastdist, lzi, scale, u, v, frac;
@@ -605,6 +607,7 @@ void BuildSurfaceDisplayList (msurface_t *fa, int *pnextvert)
 	float		*vec;
 	float		s, t;
 	glpoly_t	*poly;
+	unsigned short	indices[3];
 
 // reconstruct the polygon
 	pedges = currentmodel->edges;
@@ -620,6 +623,7 @@ void BuildSurfaceDisplayList (msurface_t *fa, int *pnextvert)
 	fa->polys = poly;
 	poly->numverts = lnumverts;
 	poly->firstvert = *pnextvert;
+	poly->firsttri = *pnexttri;
 
 	for (i=0 ; i<lnumverts ; i++)
 	{
@@ -709,7 +713,19 @@ void BuildSurfaceDisplayList (msurface_t *fa, int *pnextvert)
 	}
 	poly->numverts = lnumverts;
 	glBufferSubData(GL_ARRAY_BUFFER, VERTEXSTRIDE*poly->firstvert, VERTEXSTRIDE*poly->numverts, poly->verts);
+	xtr_buffer_load(&base_xtr, 2, VERTEXSTRIDE*poly->firstvert, VERTEXSTRIDE*poly->numverts, poly->verts);
 	*pnextvert += poly->numverts;
+
+	// Expand triangle fan into separate triangles
+	poly->numtris = lnumverts - 2;
+	for (i = 0; i < poly->numtris; i++) {
+		indices[0] = poly->firstvert + 0;
+		indices[1] = poly->firstvert + 1 + i;
+		indices[2] = poly->firstvert + 2 + i;
+		glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, sizeof(unsigned short)*3*(poly->firsttri+i), sizeof(unsigned short)*3, indices);
+		xtr_buffer_load(&base_xtr, 3, sizeof(unsigned short)*3*(poly->firsttri+i), sizeof(unsigned short)*3, indices);
+	}
+	*pnexttri += poly->numtris;
 }
 
 /*
@@ -747,9 +763,11 @@ void GL_BuildLightmaps (void)
 	int		i, j;
 	model_t	*m;
 	int	vertex_count = 0;
+	int	tri_count = 0;
 	int	max_surf_vertex_count = 0;
 	glpolyvert_t	*rawvertbuf = NULL;
 	int	nextvert = 0;
+	int	nexttri = 0;
 
 	r_framecount = 1;		// no dlightcache
 
@@ -780,23 +798,35 @@ void GL_BuildLightmaps (void)
 			if ( m->surfaces[i].flags & SURF_DRAWTURB )
 				continue;
 			vertex_count += m->surfaces[i].numedges;
+			tri_count += m->surfaces[i].numedges - 2;
 			if (m->surfaces[i].numedges > max_surf_vertex_count) {
 				max_surf_vertex_count = m->surfaces[i].numedges;
 			}
 		}
 	}
 	Sys_Printf("world vertices: %d\n", vertex_count);
+	Sys_Printf("world tris: %d\n", tri_count);
 	Sys_Printf("world vertices needed per surface: %d\n", max_surf_vertex_count);
 
 	// Delete the old buffer so we have a fresh GL_STATIC_DRAW buffer
 	// Otherwise we end up potentially breaking driver optimisations and we get complaints on the debug log
+	xtr_buffer_deallocate(&base_xtr, 2);
+	xtr_buffer_deallocate(&base_xtr, 3);
 	glDeleteBuffers(1, &vbo_dlight);
 	vbo_dlight = -1;
 	glGenBuffers(1, &vbo_dlight);
+	glDeleteBuffers(1, &vbo_dlight_indices);
+	vbo_dlight_indices = -1;
+	glGenBuffers(1, &vbo_dlight_indices);
 	// Now re-bind the pointers
 	glBindVertexArray(vao_dlight);
 	glBindBuffer(GL_ARRAY_BUFFER, vbo_dlight);
 	glBufferData(GL_ARRAY_BUFFER, VERTEXSTRIDE*vertex_count, NULL, GL_STATIC_DRAW);
+	xtr_buffer_allocate(&base_xtr, 2, VERTEXSTRIDE*vertex_count, XTR_BUFFER_TYPE_VERTEX_ATTRIBUTES, XTR_ACCESS_HINT_DRAW_STATIC);
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, vbo_dlight_indices);
+	glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(unsigned short)*3*tri_count, NULL, GL_STATIC_DRAW);
+	xtr_buffer_allocate(&base_xtr, 3, sizeof(unsigned short)*3*tri_count, XTR_BUFFER_TYPE_VERTEX_INDICES, XTR_ACCESS_HINT_DRAW_STATIC);
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 	glVertexAttribPointer(sprog_dlight_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->v));
 	glVertexAttribPointer(sprog_dlight_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[0]));
 	glVertexAttribPointer(sprog_dlight_attribs.i_tc_lightmap, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[1]));
@@ -805,7 +835,7 @@ void GL_BuildLightmaps (void)
 	glBindVertexArray(0);
 
 	glBindBuffer(GL_ARRAY_BUFFER, vbo_dlight);
-
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, vbo_dlight_indices);
 	for (j=1 ; j<MAX_MODELS ; j++) {
 		m = cl.model_precache[j];
 		if (!m)
@@ -818,9 +848,10 @@ void GL_BuildLightmaps (void)
 		{
 			if ( m->surfaces[i].flags & SURF_DRAWTURB )
 				continue;
-			BuildSurfaceDisplayList (m->surfaces + i, &nextvert);
+			BuildSurfaceDisplayList (m->surfaces + i, &nextvert, &nexttri);
 		}
 	}
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glActiveTexture(GL_TEXTURE0 + 0);
 

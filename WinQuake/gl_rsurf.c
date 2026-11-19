@@ -848,6 +848,9 @@ void GL_BuildLightmaps (void)
 		{
 			if ( m->surfaces[i].flags & SURF_DRAWTURB )
 				continue;
+			if ( !Q_strcmp(m->surfaces[i].texinfo->texture->name, "trigger") )
+				continue;
+			// Sys_Printf("texinfo \"%s\"\n", m->surfaces[i].texinfo->texture->name);
 			BuildSurfaceDisplayList (m->surfaces + i, &nextvert, &nexttri);
 		}
 	}

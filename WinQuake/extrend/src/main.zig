@@ -132,8 +132,8 @@ pub fn main(init: std.process.Init) !void {
         \\uniform sampler2D tex_main;
         \\void main() {
         \\  // vec4 c = texture(tex_main, v_tc) * vec4(v_color, 1.0);
-        \\  //mediump vec4 c = vec4(v_color, 1.0);
-        \\  mediump vec4 c = vec4(vec3(1.0), 1.0);
+        \\  mediump vec4 c = vec4(v_color, 1.0);
+        \\  //mediump vec4 c = vec4(vec3(1.0), 1.0);
         \\  // if (c.a <= 0.666) { discard; return; }
         \\  gl_FragColor = c;
         \\}

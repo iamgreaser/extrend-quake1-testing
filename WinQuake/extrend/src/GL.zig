@@ -959,7 +959,7 @@ pub var GenerateMipmap: *const fn (texture_full_type_t) callconv(.c) void = unde
 pub var GetFragDataLocation: *const fn (GLuint, [*:0]const u8) callconv(.c) void = undefined;
 
 //
-// GLES20: 4.1 Per-Fragment Operations
+// GLES30: 4.1 Per-Fragment Operations
 //
 
 pub var Scissor: *const fn (GLint, GLint, GLsizei, GLsizei) callconv(.c) void = undefined;
@@ -980,8 +980,10 @@ pub var BlendFuncSeparate: *const fn (GLenum, GLenum, GLenum, GLenum) callconv(.
 pub var BlendColor: *const fn (GLclampf, GLclampf, GLclampf, GLclampf) callconv(.c) void = undefined;
 
 //
-// GLES20: 4.2 Whole Framebuffer Operations
+// GLES30: 4.2 Whole Framebuffer Operations
 //
+
+pub var DrawBuffers: *const fn (GLsizei, [*]const GLenum) callconv(.c) void = undefined;
 
 pub var ColorMask: *const fn (GLboolean, GLboolean, GLboolean, GLboolean) callconv(.c) void = undefined;
 pub var DepthMask: *const fn (GLboolean) callconv(.c) void = undefined;
@@ -1002,69 +1004,120 @@ pub var Clear: *const fn (clear_mask_t) callconv(.c) void = undefined;
 pub var ClearColor: *const fn (GLclampf, GLclampf, GLclampf, GLclampf) callconv(.c) void = undefined;
 pub var ClearDepthf: *const fn (GLclampf) callconv(.c) void = undefined;
 pub var ClearStencil: *const fn (GLint) callconv(.c) void = undefined;
+// drawbuffer (second arg) must be zero?
+pub const clear_buffer_fi_t = enum(GLenum) {
+    DEPTH_STENCIL = C.GL_DEPTH_STENCIL,
+};
+pub var ClearBufferfv: *const fn (GLenum, GLint, [*]const GLfloat) callconv(.c) void = undefined;
+pub var ClearBufferiv: *const fn (GLenum, GLint, [*]const GLint) callconv(.c) void = undefined;
+pub var ClearBufferuiv: *const fn (GLenum, GLint, [*]const GLuint) callconv(.c) void = undefined;
+pub var ClearBufferfi: *const fn (clear_buffer_fi_t, GLint, GLfloat, GLint) callconv(.c) void = undefined;
 
 //
-// GLES20: 4.3 Reading Pixels
+// GLES30: 4.3 Reading and Copying Pixels
 //
+
+pub var ReadBuffer: *const fn (GLenum) callconv(.c) void = undefined;
 
 pub var ReadPixels: *const fn (GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, ?*anyopaque) callconv(.c) void = undefined;
 
+pub var BlitFramebuffer: *const fn (GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, clear_mask_t, texparameter_mag_filter_t) callconv(.c) void = undefined;
+
 //
-// GLES20: 4.4 Framebuffer Objects
+// GLES30: 4.4 Framebuffer Objects
 //
 
-pub var BindFramebuffer: *const fn (GLenum, GLuint) callconv(.c) void = undefined;
 pub var GenFramebuffers: *const fn (GLsizei, [*]GLuint) callconv(.c) void = undefined;
-pub var DeleteFramebuffers: *const fn (GLsizei, [*]const GLuint) callconv(.c) void = undefined; // TODO: Confirm that this is actually treated as const, despite not being declared as such
+pub var DeleteFramebuffers: *const fn (GLsizei, [*]const GLuint) callconv(.c) void = undefined;
+pub var BindFramebuffer: *const fn (GLenum, GLuint) callconv(.c) void = undefined;
 
-pub var BindRenderbuffer: *const fn (GLenum, GLuint) callconv(.c) void = undefined;
 pub var GenRenderbuffers: *const fn (GLsizei, [*]GLuint) callconv(.c) void = undefined;
-pub var DeleteRenderbuffers: *const fn (GLsizei, [*]const GLuint) callconv(.c) void = undefined; // TODO: Confirm that this is actually treated as const, despite not being declared as such
+pub var DeleteRenderbuffers: *const fn (GLsizei, [*]const GLuint) callconv(.c) void = undefined;
+pub var BindRenderbuffer: *const fn (GLenum, GLuint) callconv(.c) void = undefined;
+
+pub var RenderbufferStorageMultisample: *const fn (GLenum, GLsizei, GLenum, GLsizei, GLsizei) callconv(.c) void = undefined;
 pub var RenderbufferStorage: *const fn (GLenum, GLenum, GLsizei, GLsizei) callconv(.c) void = undefined;
 pub var FramebufferRenderbuffer: *const fn (GLenum, GLenum, GLenum, GLuint) callconv(.c) void = undefined;
 
 pub var FramebufferTexture2D: *const fn (GLenum, GLenum, GLenum, GLuint, GLint) callconv(.c) void = undefined;
+pub var FramebufferTextureLayer: *const fn (GLenum, GLenum, GLuint, GLint, GLint) callconv(.c) void = undefined;
 
 pub var CheckFramebufferStatus: *const fn (GLenum) callconv(.c) GLenum = undefined;
 
 //
-// GLES20: 5.1 Flush and Finish
+// GLES30: 4.5 Invalidating Framebuffer Contents
+//
+
+pub var InvalidateSubFramebuffer: *const fn (GLenum, GLsizei, [*]const GLenum, GLint, GLint, GLsizei, GLsizei) callconv(.c) GLenum = undefined;
+pub var InvalidateFramebuffer: *const fn (GLenum, GLsizei, [*]const GLenum) callconv(.c) GLenum = undefined;
+
+//
+// GLES30: 5.1 Flush and Finish
 //
 
 pub var Flush: *const fn () callconv(.c) void = undefined;
 pub var Finish: *const fn () callconv(.c) void = undefined;
 
 //
-// GLES20: 5.2 Hints
+// GLES30: 5.2 Sync Objects and Fences
+//
+
+// flags (the GLbitfield arg) must be 0
+pub const fence_sync_type_t = enum(GLenum) {
+    SYNC_GPU_COMMANDS_COMPLETE = C.GL_SYNC_GPU_COMMANDS_COMPLETE,
+};
+pub var FenceSync: *const fn (fence_sync_type_t, GLbitfield) callconv(.c) GLsync = undefined;
+pub var DeleteSync: *const fn (GLsync) callconv(.c) void = undefined;
+
+pub var ClientWaitSync: *const fn (GLsync, GLbitfield, GLuint64) callconv(.c) GLenum = undefined;
+pub var WaitSync: *const fn (GLsync, GLbitfield, GLuint64) callconv(.c) void = undefined;
+
+//
+// GLES30: 5.3 Hints
 //
 
 pub var Hint: *const fn (GLenum, GLenum) callconv(.c) void = undefined;
 
 //
-// GLES20: 6.1 Querying GL State
+// GLES30: 6.1 Querying GL State
 //
 
 pub var GetBooleanv: *const fn (GLenum, [*]GLboolean) callconv(.c) void = undefined;
 pub var GetIntegerv: *const fn (GLenum, [*]GLint) callconv(.c) void = undefined;
+pub var GetInteger64v: *const fn (GLenum, [*]GLint64) callconv(.c) void = undefined;
 pub var GetFloatv: *const fn (GLenum, [*]GLfloat) callconv(.c) void = undefined;
+
+pub var GetIntegeri_v: *const fn (GLenum, GLuint, [*]GLint) callconv(.c) void = undefined;
+pub var GetInteger64i_v: *const fn (GLenum, GLuint, [*]GLint64) callconv(.c) void = undefined;
 
 pub var IsEnabled: *const fn (enable_type_t) callconv(.c) GLboolean = undefined;
 
 pub var GetTexParameteriv: *const fn (GLenum, GLenum, [*]GLint) callconv(.c) void = undefined;
 pub var GetTexParameterfv: *const fn (GLenum, GLenum, [*]GLfloat) callconv(.c) void = undefined;
-
-pub var GetBufferParameteriv: *const fn (GLenum, GLenum, [*]GLint) callconv(.c) void = undefined;
-
-pub var GetFramebufferAttachmentParameteriv: *const fn (GLenum, GLenum, GLenum, [*]GLint) callconv(.c) void = undefined;
-pub var GetRenderbufferParameteriv: *const fn (GLenum, GLenum, [*]GLint) callconv(.c) void = undefined;
-
 pub var IsTexture: *const fn (GLuint) callconv(.c) GLboolean = undefined;
 
+pub var IsSampler: *const fn (GLuint) callconv(.c) GLboolean = undefined;
+pub var GetSamplerParameteriv: *const fn (GLuint, GLenum, [*]GLint) callconv(.c) void = undefined;
+pub var GetSamplerParameterfv: *const fn (GLuint, GLenum, [*]GLfloat) callconv(.c) void = undefined;
+
 pub var GetString: *const fn (GLenum) callconv(.c) ?[*:0]GLubyte = undefined;
+pub var GetStringi: *const fn (GLenum, GLuint) callconv(.c) ?[*:0]GLubyte = undefined;
+
+pub var IsQuery: *const fn (GLuint) callconv(.c) GLboolean = undefined;
+pub var GetQueryiv: *const fn (GLenum, GLenum, [*]GLint) callconv(.c) void = undefined;
+pub var GetQueryObjectuiv: *const fn (GLuint, GLenum, [*]GLuint) callconv(.c) void = undefined;
+
+pub var GetSynciv: *const fn (GLsync, GLenum, GLsizei, ?*GLsizei, [*]GLint) callconv(.c) void = undefined;
+pub var IsSync: *const fn (GLsync) callconv(.c) GLboolean = undefined;
 
 pub var IsBuffer: *const fn (GLuint) callconv(.c) GLboolean = undefined;
-pub var IsFramebuffer: *const fn (GLuint) callconv(.c) GLboolean = undefined;
-pub var IsRenderbuffer: *const fn (GLuint) callconv(.c) GLboolean = undefined;
+pub var GetBufferParameteriv: *const fn (GLenum, GLenum, [*]GLint) callconv(.c) void = undefined;
+pub var GetBufferParameteri64v: *const fn (GLenum, GLenum, [*]GLint64) callconv(.c) void = undefined;
+pub var GetBufferPointerv: *const fn (GLenum, GLenum, [*]*allowzero anyopaque) callconv(.c) void = undefined;
+
+pub var IsVertexArray: *const fn (GLuint) callconv(.c) GLboolean = undefined;
+
+pub var IsTransformFeedback: *const fn (GLuint) callconv(.c) GLboolean = undefined;
 
 pub var IsShader: *const fn (GLuint) callconv(.c) GLboolean = undefined;
 pub var GetShaderiv: *const fn (GLuint, GLenum, [*]GLint) callconv(.c) void = undefined;
@@ -1079,9 +1132,19 @@ pub var GetShaderPrecisionFormat: *const fn (GLenum, GLenum, GLint, *GLint) call
 
 pub var GetVertexAttribfv: *const fn (GLuint, GLenum, [*]GLfloat) callconv(.c) void = undefined;
 pub var GetVertexAttribiv: *const fn (GLuint, GLenum, [*]GLint) callconv(.c) void = undefined;
+pub var GetVertexAttribIiv: *const fn (GLuint, GLenum, [*]GLint) callconv(.c) void = undefined;
+pub var GetVertexAttribIuiv: *const fn (GLuint, GLenum, [*]GLuint) callconv(.c) void = undefined;
 pub var GetVertexAttribPointerv: *const fn (GLuint, GLenum, [*]*allowzero anyopaque) callconv(.c) void = undefined;
 pub var GetUniformfv: *const fn (GLuint, GLint, [*]GLfloat) callconv(.c) void = undefined;
 pub var GetUniformiv: *const fn (GLuint, GLint, [*]GLint) callconv(.c) void = undefined;
+pub var GetUniformuiv: *const fn (GLuint, GLint, [*]GLuint) callconv(.c) void = undefined;
+
+pub var IsFramebuffer: *const fn (GLuint) callconv(.c) GLboolean = undefined;
+pub var GetFramebufferAttachmentParameteriv: *const fn (GLenum, GLenum, GLenum, [*]GLint) callconv(.c) void = undefined;
+pub var IsRenderbuffer: *const fn (GLuint) callconv(.c) GLboolean = undefined;
+pub var GetRenderbufferParameteriv: *const fn (GLenum, GLenum, [*]GLint) callconv(.c) void = undefined;
+
+pub var GetInternalformativ: *const fn (GLenum, GLenum, GLenum, GLsizei, [*]GLint) callconv(.c) GLboolean = undefined;
 
 //
 // KHR_debug

@@ -58,37 +58,6 @@ pub fn main(init: std.process.Init) !void {
     GL.DebugMessageCallback(on_gl_debug, null);
     log.info("Debug hook prepared", .{});
 
-    // Create shader
-    const va_model_t = extern struct {
-        i_vertex: GL.vec3,
-        i_color: GL.vec3,
-        i_tc: GL.vec2,
-    };
-
-    var sprog_example = try shader_program_t(va_model_t).create(.{
-        .common =
-        \\varying mediump vec4 v_color;
-        \\varying mediump vec2 v_tc;
-        ,
-        .vertex =
-        \\uniform highp mat4 mat_proj;
-        \\uniform highp mat4 mat_model;
-        \\uniform highp mat4 mat_view;
-        \\void main() {
-        \\  gl_Position = mat_proj * mat_view * mat_model * vec4(i_vertex, 1.0);
-        \\  v_color = vec4(i_color, 1.0);
-        \\  v_tc = i_tc;
-        \\}
-        ,
-        .fragment =
-        \\uniform sampler2D tex_main;
-        \\void main() {
-        \\  gl_FragColor = v_color * texture2D(tex_main, v_tc);
-        \\}
-        ,
-    });
-    defer sprog_example.delete();
-
     // Create shader for particles while I don't have that functionality implemented yet
     const glparticlevert_t = extern struct {
         i_starttime: f32,
@@ -209,107 +178,6 @@ pub fn main(init: std.process.Init) !void {
     // and honestly, I don't care if these get modified or not.
     _ = &mat_proj;
     _ = &mat_view;
-
-    // Bind texture uniforms
-    {
-        GL.UseProgram(sprog_example.program);
-        defer GL.UseProgram(0);
-        GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_example.program), "tex_main"), 0);
-    }
-
-    // Build texture
-    const tex_example = GL.GenTexture();
-    defer GL.DeleteTexture(tex_example);
-    {
-        GL.BindTexture(.TEXTURE_2D, tex_example);
-        defer GL.BindTexture(.TEXTURE_2D, 0);
-        GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MIN_FILTER, .LINEAR_MIPMAP_LINEAR);
-        GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MAG_FILTER, .LINEAR);
-        var buf: [64][64][1]u8 = undefined;
-        for (&buf, 0..) |*row, ysz| {
-            for (row, 0..) |*d, xsz| {
-                const x: i32 = @intCast(xsz);
-                const y: i32 = @intCast(ysz);
-                const v: u8 = @intCast(((x ^ y) << 2) | ((x ^ y) >> (6 - 2)));
-                d[0] = v;
-            }
-        }
-        GL.TexImage2D(.TEXTURE_2D, 0, .LUMINANCE, 64, 64, 0, .LUMINANCE, .UNSIGNED_BYTE, &buf);
-        GL.GenerateMipmap(.TEXTURE_2D);
-    }
-
-    // Create VBO+VA
-    const va_model = [_]va_model_t{
-        // +Z
-        .{ .i_vertex = .A(.{ -1.0, -1.0, 1.0 }), .i_color = .A(.{ 1.0, 0.0, 0.0 }), .i_tc = .A(.{ 0.0, 1.0 }) },
-        .{ .i_vertex = .A(.{ 1.0, -1.0, 1.0 }), .i_color = .A(.{ 0.0, 1.0, 0.0 }), .i_tc = .A(.{ 1.0, 1.0 }) },
-        .{ .i_vertex = .A(.{ -1.0, 1.0, 1.0 }), .i_color = .A(.{ 0.0, 0.0, 1.0 }), .i_tc = .A(.{ 0.0, 0.0 }) },
-        .{ .i_vertex = .A(.{ 1.0, 1.0, 1.0 }), .i_color = .A(.{ 0.7, 0.7, 0.0 }), .i_tc = .A(.{ 1.0, 0.0 }) },
-
-        // +X
-        .{ .i_vertex = .A(.{ 1.0, -1.0, 1.0 }), .i_color = .A(.{ 1.0, 0.0, 0.0 }), .i_tc = .A(.{ 0.0, 1.0 }) },
-        .{ .i_vertex = .A(.{ 1.0, -1.0, -1.0 }), .i_color = .A(.{ 0.0, 1.0, 0.0 }), .i_tc = .A(.{ 1.0, 1.0 }) },
-        .{ .i_vertex = .A(.{ 1.0, 1.0, 1.0 }), .i_color = .A(.{ 0.0, 0.0, 1.0 }), .i_tc = .A(.{ 0.0, 0.0 }) },
-        .{ .i_vertex = .A(.{ 1.0, 1.0, -1.0 }), .i_color = .A(.{ 0.7, 0.7, 0.0 }), .i_tc = .A(.{ 1.0, 0.0 }) },
-
-        // -Z
-        .{ .i_vertex = .A(.{ 1.0, -1.0, -1.0 }), .i_color = .A(.{ 1.0, 0.0, 0.0 }), .i_tc = .A(.{ 0.0, 1.0 }) },
-        .{ .i_vertex = .A(.{ -1.0, -1.0, -1.0 }), .i_color = .A(.{ 0.0, 1.0, 0.0 }), .i_tc = .A(.{ 1.0, 1.0 }) },
-        .{ .i_vertex = .A(.{ 1.0, 1.0, -1.0 }), .i_color = .A(.{ 0.0, 0.0, 1.0 }), .i_tc = .A(.{ 0.0, 0.0 }) },
-        .{ .i_vertex = .A(.{ -1.0, 1.0, -1.0 }), .i_color = .A(.{ 0.7, 0.7, 0.0 }), .i_tc = .A(.{ 1.0, 0.0 }) },
-
-        // -X
-        .{ .i_vertex = .A(.{ -1.0, -1.0, -1.0 }), .i_color = .A(.{ 1.0, 0.0, 0.0 }), .i_tc = .A(.{ 0.0, 1.0 }) },
-        .{ .i_vertex = .A(.{ -1.0, -1.0, 1.0 }), .i_color = .A(.{ 0.0, 1.0, 0.0 }), .i_tc = .A(.{ 1.0, 1.0 }) },
-        .{ .i_vertex = .A(.{ -1.0, 1.0, -1.0 }), .i_color = .A(.{ 0.0, 0.0, 1.0 }), .i_tc = .A(.{ 0.0, 0.0 }) },
-        .{ .i_vertex = .A(.{ -1.0, 1.0, 1.0 }), .i_color = .A(.{ 0.7, 0.7, 0.0 }), .i_tc = .A(.{ 1.0, 0.0 }) },
-
-        // +Y
-        .{ .i_vertex = .A(.{ -1.0, 1.0, 1.0 }), .i_color = .A(.{ 1.0, 0.0, 0.0 }), .i_tc = .A(.{ 0.0, 1.0 }) },
-        .{ .i_vertex = .A(.{ 1.0, 1.0, 1.0 }), .i_color = .A(.{ 0.0, 1.0, 0.0 }), .i_tc = .A(.{ 1.0, 1.0 }) },
-        .{ .i_vertex = .A(.{ -1.0, 1.0, -1.0 }), .i_color = .A(.{ 0.0, 0.0, 1.0 }), .i_tc = .A(.{ 0.0, 0.0 }) },
-        .{ .i_vertex = .A(.{ 1.0, 1.0, -1.0 }), .i_color = .A(.{ 0.7, 0.7, 0.0 }), .i_tc = .A(.{ 1.0, 0.0 }) },
-
-        // -Y
-        .{ .i_vertex = .A(.{ -1.0, -1.0, -1.0 }), .i_color = .A(.{ 1.0, 0.0, 0.0 }), .i_tc = .A(.{ 0.0, 1.0 }) },
-        .{ .i_vertex = .A(.{ 1.0, -1.0, -1.0 }), .i_color = .A(.{ 0.0, 1.0, 0.0 }), .i_tc = .A(.{ 1.0, 1.0 }) },
-        .{ .i_vertex = .A(.{ -1.0, -1.0, 1.0 }), .i_color = .A(.{ 0.0, 0.0, 1.0 }), .i_tc = .A(.{ 0.0, 0.0 }) },
-        .{ .i_vertex = .A(.{ 1.0, -1.0, 1.0 }), .i_color = .A(.{ 0.7, 0.7, 0.0 }), .i_tc = .A(.{ 1.0, 0.0 }) },
-    };
-    const va_model_idx = [_][3]u16{
-        .{ 0, 1, 2 },
-        .{ 3, 2, 1 },
-        .{ 4, 5, 6 },
-        .{ 7, 6, 5 },
-        .{ 8, 9, 10 },
-        .{ 11, 10, 9 },
-        .{ 12, 13, 14 },
-        .{ 15, 14, 13 },
-        .{ 16, 17, 18 },
-        .{ 19, 18, 17 },
-        .{ 20, 21, 22 },
-        .{ 23, 22, 21 },
-    };
-    var vbo_model: GL.GLuint = GL.GenBuffer();
-    defer ({
-        GL.DeleteBuffer(vbo_model);
-        vbo_model = 0;
-    });
-    {
-        GL.BindBuffer(.ARRAY_BUFFER, vbo_model);
-        defer GL.BindBuffer(.ARRAY_BUFFER, 0);
-        GL.BufferData(.ARRAY_BUFFER, @sizeOf(@TypeOf(va_model)), &va_model, .STATIC_DRAW);
-    }
-    var vbo_model_idx: GL.GLuint = GL.GenBuffer();
-    defer ({
-        GL.DeleteBuffer(vbo_model_idx);
-        vbo_model_idx = 0;
-    });
-    {
-        GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, vbo_model_idx);
-        defer GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, 0);
-        GL.BufferData(.ELEMENT_ARRAY_BUFFER, @sizeOf(@TypeOf(va_model_idx)), &va_model_idx, .STATIC_DRAW);
-    }
 
     // Load input data filename
     const input_data_fname = "../protodump.binlog";
@@ -505,25 +373,6 @@ pub fn main(init: std.process.Init) !void {
 
         // Render
         // GLES 2.0 doesn't have VAOs, so we need to do this every time.
-        {
-            sprog_example.begin(vbo_model);
-            defer sprog_example.end();
-            GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_example.program), "mat_proj"), 1, .FALSE, &mat_proj);
-            GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_example.program), "mat_view"), 1, .FALSE, &mat_view);
-            GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_example.program), "mat_model"), 1, .FALSE, &mat_model);
-            GL.ActiveTexture(C.GL_TEXTURE0 + 0);
-            GL.BindTexture(.TEXTURE_2D, tex_example);
-            defer ({
-                GL.ActiveTexture(C.GL_TEXTURE0 + 0);
-                GL.BindTexture(.TEXTURE_2D, 0);
-            });
-            {
-                GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, vbo_model_idx);
-                defer GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, 0);
-                GL.DrawElements(.TRIANGLES, va_model_idx.len * 3, .UNSIGNED_SHORT, @ptrFromInt(0));
-            }
-        }
-
         if (buf_map[1 - 1].gl_object != 0) {
             // Face windings are reversed from usual in Quake
             GL.FrontFace(.CW);

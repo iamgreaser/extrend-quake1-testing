@@ -104,7 +104,7 @@ pub fn main(init: std.process.Init) !void {
         \\  mediump vec4 c = vec4(v_color, 1.0);
         \\  //mediump vec4 c = vec4(vec3(1.0), 1.0);
         \\  // if (c.a <= 0.666) { discard; return; }
-        \\  gl_FragColor = c;
+        \\  o_color = c;
         \\}
         ,
     });
@@ -152,8 +152,8 @@ pub fn main(init: std.process.Init) !void {
         \\void main() {
         \\  // mediump vec4 t_main = texture2D(tex_main, v_tc_main);
         \\  // mediump float t_light = min(1.0, dot(texture2D(tex_lightmap, v_tc_lightmap), v_light_scale));
-        \\  // gl_FragColor = t_main * vec4(vec3(t_light), 1.0);
-        \\  gl_FragColor = vec4(v_tc_lightmap, 0.5, 1.0);
+        \\  // o_color = t_main * vec4(vec3(t_light), 1.0);
+        \\  o_color = vec4(v_tc_lightmap, 0.5, 1.0);
         \\}
         ,
     });
@@ -489,26 +489,71 @@ pub fn shader_program_t(comptime T_va: type) type {
                         GL.vec4 => "vec4",
                         else => |ct_type| @compileError("unhandled output type " ++ @typeName(ct_type)),
                     };
-                    header_v_build = header_v_build ++ "attribute highp " ++ gl_type_str ++ " " ++ fi_name ++ ";\n";
+                    header_v_build = header_v_build ++ "in highp " ++ gl_type_str ++ " " ++ fi_name ++ ";\n";
                     header_f_build = header_f_build ++ "";
                 }
                 break :result .{ header_v_build, header_f_build };
             };
             GL.ShaderSource(shader_v, 3, &[_][*:0]const u8{
-                ("#version 100\n" ++ header_v ++ "#line 1\n"),
+                ("#version 300 es\n#define varying out\n" ++ header_v ++ "#line 1\n"),
                 options.common,
                 options.vertex,
             }, null);
             GL.ShaderSource(shader_f, 3, &[_][*:0]const u8{
-                ("#version 100\n" ++ header_f ++ "#line 1\n"),
+                ("#version 300 es\n#define varying in\nout mediump vec4 o_color;\n" ++ header_f ++ "#line 1\n"),
                 options.common,
                 options.fragment,
             }, null);
+            // If you get more errors than what can fit, just focus on what's there.
+
             GL.CompileShader(shader_v);
+            {
+                var link_status: GL.GLint = C.GL_FALSE;
+                GL.GetShaderiv(shader_v, C.GL_COMPILE_STATUS, @ptrCast(&link_status));
+                var log_buf: [4096]u8 = undefined;
+                var log_len: GL.GLsizei = 0;
+                GL.GetShaderInfoLog(shader_v, @intCast(log_buf.len), &log_len, @ptrCast(&log_buf));
+                if (log_len != 0) {
+                    log.debug("Shader V log:\n{s}", .{log_buf[0..@intCast(log_len)]});
+                }
+                if (link_status != C.GL_TRUE) {
+                    log.err("shader program failed to link", .{});
+                    return error.ShaderCompileFailed;
+                }
+            }
             GL.CompileShader(shader_f);
+            {
+                var link_status: GL.GLint = C.GL_FALSE;
+                GL.GetShaderiv(shader_f, C.GL_COMPILE_STATUS, @ptrCast(&link_status));
+                var log_buf: [4096]u8 = undefined;
+                var log_len: GL.GLsizei = 0;
+                GL.GetShaderInfoLog(shader_f, @intCast(log_buf.len), &log_len, @ptrCast(&log_buf));
+                if (log_len != 0) {
+                    log.debug("Shader F log:\n{s}", .{log_buf[0..@intCast(log_len)]});
+                }
+                if (link_status != C.GL_TRUE) {
+                    log.err("shader program failed to link", .{});
+                    return error.ShaderCompileFailed;
+                }
+            }
+
             GL.AttachShader(program, shader_v);
             GL.AttachShader(program, shader_f);
             GL.LinkProgram(program);
+            {
+                var link_status: GL.GLint = C.GL_FALSE;
+                GL.GetProgramiv(program, C.GL_LINK_STATUS, @ptrCast(&link_status));
+                var log_buf: [4096]u8 = undefined;
+                var log_len: GL.GLsizei = 0;
+                GL.GetProgramInfoLog(program, @intCast(log_buf.len), &log_len, @ptrCast(&log_buf));
+                if (log_len != 0) {
+                    log.debug("Link log:\n{s}", .{log_buf[0..@intCast(log_len)]});
+                }
+                if (link_status != C.GL_TRUE) {
+                    log.err("shader program failed to link", .{});
+                    return error.ShaderCompileFailed;
+                }
+            }
             // TODO: Program logs!
             return .{
                 .program = program,

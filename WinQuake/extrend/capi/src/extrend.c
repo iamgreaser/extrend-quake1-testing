@@ -12,7 +12,7 @@
 
 static void xtrint_assert(int must_be_true, const char *msg_on_false) {
 	if (!must_be_true) {
-		fprintf(stderr, "xtr: FATAL ERROR: %s\n");
+		fprintf(stderr, "xtr: FATAL ERROR: %s\n", msg_on_false);
 		exit(1);
 	}
 }
@@ -25,6 +25,10 @@ static void xtrint_packet_write_block(xtr_handle_t *xtr, const uint8_t *buf, siz
 	xtrint_assert(sz <= XTR_PACKET_MAX_SIZE - xtr->packet_buf_used, "INTERNAL ERROR: tried to write too large of a packet without chunking it!");
 	memcpy(&xtr->packet_buf[xtr->packet_buf_used], buf, sz);
 	xtr->packet_buf_used += sz;
+}
+
+static size_t xtrint_packet_remaining_write_size(xtr_handle_t *xtr) {
+	return XTR_PACKET_MAX_SIZE - xtr->packet_buf_used;
 }
 
 // FIXME: Assumes a little-endian CPU!
@@ -169,6 +173,49 @@ void xtr_camera_set(xtr_handle_t *xtr, int camera_idx, float *mat4_view, float *
 		for (i = 0; i < 4*4; i++) {
 			xtrint_packet_write_u32le(xtr, *(uint32_t *)&mat4_proj[i]);
 		}
+		xtrint_packet_end(xtr);
+	}
+}
+
+void xtr_buffer_deallocate(xtr_handle_t *xtr, unsigned int buffer_idx) {
+	xtrint_assert(buffer_idx >= 1 && buffer_idx <= 0xFFFF, "invalid buffer index for xtr_buffer_deallocate");
+	{
+		xtrint_packet_start(xtr, XTR_MSGTYPE_BUFFER_CONTROL_BUFFER_DEALLOCATE);
+		xtrint_packet_write_u16le(xtr, buffer_idx);
+		xtrint_packet_end(xtr);
+	}
+}
+
+void xtr_buffer_allocate(xtr_handle_t *xtr, unsigned int buffer_idx, unsigned int size, xtr_buffer_type_t buffer_type, xtr_access_hint_t access_hint) {
+	xtrint_assert(buffer_idx >= 1 && buffer_idx <= 0xFFFF, "invalid buffer index for xtr_buffer_allocate");
+	{
+		xtrint_packet_start(xtr, XTR_MSGTYPE_BUFFER_CONTROL_BUFFER_ALLOCATE);
+		xtrint_packet_write_u16le(xtr, buffer_idx);
+		xtrint_packet_write_u32le(xtr, size);
+		xtrint_packet_write_u8(xtr, buffer_type);
+		xtrint_packet_write_u8(xtr, access_hint);
+		xtrint_packet_end(xtr);
+	}
+}
+
+void xtr_buffer_load(xtr_handle_t *xtr, unsigned int buffer_idx, unsigned int offset, size_t size, const void *data) {
+	size_t src_offs = 0;
+	size_t remainder = 0;
+	uint32_t dst_offs = offset;
+
+	xtrint_assert(buffer_idx >= 1 && buffer_idx <= 0xFFFF, "invalid buffer index for xtr_buffer_load");
+	
+	while (src_offs < size) {
+		xtrint_packet_start(xtr, XTR_MSGTYPE_BUFFER_CONTROL_BUFFER_LOAD);
+		xtrint_packet_write_u16le(xtr, buffer_idx);
+		xtrint_packet_write_u32le(xtr, dst_offs);
+		remainder = xtrint_packet_remaining_write_size(xtr);
+		if (remainder > size - src_offs) {
+			remainder = size - src_offs;
+		}
+		xtrint_packet_write_block(xtr, &(((const uint8_t *)data)[src_offs]), remainder);
+		src_offs += remainder;
+		dst_offs += (uint32_t)remainder;
 		xtrint_packet_end(xtr);
 	}
 }

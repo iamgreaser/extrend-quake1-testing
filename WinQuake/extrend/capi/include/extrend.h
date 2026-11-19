@@ -36,6 +36,10 @@ enum xtr_msgtype_e {
 	XTR_MSGTYPE_FRAME_CONTROL_FRAME_END = 0x0103,
 
 	XTR_MSGTYPE_CAMERA_CONTROL_CAMERA_SET = 0x0201,
+
+	XTR_MSGTYPE_BUFFER_CONTROL_BUFFER_DEALLOCATE = 0x0301,
+	XTR_MSGTYPE_BUFFER_CONTROL_BUFFER_ALLOCATE = 0x0302,
+	XTR_MSGTYPE_BUFFER_CONTROL_BUFFER_LOAD = 0x0303,
 };
 
 xtr_result_t xtr_connection_open(xtr_handle_t *xtr);
@@ -45,3 +49,19 @@ void xtr_frame_start(xtr_handle_t *xtr);
 void xtr_frame_end(xtr_handle_t *xtr);
 
 void xtr_camera_set(xtr_handle_t *xtr, int camera_idx, float *mat4_view, float *mat4_proj);
+
+typedef enum xtr_buffer_type_e xtr_buffer_type_t;
+enum xtr_buffer_type_e {
+	XTR_BUFFER_TYPE_VERTEX_ATTRIBUTES = 0x01,
+	XTR_BUFFER_TYPE_VERTEX_INDICES = 0x02,
+};
+typedef enum xtr_access_hint_e xtr_access_hint_t;
+enum xtr_access_hint_e {
+	XTR_ACCESS_HINT_NO_HINT = 0x00,
+	XTR_ACCESS_HINT_DRAW_STREAMING = 0x01,
+	XTR_ACCESS_HINT_DRAW_STATIC = 0x02,
+	XTR_ACCESS_HINT_DRAW_DYNAMIC = 0x03,
+};
+void xtr_buffer_deallocate(xtr_handle_t *xtr, unsigned int buffer_idx);
+void xtr_buffer_allocate(xtr_handle_t *xtr, unsigned int buffer_idx, unsigned int size, xtr_buffer_type_t buffer_type, xtr_access_hint_t access_hint);
+void xtr_buffer_load(xtr_handle_t *xtr, unsigned int buffer_idx, unsigned int offset, size_t size, const void *data);

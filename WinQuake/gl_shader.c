@@ -544,7 +544,9 @@ void GLSL_Init(void) {
 	glGenVertexArrays(1, &vao_part);
 	glGenBuffers(1, &vbo_part);
 	glBindVertexArray(vao_part);
+	xtr_buffer_allocate(&base_xtr, 1, sizeof(va_part), XTR_BUFFER_TYPE_VERTEX_ATTRIBUTES, XTR_ACCESS_HINT_DRAW_DYNAMIC);
 	glBindBuffer(GL_ARRAY_BUFFER, vbo_part);
+	xtr_buffer_load(&base_xtr, 1, 0, sizeof(va_part), va_part);
 	glBufferData(GL_ARRAY_BUFFER, sizeof(va_part), va_part, GL_DYNAMIC_DRAW); // Make sure we fill it with a lot of nothing for now
 	glVertexAttribPointer(sprog_part_attribs.i_starttime, 1, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->starttime)));
 	glVertexAttribPointer(sprog_part_attribs.i_deadtime, 1, GL_FLOAT, GL_FALSE, sizeof(va_part[0]), (void *)(&(((glparticlevert_t *)0)->deadtime)));

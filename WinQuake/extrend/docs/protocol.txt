@@ -226,10 +226,13 @@ texture_idx must be at least 1.
 0402: Texture allocate 2D:
     u16le texture_idx,
     u16le data_type,
+    u8 interpolation,
     u16le x_len,
     u16le y_len,
 
 Allocates a texture.
+
+texture_idx must be at least 1.
 
 data_type must be one of the following hexadecimal numbers (generally thought of as 0xABGR, or 0xA0L0 in the luminance case just in case we eventually support red-only textures in future):
 - 0080: (u8)    Luminance8
@@ -241,11 +244,17 @@ data_type must be one of the following hexadecimal numbers (generally thought of
 - 8080: (u16le) Luminance8+Alpha8
 - 8888: ([4]u8) RGBA8888
 
-texture_idx must be at least 1.
+interpolation must be one of the following:
+- 01: Nearest-neighbour / point filtering:
+- 02: Bilinear filtering:
+
 
 x_len and y_len must be powers of 2 in the range of 1 <= *_len <= 2048.
 
 Texture compression is not supported through this API.
+
+Texture minification filtering is not specified as part of this API, as this is a performance-quality tradeoff.
+Mipmapped texture data cannot be specified at all, as this is a performance-quality tradeoff. If you want to do something like the SM64 "Peach portrait turns into Bowser portrait" effect, use 2 textures and interpolate it in a shader.
 
 
 0403: Texture load:

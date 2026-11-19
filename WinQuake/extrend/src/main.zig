@@ -27,6 +27,18 @@ pub const msgtype_t = enum(u16) {
     // Make this nonexhaustive
     _,
 };
+pub const buffer_type_t = enum(u8) {
+    vertex_attributes = 0x01,
+    vertex_indices = 0x02,
+    _,
+};
+pub const access_hint_t = enum(u8) {
+    no_hint = 0x00,
+    draw_streaming = 0x01,
+    draw_static = 0x02,
+    draw_dynamic = 0x03,
+    _,
+};
 
 pub fn main(init: std.process.Init) !void {
     // This is appropriate for anything that lives as long as the process.
@@ -217,6 +229,9 @@ pub fn main(init: std.process.Init) !void {
     // Start!
     log.info("Ready!", .{});
 
+    var buf_map: [1]xtr_buffer_t = @splat(.{});
+    _ = &buf_map;
+
     var now: f64 = 0.0;
     each_frame: while (true) {
         // Initialise scene
@@ -287,8 +302,85 @@ pub fn main(init: std.process.Init) !void {
                         }
                     },
 
-                    //.buffer_control_buffer_allocate => {
-                    //},
+                    .buffer_control_buffer_deallocate => {
+                        const buffer_idx = try reader.takeInt(u16, .little);
+
+                        if (buffer_idx < 1) {
+                            log.err("invalid buffer index {d}", .{buffer_idx});
+                            return error.ProtocolViolation;
+                        }
+
+                        if ((buffer_idx - 1) < buf_map.len) {
+                            const buf = &buf_map[buffer_idx - 1];
+                            if (buf.gl_object != 0) {
+                                GL.DeleteBuffer(buf.gl_object);
+                                buf.* = .{};
+                            }
+                        }
+                    },
+
+                    .buffer_control_buffer_allocate => {
+                        const buffer_idx = try reader.takeInt(u16, .little);
+                        const size = try reader.takeInt(u32, .little);
+                        const buffer_type: buffer_type_t = @fromBackingInt(try reader.takeInt(u8, .little));
+                        const access_hint: access_hint_t = @fromBackingInt(try reader.takeInt(u8, .little));
+
+                        if (buffer_idx < 1) {
+                            log.err("invalid buffer index {d}", .{buffer_idx});
+                            return error.ProtocolViolation;
+                        }
+
+                        if ((buffer_idx - 1) < buf_map.len) {
+                            const buf = &buf_map[buffer_idx - 1];
+                            if (buf.gl_object == 0) {
+                                buf.gl_object = (try helpers.ensure_nonzero(log, GL.GenBuffer(), error.Failed, "could not create buffer object", .{}));
+                            }
+                            buf.gl_buffer_type = switch (buffer_type) {
+                                .vertex_attributes => .ARRAY_BUFFER,
+                                .vertex_indices => .ELEMENT_ARRAY_BUFFER,
+                                else => |v| {
+                                    log.err("unhandled buffer type {X:0>2} ({})", .{ @backingInt(v), v });
+                                    return error.ProtocolViolation;
+                                },
+                            };
+                            buf.gl_access_hint = switch (access_hint) {
+                                .draw_streaming => .STREAM_DRAW,
+                                .draw_static => .STATIC_DRAW,
+                                .no_hint, .draw_dynamic => .DYNAMIC_DRAW,
+                                else => |v| {
+                                    log.err("unhandled access hint {X:0>2} ({})", .{ @backingInt(v), v });
+                                    return error.ProtocolViolation;
+                                },
+                            };
+                            buf.size = size;
+                            GL.BindBuffer(buf.gl_buffer_type, buf.gl_object);
+                            GL.BufferData(buf.gl_buffer_type, size, null, buf.gl_access_hint);
+                            GL.BindBuffer(buf.gl_buffer_type, 0);
+                        }
+                    },
+
+                    .buffer_control_buffer_load => {
+                        const buffer_idx = try reader.takeInt(u16, .little);
+                        const offset = try reader.takeInt(u32, .little);
+                        const size: u32 = @intCast(reader.bufferedLen());
+
+                        if (buffer_idx < 1) {
+                            log.err("invalid buffer index {d}", .{buffer_idx});
+                            return error.ProtocolViolation;
+                        }
+
+                        if ((buffer_idx - 1) < buf_map.len) {
+                            const buf = &buf_map[buffer_idx - 1];
+                            if (offset +| size > buf.size) {
+                                log.err("buffer chunk upload {d} + {d} overflows buffer size {d}", .{ offset, size, buf.size });
+                                return error.ProtocolViolation;
+                            }
+
+                            GL.BindBuffer(buf.gl_buffer_type, buf.gl_object);
+                            GL.BufferSubData(buf.gl_buffer_type, offset, size, reader.buffered().ptr);
+                            GL.BindBuffer(buf.gl_buffer_type, 0);
+                        }
+                    },
 
                     else => |msgtype| {
                         log.err("unhandled input message type {X:0>4} ({})", .{ @backingInt(msgtype), msgtype });
@@ -461,3 +553,10 @@ pub fn shader_program_t(comptime T_va: type) type {
         }
     };
 }
+
+pub const xtr_buffer_t = struct {
+    gl_object: GL.GLuint = 0,
+    gl_buffer_type: GL.buffer_type_t = .ARRAY_BUFFER,
+    gl_access_hint: GL.buffer_usage_t = .DYNAMIC_DRAW,
+    size: u32 = 0,
+};

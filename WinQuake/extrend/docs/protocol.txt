@@ -84,6 +84,7 @@ msgtype list:
 - 0101: Current time
 - 0102: Frame start
 - 0103: Frame end
+- 0104: Engine time (TEMPORARY)
 
 Packets:
 
@@ -106,6 +107,14 @@ We are about to start a new frame.
 Our new frame is complete, so now we need to show this frame.
 `present_time_usec` denotes when this frame should be presented.
 If frames are being prepared ahead of time, then `present_time_usec` can be equal to the `used_time_usec` in a Frame Start message.
+
+
+0104: Engine time:
+    i64le base_time_usec,
+    f64 base_time_engine,
+    f64 delta1_sec,
+
+Indicates that, at the given renderer time, the engine time was `base_time_engine`, and that after every second you linearly add `delta1_sec`.
 
 ------------------------------
 

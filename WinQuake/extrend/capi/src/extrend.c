@@ -160,6 +160,19 @@ void xtr_frame_end(xtr_handle_t *xtr) {
 	}
 }
 
+void xtr_engine_time(xtr_handle_t *xtr, double engine_now, double delta1_sec) {
+	xtr_time_usec_t now;
+
+	{
+		xtrint_packet_start(xtr, XTR_MSGTYPE_FRAME_CONTROL_ENGINE_TIME);
+		xtrint_time_fetch_usec(xtr, &now);
+		xtrint_packet_write_i64le(xtr, now);
+		xtrint_packet_write_i64le(xtr, *(uint64_t *)&engine_now);
+		xtrint_packet_write_i64le(xtr, *(uint64_t *)&delta1_sec);
+		xtrint_packet_end(xtr);
+	}
+}
+
 void xtr_camera_set(xtr_handle_t *xtr, int camera_idx, float *mat4_view, float *mat4_proj) {
 	int i;
 

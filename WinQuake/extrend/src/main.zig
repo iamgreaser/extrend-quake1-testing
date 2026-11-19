@@ -13,6 +13,7 @@ pub const msgtype_t = enum(u16) {
     frame_control_current_time = 0x0101,
     frame_control_frame_start = 0x0102,
     frame_control_frame_end = 0x0103,
+    frame_control_engine_time = 0x0104,
 
     camera_control_camera_set = 0x0201,
 
@@ -111,18 +112,17 @@ pub fn main(init: std.process.Init) !void {
         \\uniform highp mat4 mat_proj;
         \\uniform highp mat4 mat_view;
         \\// uniform highp vec3 ramptable[8+1+8+1+6+1];
-        \\// uniform highp float realtime;
+        \\uniform highp float realtime;
         \\void main() {
-        \\  // float dt = (realtime - i_starttime);
-        \\  float dt = 0.0;
-        \\  // if (realtime < i_starttime || realtime > i_deadtime) {
-        \\  //   gl_Position = vec4(0.0, 2.0, 2.0, 1.0);
-        \\  // } else {
+        \\  float dt = (realtime - i_starttime);
+        \\  if (realtime < i_starttime || realtime > i_deadtime) {
+        \\    gl_Position = vec4(0.0, 2.0, 2.0, 1.0);
+        \\  } else {
         \\    vec3 pos = i_org0 + exp(dt*i_explode)*dt*(i_vel0 + vec3(0.0, 0.0, i_grav)*dt/2.0);
         \\    vec4 spos = mat_view * vec4(pos, 1.0);
         \\    spos.xy += vec2(i_tc.x, -i_tc.y) * 3.0;
         \\    gl_Position = mat_proj * spos;
-        \\  // }
+        \\  }
         \\  // v_color = (i_rampspeed == 0.0 ? i_color : ramptable[int(floor(i_rampoffs + i_rampspeed*dt))]);
         \\  v_color = i_color;
         \\  v_tc = i_tc;
@@ -334,7 +334,10 @@ pub fn main(init: std.process.Init) !void {
     var buf_map: [3]xtr_buffer_t = @splat(.{});
     _ = &buf_map;
 
-    var now: f64 = 0.0;
+    var realtime_ref_usec: i64 = 0;
+    var realtime_base: f64 = 0.0;
+    var realtime_delta1: f64 = 0.0;
+    var frame_ref_now_usec: i64 = 0;
     each_frame: while (true) {
         // Initialise scene
         GL.ClearColor(0.1, 0.0, 0.2, 0.0);
@@ -346,9 +349,6 @@ pub fn main(init: std.process.Init) !void {
         // Apply transformations
         var mat_model = GL.mat4.identity();
         _ = &mat_model;
-        //mat_model = mat_model.matmul(&GL.mat4.make_rotate_rad(@floatCast(@mod(now * 3.141593 * 2.0 * 0.3, 3.141593 * 2.0)), 1.0, 0.0, 0.0));
-        //mat_model = mat_model.matmul(&GL.mat4.make_rotate_rad(@floatCast(@mod(now * 3.141593 * 2.0 * 0.9, 3.141593 * 2.0)), 0.0, 1.0, 0.0));
-        mat_model = mat_model.matmul(&GL.mat4.make_scale_3d(100.0, 100.0, 100.0));
 
         // Update scene
         each_msg: while (proto_reader_alive) {
@@ -366,26 +366,32 @@ pub fn main(init: std.process.Init) !void {
                 // DO NOT TOUCH proto_reader WHILE WE LOOK AT THE BUFFER, IT WILL BREAK THINGS
                 switch (@as(msgtype_t, @fromBackingInt(@intCast(try reader.takeInt(u16, .little))))) {
                     .frame_control_current_time => {
-                        const proto_now = try reader.takeInt(u64, .little);
+                        const proto_now = try reader.takeInt(i64, .little);
                         _ = &proto_now;
                         // TODO!
                         // ...9 digits of seconds will be enough for now
-                        log.debug("@{d:0>9}.{d:0>6} current time", .{ @divFloor(proto_now, 1000 * 1000), @mod(proto_now, 1000 * 1000) });
+                        log.debug("@{d:0>9}.{d:0>6} current time", .{ @divFloor(proto_now, 1000 * 1000), @as(u32, @intCast(@mod(proto_now, 1000 * 1000))) });
                     },
 
                     .frame_control_frame_start => {
-                        const proto_now = try reader.takeInt(u64, .little);
+                        const proto_now = try reader.takeInt(i64, .little);
                         _ = &proto_now;
-                        log.debug("@{d:0>9}.{d:0>6} frame start", .{ @divFloor(proto_now, 1000 * 1000), @mod(proto_now, 1000 * 1000) });
+                        log.debug("@{d:0>9}.{d:0>6} frame start", .{ @divFloor(proto_now, 1000 * 1000), @as(u32, @intCast(@mod(proto_now, 1000 * 1000))) });
                     },
 
                     .frame_control_frame_end => {
-                        const proto_now = try reader.takeInt(u64, .little);
-                        _ = &proto_now;
-                        log.debug("@{d:0>9}.{d:0>6} frame end", .{ @divFloor(proto_now, 1000 * 1000), @mod(proto_now, 1000 * 1000) });
+                        frame_ref_now_usec = try reader.takeInt(i64, .little);
+                        log.debug("@{d:0>9}.{d:0>6} frame end", .{ @divFloor(frame_ref_now_usec, 1000 * 1000), @as(u32, @intCast(@mod(frame_ref_now_usec, 1000 * 1000))) });
                         // Present it!
                         try proto_reader.discardAll(msglen);
                         break :each_msg;
+                    },
+
+                    .frame_control_engine_time => {
+                        realtime_ref_usec = try reader.takeInt(i64, .little);
+                        realtime_base = @bitCast(try reader.takeInt(u64, .little));
+                        realtime_delta1 = @bitCast(try reader.takeInt(u64, .little));
+                        log.debug("@{d:0>9}.{d:0>6} engine time {d:9.4} + {d:9.4}x", .{ @divFloor(realtime_ref_usec, 1000 * 1000), @as(u32, @intCast(@mod(realtime_ref_usec, 1000 * 1000))), realtime_base, realtime_delta1 });
                     },
 
                     .camera_control_camera_set => {
@@ -494,6 +500,9 @@ pub fn main(init: std.process.Init) !void {
             try proto_reader.discardAll(msglen);
         }
 
+        const realtime: f32 = @floatCast(realtime_base + @as(f64, @floatFromInt(frame_ref_now_usec -% realtime_ref_usec)) * realtime_delta1 / 1_000_000.0);
+        log.debug("realtime {d:9.4}", .{realtime});
+
         // Render
         // GLES 2.0 doesn't have VAOs, so we need to do this every time.
         {
@@ -524,6 +533,7 @@ pub fn main(init: std.process.Init) !void {
             defer sprog_part.end();
             GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_part.program), "mat_proj"), 1, .FALSE, &mat_proj);
             GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_part.program), "mat_view"), 1, .FALSE, &mat_view);
+            GL.Uniform1f(GL.GetUniformLocation(@intCast(sprog_part.program), "realtime"), realtime);
             //GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_part.program), "tex_main"), 0);
             //GL.ActiveTexture(C.GL_TEXTURE0 + 0);
             //GL.BindTexture(.TEXTURE_2D, tex_example);
@@ -577,8 +587,6 @@ pub fn main(init: std.process.Init) !void {
         }
 
         // Next frame!
-        // TODO: Time things properly!
-        now = now + 1.0 / 60.0;
     }
 
     log.info("Final GL error status: {d}", .{GL.GetError()});

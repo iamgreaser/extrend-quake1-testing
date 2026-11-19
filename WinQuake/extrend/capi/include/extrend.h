@@ -34,6 +34,7 @@ enum xtr_msgtype_e {
 	XTR_MSGTYPE_FRAME_CONTROL_CURRENT_TIME = 0x0101,
 	XTR_MSGTYPE_FRAME_CONTROL_FRAME_START = 0x0102,
 	XTR_MSGTYPE_FRAME_CONTROL_FRAME_END = 0x0103,
+	XTR_MSGTYPE_FRAME_CONTROL_ENGINE_TIME = 0x0104,
 
 	XTR_MSGTYPE_CAMERA_CONTROL_CAMERA_SET = 0x0201,
 
@@ -47,6 +48,7 @@ void xtr_connection_close(xtr_handle_t *xtr);
 
 void xtr_frame_start(xtr_handle_t *xtr);
 void xtr_frame_end(xtr_handle_t *xtr);
+void xtr_engine_time(xtr_handle_t *xtr, double engine_now, double delta1_sec);
 
 void xtr_camera_set(xtr_handle_t *xtr, int camera_idx, float *mat4_view, float *mat4_proj);
 

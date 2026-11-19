@@ -58,7 +58,7 @@ pub fn main(init: std.process.Init) !void {
     log.info("Debug hook prepared", .{});
 
     // Create shader
-    const va_model_t = struct {
+    const va_model_t = extern struct {
         i_vertex: GL.vec3,
         i_color: GL.vec3,
         i_tc: GL.vec2,
@@ -87,6 +87,59 @@ pub fn main(init: std.process.Init) !void {
         ,
     });
     defer sprog_example.delete();
+
+    // Create shader for particles while I don't have that functionality implemented yet
+    const glparticlevert_t = extern struct {
+        i_starttime: f32,
+        i_rampoffs: f32,
+        i_rampspeed: f32,
+        i_org0: GL.vec3,
+        i_vel0: GL.vec3,
+        i_grav: f32,
+        i_explode: GL.vec3,
+        i_color: GL.vec3,
+        i_tc: GL.vec2,
+        i_deadtime: f32,
+    };
+
+    var sprog_part = try shader_program_t(glparticlevert_t).create(.{
+        .common =
+        \\varying mediump vec3 v_color;
+        \\varying mediump vec2 v_tc;
+        ,
+        .vertex =
+        \\uniform highp mat4 mat_proj;
+        \\uniform highp mat4 mat_view;
+        \\// uniform highp vec3 ramptable[8+1+8+1+6+1];
+        \\// uniform highp float realtime;
+        \\void main() {
+        \\  // float dt = (realtime - i_starttime);
+        \\  float dt = 0.0;
+        \\  // if (realtime < i_starttime || realtime > i_deadtime) {
+        \\  //   gl_Position = vec4(0.0, 2.0, 2.0, 1.0);
+        \\  // } else {
+        \\    vec3 pos = i_org0 + exp(dt*i_explode)*dt*(i_vel0 + vec3(0.0, 0.0, i_grav)*dt/2.0);
+        \\    vec4 spos = mat_view * vec4(pos, 1.0);
+        \\    spos.xy += vec2(i_tc.x, -i_tc.y) * 3.0;
+        \\    gl_Position = mat_proj * spos;
+        \\  // }
+        \\  // v_color = (i_rampspeed == 0.0 ? i_color : ramptable[int(floor(i_rampoffs + i_rampspeed*dt))]);
+        \\  v_color = i_color;
+        \\  v_tc = i_tc;
+        \\}
+        ,
+        .fragment =
+        \\uniform sampler2D tex_main;
+        \\void main() {
+        \\  // vec4 c = texture(tex_main, v_tc) * vec4(v_color, 1.0);
+        \\  //mediump vec4 c = vec4(v_color, 1.0);
+        \\  mediump vec4 c = vec4(vec3(1.0), 1.0);
+        \\  // if (c.a <= 0.666) { discard; return; }
+        \\  gl_FragColor = c;
+        \\}
+        ,
+    });
+    defer sprog_part.delete();
 
     // Prepare matrices
     const scale_x: f32 = @as(f32, sdl_host.screen_w) / @as(f32, sdl_host.screen_h);
@@ -244,8 +297,8 @@ pub fn main(init: std.process.Init) !void {
         // Apply transformations
         var mat_model = GL.mat4.identity();
         _ = &mat_model;
-        mat_model = mat_model.matmul(&GL.mat4.make_rotate_rad(@floatCast(@mod(now * 3.141593 * 2.0 * 0.3, 3.141593 * 2.0)), 1.0, 0.0, 0.0));
-        mat_model = mat_model.matmul(&GL.mat4.make_rotate_rad(@floatCast(@mod(now * 3.141593 * 2.0 * 0.9, 3.141593 * 2.0)), 0.0, 1.0, 0.0));
+        //mat_model = mat_model.matmul(&GL.mat4.make_rotate_rad(@floatCast(@mod(now * 3.141593 * 2.0 * 0.3, 3.141593 * 2.0)), 1.0, 0.0, 0.0));
+        //mat_model = mat_model.matmul(&GL.mat4.make_rotate_rad(@floatCast(@mod(now * 3.141593 * 2.0 * 0.9, 3.141593 * 2.0)), 0.0, 1.0, 0.0));
         mat_model = mat_model.matmul(&GL.mat4.make_scale_3d(100.0, 100.0, 100.0));
 
         // Update scene
@@ -376,6 +429,7 @@ pub fn main(init: std.process.Init) !void {
                                 return error.ProtocolViolation;
                             }
 
+                            //log.debug("loading chunk {d} offs {d} size {d}", .{ buffer_idx, offset, size });
                             GL.BindBuffer(buf.gl_buffer_type, buf.gl_object);
                             GL.BufferSubData(buf.gl_buffer_type, offset, size, reader.buffered().ptr);
                             GL.BindBuffer(buf.gl_buffer_type, 0);
@@ -412,6 +466,27 @@ pub fn main(init: std.process.Init) !void {
             }
         }
 
+        if (buf_map[1 - 1].gl_object != 0) {
+            // Face windings are reversed from usual in Quake
+            GL.FrontFace(.CW);
+            defer GL.FrontFace(.CCW);
+            const buf = &buf_map[1 - 1];
+            sprog_part.begin(buf.gl_object);
+            defer sprog_part.end();
+            GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_part.program), "mat_proj"), 1, .FALSE, &mat_proj);
+            GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_part.program), "mat_view"), 1, .FALSE, &mat_view);
+            //GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_part.program), "tex_main"), 0);
+            //GL.ActiveTexture(C.GL_TEXTURE0 + 0);
+            //GL.BindTexture(.TEXTURE_2D, tex_example);
+            //defer ({
+            //    GL.ActiveTexture(C.GL_TEXTURE0 + 0);
+            //    GL.BindTexture(.TEXTURE_2D, 0);
+            //});
+            const points_to_render: c_int = @intCast(@divExact(@as(usize, buf.size), @sizeOf(glparticlevert_t)));
+            //log.debug("render {d} points", .{points_to_render});
+            GL.DrawArrays(.TRIANGLES, 0, points_to_render);
+        }
+
         // Flip
         GL.Finish();
         try sdl_host.present_frame();
@@ -432,11 +507,13 @@ fn on_gl_debug(source: GL.GLenum, mtype: GL.GLenum, id: GL.GLuint, severity: GL.
     _ = ud;
 
     _ = source;
-    _ = mtype;
     _ = id;
     _ = severity;
 
     log.info("GLDBG: {s}", .{if (message) |msg| msg[0..@intCast(length)] else "(null)"});
+    if (mtype == C.GL_DEBUG_TYPE_ERROR) {
+        @panic("received GL error");
+    }
 }
 
 pub fn shader_program_t(comptime T_va: type) type {

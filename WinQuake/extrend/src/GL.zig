@@ -78,22 +78,22 @@ fn vec(comptime T: type, comptime N: u8) type {
         a: [N]T,
         // Vertex
         v: switch (N) {
-            2 => extern struct { x: T, y: T},
-            3 => extern struct { x: T, y: T, z: T},
+            2 => extern struct { x: T, y: T },
+            3 => extern struct { x: T, y: T, z: T },
             4 => extern struct { x: T, y: T, z: T, w: T },
             else => @compileError("unhandled vector width"),
         },
         // Color
         c: switch (N) {
-            2 => extern struct { r: T, g: T},
-            3 => extern struct { r: T, g: T, b: T},
+            2 => extern struct { r: T, g: T },
+            3 => extern struct { r: T, g: T, b: T },
             4 => extern struct { r: T, g: T, b: T, a: T },
             else => @compileError("unhandled vector width"),
         },
         // Texture Coordinate
         tc: switch (N) {
-            2 => extern struct { s: T, t: T},
-            3 => extern struct { s: T, t: T, p: T},
+            2 => extern struct { s: T, t: T },
+            3 => extern struct { s: T, t: T, p: T },
             4 => extern struct { s: T, t: T, p: T, q: T },
             else => @compileError("unhandled vector width"),
         },
@@ -114,7 +114,7 @@ pub const vec4 = vec(f32, 4);
 
 fn mat(comptime T: type, comptime N: u8) type {
     // In this case, T *MUST* be a floating-point type.
-    const vec_type = switch(N) {
+    const vec_type = switch (N) {
         2 => vec2,
         3 => vec3,
         4 => vec4,
@@ -148,10 +148,10 @@ fn mat(comptime T: type, comptime N: u8) type {
             if (N != 4) {
                 @compileError("cannot use this function for a non-4x4 matrix");
             }
-            const vl = @max(0.0001, @sqrt(x*x + y*y + z*z));
-            const xn = x/vl;
-            const yn = y/vl;
-            const zn = z/vl;
+            const vl = @max(0.0001, @sqrt(x * x + y * y + z * z));
+            const xn = x / vl;
+            const yn = y / vl;
+            const zn = z / vl;
             const s: T = @sin(angle);
             const c: T = @cos(angle);
             //
@@ -163,11 +163,11 @@ fn mat(comptime T: type, comptime N: u8) type {
             //
             // top-left 3x3 = u.uT + cos(ang)*(Identity - u.uT) + sin(ang)*S
             return (@This(){ .a = .{
-                .{(xn*xn)*(1-c) + c, -zn*s + (xn*yn)*(1-c), yn*s + (xn*zn)*(1-c), 0},
-                .{zn*s + (yn*xn)*(1-c), (yn*yn)*(1-c) + c, -xn*s + (yn*zn)*(1-c), 0},
-                .{-yn*s + (zn*xn)*(1-c), xn*s + (zn*yn)*(1-c), (zn*xn)*(1-c) + c, 0},
-                .{0, 0, 0, 1},
-            }}).transpose();
+                .{ (xn * xn) * (1 - c) + c, -zn * s + (xn * yn) * (1 - c), yn * s + (xn * zn) * (1 - c), 0 },
+                .{ zn * s + (yn * xn) * (1 - c), (yn * yn) * (1 - c) + c, -xn * s + (yn * zn) * (1 - c), 0 },
+                .{ -yn * s + (zn * xn) * (1 - c), xn * s + (zn * yn) * (1 - c), (zn * xn) * (1 - c) + c, 0 },
+                .{ 0, 0, 0, 1 },
+            } }).transpose();
         }
 
         pub fn make_scale_3d(x: T, y: T, z: T) @This() {
@@ -175,11 +175,11 @@ fn mat(comptime T: type, comptime N: u8) type {
                 @compileError("cannot use this function for a non-4x4 matrix");
             }
             return (@This(){ .a = .{
-                .{x, 0, 0, 0},
-                .{0, y, 0, 0},
-                .{0, 0, z, 0},
-                .{0, 0, 0, 1},
-            }}).transpose();
+                .{ x, 0, 0, 0 },
+                .{ 0, y, 0, 0 },
+                .{ 0, 0, z, 0 },
+                .{ 0, 0, 0, 1 },
+            } }).transpose();
         }
 
         pub fn make_translate_3d(x: T, y: T, z: T) @This() {
@@ -187,11 +187,11 @@ fn mat(comptime T: type, comptime N: u8) type {
                 @compileError("cannot use this function for a non-4x4 matrix");
             }
             return (@This(){ .a = .{
-                .{1, 0, 0, x},
-                .{0, 1, 0, y},
-                .{0, 0, 1, z},
-                .{0, 0, 0, 1},
-            }}).transpose();
+                .{ 1, 0, 0, x },
+                .{ 0, 1, 0, y },
+                .{ 0, 0, 1, z },
+                .{ 0, 0, 0, 1 },
+            } }).transpose();
         }
 
         pub fn make_frustum_3d(l: T, r: T, b: T, t: T, n: T, f: T) @This() {
@@ -199,11 +199,11 @@ fn mat(comptime T: type, comptime N: u8) type {
                 @compileError("cannot use this function for a non-4x4 matrix");
             }
             return (@This(){ .a = .{
-                .{2*n/(r-l), 0, (r+l)/(r-l), 0},
-                .{0, 2*n/(t-b), (t+b)/(t-b), 0},
-                .{0, 0, -(f+n)/(f-n), -2*f*n/(f-n)},
-                .{0, 0, -1, 0},
-            }}).transpose();
+                .{ 2 * n / (r - l), 0, (r + l) / (r - l), 0 },
+                .{ 0, 2 * n / (t - b), (t + b) / (t - b), 0 },
+                .{ 0, 0, -(f + n) / (f - n), -2 * f * n / (f - n) },
+                .{ 0, 0, -1, 0 },
+            } }).transpose();
         }
 
         pub fn make_ortho_3d(l: T, r: T, b: T, t: T, n: T, f: T) @This() {
@@ -211,11 +211,11 @@ fn mat(comptime T: type, comptime N: u8) type {
                 @compileError("cannot use this function for a non-4x4 matrix");
             }
             return (@This(){ .a = .{
-                .{2/(r-l), 0, 0, -(r+l)/(r-l)},
-                .{0, 2/(t-b), 0, -(t+b)/(t-b)},
-                .{0, 0, -2/(f-n), -(f+n)/(f-n)},
-                .{0, 0, 0, 1},
-            }}).transpose();
+                .{ 2 / (r - l), 0, 0, -(r + l) / (r - l) },
+                .{ 0, 2 / (t - b), 0, -(t + b) / (t - b) },
+                .{ 0, 0, -2 / (f - n), -(f + n) / (f - n) },
+                .{ 0, 0, 0, 1 },
+            } }).transpose();
         }
 
         // Basic operations
@@ -445,8 +445,17 @@ pub var LineWidth: *const fn (GLfloat) callconv(.c) void = undefined;
 // GLES20: 3.5 Polygons
 //
 
-pub var FrontFace: *const fn (GLenum) callconv(.c) void = undefined;
-pub var CullFace: *const fn (GLenum) callconv(.c) void = undefined;
+pub const front_face_dir_t = enum(GLenum) {
+    CW = C.GL_CW,
+    CCW = C.GL_CCW,
+};
+pub var FrontFace: *const fn (front_face_dir_t) callconv(.c) void = undefined;
+pub const face_select_t = enum(GLenum) {
+    FRONT = C.GL_FRONT,
+    BACK = C.GL_BACK,
+    FRONT_AND_BACK = C.GL_FRONT_AND_BACK,
+};
+pub var CullFace: *const fn (face_select_t) callconv(.c) void = undefined;
 pub var PolygonOffset: *const fn (GLfloat, GLfloat) callconv(.c) void = undefined;
 
 //

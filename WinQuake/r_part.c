@@ -163,6 +163,7 @@ void CommitParticle (int pidx)
 
 	glBindBuffer(GL_ARRAY_BUFFER, vbo_part);
 	glBufferSubData(GL_ARRAY_BUFFER, sizeof(va_part[0])*3*pidx, sizeof(va_part[0])*3*1, &va_part[pidx*3]);
+	xtr_buffer_load(&base_xtr, 1, sizeof(va_part[0])*3*pidx, sizeof(va_part[0])*3*1, &va_part[pidx*3]);
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 }
 

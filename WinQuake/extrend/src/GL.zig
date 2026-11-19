@@ -56,16 +56,20 @@ pub const GLshort = C.GLshort;
 pub const GLushort = C.GLushort;
 pub const GLint = C.GLint;
 pub const GLuint = C.GLuint;
+pub const GLint64 = C.GLint64;
+pub const GLuint64 = C.GLuint64;
 pub const GLsizei = C.GLsizei;
 
 pub const GLintptr = C.GLintptr;
 pub const GLsizeiptr = C.GLsizeiptr;
+pub const GLsync = C.GLsync;
 
 pub const GLfixed = C.GLfixed;
 
 pub const GLenum = C.GLenum;
 pub const GLbitfield = C.GLbitfield;
 
+pub const GLhalf = C.GLhalf;
 pub const GLfloat = C.GLfloat;
 pub const GLclampf = C.GLclampf;
 
@@ -265,7 +269,7 @@ pub const mat3 = mat(f32, 3);
 pub const mat4 = mat(f32, 4);
 
 //
-// GLES20: Not actually defined anywhere, but can be worked out
+// GLES30: Somehow mentioned in 2.9 Vertex Arrays.
 //
 
 // Sort these using Unix `sort`!
@@ -275,6 +279,8 @@ pub const enable_type_t = enum(GLenum) {
     DEPTH_TEST = C.GL_DEPTH_TEST,
     DITHER = C.GL_DITHER,
     POLYGON_OFFSET_FILL = C.GL_POLYGON_OFFSET_FILL,
+    PRIMITIVE_RESTART_FIXED_INDEX = C.GL_PRIMITIVE_RESTART_FIXED_INDEX,
+    RASTERIZER_DISCARD = C.GL_RASTERIZER_DISCARD,
     SAMPLE_ALPHA_TO_COVERAGE = C.GL_SAMPLE_ALPHA_TO_COVERAGE,
     SAMPLE_COVERAGE = C.GL_SAMPLE_COVERAGE,
     SCISSOR_TEST = C.GL_SCISSOR_TEST,
@@ -284,13 +290,13 @@ pub var Enable: *const fn (enable_type_t) callconv(.c) void = undefined;
 pub var Disable: *const fn (enable_type_t) callconv(.c) void = undefined;
 
 //
-// GLES20: 2.5 GL Errors
+// GLES30: 2.5 GL Errors
 //
 
 pub var GetError: *const fn () callconv(.c) GLenum = undefined;
 
 //
-// GLES20: 2.7 Current Vertex State
+// GLES30: 2.8 Vertex Specification
 //
 
 pub var VertexAttrib1f: *const fn (GLuint, GLfloat) callconv(.c) void = undefined;
@@ -301,9 +307,26 @@ pub var VertexAttrib1fv: *const fn (GLuint, [*]const GLfloat) callconv(.c) void 
 pub var VertexAttrib2fv: *const fn (GLuint, [*]const GLfloat) callconv(.c) void = undefined;
 pub var VertexAttrib3fv: *const fn (GLuint, [*]const GLfloat) callconv(.c) void = undefined;
 pub var VertexAttrib4fv: *const fn (GLuint, [*]const GLfloat) callconv(.c) void = undefined;
+// GLES 3.0 suggests that only the 4-wide version actually exists. I could be wrong however...
+//pub var VertexAttribI1i: *const fn (GLuint, GLint) callconv(.c) void = undefined;
+//pub var VertexAttribI2i: *const fn (GLuint, GLint, GLint) callconv(.c) void = undefined;
+//pub var VertexAttribI3i: *const fn (GLuint, GLint, GLint, GLint) callconv(.c) void = undefined;
+pub var VertexAttribI4i: *const fn (GLuint, GLint, GLint, GLint, GLint) callconv(.c) void = undefined;
+//pub var VertexAttribI1iv: *const fn (GLuint, [*]const GLint) callconv(.c) void = undefined;
+//pub var VertexAttribI2iv: *const fn (GLuint, [*]const GLint) callconv(.c) void = undefined;
+//pub var VertexAttribI3iv: *const fn (GLuint, [*]const GLint) callconv(.c) void = undefined;
+pub var VertexAttribI4iv: *const fn (GLuint, [*]const GLint) callconv(.c) void = undefined;
+//pub var VertexAttribI1ui: *const fn (GLuint, GLuint) callconv(.c) void = undefined;
+//pub var VertexAttribI2ui: *const fn (GLuint, GLuint, GLuint) callconv(.c) void = undefined;
+//pub var VertexAttribI3ui: *const fn (GLuint, GLuint, GLuint, GLuint) callconv(.c) void = undefined;
+pub var VertexAttribI4ui: *const fn (GLuint, GLuint, GLuint, GLuint, GLuint) callconv(.c) void = undefined;
+//pub var VertexAttribI1uiv: *const fn (GLuint, [*]const GLuint) callconv(.c) void = undefined;
+//pub var VertexAttribI2uiv: *const fn (GLuint, [*]const GLuint) callconv(.c) void = undefined;
+//pub var VertexAttribI3uiv: *const fn (GLuint, [*]const GLuint) callconv(.c) void = undefined;
+pub var VertexAttribI4uiv: *const fn (GLuint, [*]const GLuint) callconv(.c) void = undefined;
 
 //
-// GLES20: 2.8 Vertex Arrays
+// GLES30: 2.9 Vertex Arrays
 //
 
 pub const attribute_type_t = enum(GLenum) {
@@ -311,8 +334,13 @@ pub const attribute_type_t = enum(GLenum) {
     UNSIGNED_BYTE = C.GL_UNSIGNED_BYTE,
     SHORT = C.GL_SHORT,
     UNSIGNED_SHORT = C.GL_UNSIGNED_SHORT,
+    INT = C.GL_INT,
+    UNSIGNED_INT = C.GL_UNSIGNED_INT,
     FIXED = C.GL_FIXED,
     FLOAT = C.GL_FLOAT,
+    HALF_FLOAT = C.GL_HALF_FLOAT,
+    INT_2_10_10_10_REV = C.GL_INT_2_10_10_10_REV,
+    UNSIGNED_INT_2_10_10_10_REV = C.GL_UNSIGNED_INT_2_10_10_10_REV,
 
     pub fn from_zig_type(comptime T: type) @This() {
         return switch (T) {
@@ -320,16 +348,44 @@ pub const attribute_type_t = enum(GLenum) {
             u8 => .UNSIGNED_BYTE,
             i16 => .SHORT,
             u16 => .UNSIGNED_SHORT,
+            i32 => .INT,
+            u32 => .UNSIGNED_INT,
             // Not sure how to handle FIXED, and also not really interested in supporting it properly, I think this is mostly for partial compatibility with GLES1?
+            // Not sure how to handle the 2:10:10:10 arrangements either. Those are new in GLES 3.0. They're also only for float inputs.
             f32 => .FLOAT,
+            f16 => .HALF_FLOAT,
+            else => |ct_type| @compileError("unhandled attribute type " ++ @typeName(ct_type)),
+        };
+    }
+};
+
+pub const attribute_type_int_t = enum(GLenum) {
+    BYTE = C.GL_BYTE,
+    UNSIGNED_BYTE = C.GL_UNSIGNED_BYTE,
+    SHORT = C.GL_SHORT,
+    UNSIGNED_SHORT = C.GL_UNSIGNED_SHORT,
+    INT = C.GL_INT,
+    UNSIGNED_INT = C.GL_UNSIGNED_INT,
+
+    pub fn from_zig_type(comptime T: type) @This() {
+        return switch (T) {
+            i8 => .BYTE,
+            u8 => .UNSIGNED_BYTE,
+            i16 => .SHORT,
+            u16 => .UNSIGNED_SHORT,
+            i32 => .INT,
+            u32 => .UNSIGNED_INT,
             else => |ct_type| @compileError("unhandled attribute type " ++ @typeName(ct_type)),
         };
     }
 };
 pub var VertexAttribPointer: *const fn (GLuint, GLint, attribute_type_t, GLboolean, GLsizei, *allowzero const anyopaque) callconv(.c) void = undefined;
+pub var VertexAttribIPointer: *const fn (GLuint, GLint, attribute_type_int_t, GLsizei, *allowzero const anyopaque) callconv(.c) void = undefined;
 
 pub var EnableVertexAttribArray: *const fn (GLuint) callconv(.c) void = undefined;
 pub var DisableVertexAttribArray: *const fn (GLuint) callconv(.c) void = undefined;
+
+pub var VertexAttribDivisor: *const fn (GLuint, GLuint) callconv(.c) void = undefined;
 
 pub const primitive_type_t = enum(GLenum) {
     POINTS = C.GL_POINTS,
@@ -340,7 +396,13 @@ pub const primitive_type_t = enum(GLenum) {
     TRIANGLE_FAN = C.GL_TRIANGLE_FAN,
     TRIANGLES = C.GL_TRIANGLES,
 };
+pub const simple_primitive_type_t = enum(GLenum) {
+    POINTS = C.GL_POINTS,
+    LINES = C.GL_LINES,
+    TRIANGLES = C.GL_TRIANGLES,
+};
 pub var DrawArrays: *const fn (primitive_type_t, GLint, GLsizei) callconv(.c) void = undefined;
+pub var DrawArraysInstanced: *const fn (primitive_type_t, GLint, GLsizei, GLsizei) callconv(.c) void = undefined;
 pub const element_index_type_t = enum(GLenum) {
     UNSIGNED_BYTE = C.GL_UNSIGNED_BYTE,
     UNSIGNED_SHORT = C.GL_UNSIGNED_SHORT,
@@ -354,38 +416,91 @@ pub const element_index_type_t = enum(GLenum) {
     }
 };
 pub var DrawElements: *const fn (primitive_type_t, GLsizei, element_index_type_t, *allowzero const anyopaque) callconv(.c) void = undefined;
+pub var DrawElementsInstanced: *const fn (primitive_type_t, GLsizei, element_index_type_t, *allowzero const anyopaque, GLsizei) callconv(.c) void = undefined;
+pub var DrawRangeElements: *const fn (primitive_type_t, GLuint, GLuint, GLsizei, element_index_type_t, *allowzero const anyopaque) callconv(.c) void = undefined;
 
 //
-// GLES20: 2.9 Buffer Objects
+// GLES30: 2.10 Buffer Objects
 //
 
+// Sort these using Unix `sort`!
 pub const buffer_type_t = enum(GLenum) {
     ARRAY_BUFFER = C.GL_ARRAY_BUFFER,
+    COPY_READ_BUFFER = C.GL_COPY_READ_BUFFER,
+    COPY_WRITE_BUFFER = C.GL_COPY_WRITE_BUFFER,
     ELEMENT_ARRAY_BUFFER = C.GL_ELEMENT_ARRAY_BUFFER,
+    PIXEL_PACK_BUFFER = C.GL_PIXEL_PACK_BUFFER,
+    PIXEL_UNPACK_BUFFER = C.GL_PIXEL_UNPACK_BUFFER,
+    TRANSFORM_FEEDBACK_BUFFER = C.GL_TRANSFORM_FEEDBACK_BUFFER,
+    UNIFORM_BUFFER = C.GL_UNIFORM_BUFFER,
 };
-pub var BindBuffer: *const fn (buffer_type_t, GLuint) callconv(.c) void = undefined;
+pub const buffer_type_based_t = enum(GLenum) {
+    TRANSFORM_FEEDBACK_BUFFER = C.GL_TRANSFORM_FEEDBACK_BUFFER,
+    UNIFORM_BUFFER = C.GL_UNIFORM_BUFFER,
+};
 
-pub var DeleteBuffers: *const fn (GLsizei, [*]const GLuint) callconv(.c) void = undefined;
-pub fn DeleteBuffer(buffer: GLuint) void {
-    DeleteBuffers(1, &.{buffer});
-}
 pub var GenBuffers: *const fn (GLsizei, [*]GLuint) callconv(.c) void = undefined;
 pub fn GenBuffer() GLuint {
     var result = [1]GLuint{0};
     GenBuffers(1, &result);
     return result[0];
 }
+pub var DeleteBuffers: *const fn (GLsizei, [*]const GLuint) callconv(.c) void = undefined;
+pub fn DeleteBuffer(buffer: GLuint) void {
+    DeleteBuffers(1, &.{buffer});
+}
+
+pub var BindBuffer: *const fn (buffer_type_t, GLuint) callconv(.c) void = undefined;
+pub var BindBufferRange: *const fn (buffer_type_based_t, GLuint, GLuint, GLintptr, GLsizeiptr) callconv(.c) void = undefined;
+pub var BindBufferBase: *const fn (buffer_type_based_t, GLuint, GLuint) callconv(.c) void = undefined;
 
 pub const buffer_usage_t = enum(GLenum) {
-    STATIC_DRAW = C.GL_STATIC_DRAW,
-    DYNAMIC_DRAW = C.GL_DYNAMIC_DRAW,
     STREAM_DRAW = C.GL_STREAM_DRAW,
+    STREAM_READ = C.GL_STREAM_READ,
+    STREAM_COPY = C.GL_STREAM_COPY,
+    STATIC_DRAW = C.GL_STATIC_DRAW,
+    STATIC_READ = C.GL_STATIC_READ,
+    STATIC_COPY = C.GL_STATIC_COPY,
+    DYNAMIC_DRAW = C.GL_DYNAMIC_DRAW,
+    DYNAMIC_READ = C.GL_DYNAMIC_READ,
+    DYNAMIC_COPY = C.GL_DYNAMIC_COPY,
 };
 pub var BufferData: *const fn (buffer_type_t, GLsizeiptr, ?*const anyopaque, buffer_usage_t) callconv(.c) void = undefined;
 pub var BufferSubData: *const fn (buffer_type_t, GLintptr, GLsizeiptr, *const anyopaque) callconv(.c) void = undefined;
 
+// We actually need the values here...
+pub const buffer_access_mask_t = packed struct(GLbitfield) {
+    MAP_READ_BIT: bool = false, // 2^0
+    MAP_WRITE_BIT: bool = false, // 2^1
+    MAP_INVALIDATE_RANGE_BIT: bool = false, // 2^2
+    MAP_INVALIDATE_BUFFER_BIT: bool = false, // 2^3
+    MAP_FLUSH_EXPLICIT_BIT: bool = false, // 2^4
+    MAP_UNSYNCHRONIZED_BIT: bool = false, // 2^5
+    _pad6: u26 = 0,
+};
+pub var MapBufferRange: *const fn (buffer_type_t, GLintptr, GLsizeiptr, buffer_access_mask_t) callconv(.c) ?*anyopaque = undefined;
+pub var FlushMappedBufferRange: *const fn (buffer_type_t, GLintptr, GLsizeiptr) callconv(.c) void = undefined;
+pub var UnmapBuffer: *const fn (buffer_type_t) callconv(.c) GLboolean = undefined;
+
+pub var CopyBufferSubData: *const fn (buffer_type_t, buffer_type_t, GLintptr, GLintptr, GLsizeiptr) callconv(.c) void = undefined;
+
 //
-// GLES20: 2.10 Vertex Shaders
+// GLES30: 2.11 Vertex Array Objects
+//
+pub var GenVertexArrays: *const fn (GLsizei, [*]GLuint) callconv(.c) void = undefined;
+pub fn GenVertexArray() GLuint {
+    var result = [1]GLuint{0};
+    GenVertexArrays(1, &result);
+    return result[0];
+}
+pub var DeleteVertexArrays: *const fn (GLsizei, [*]const GLuint) callconv(.c) void = undefined;
+pub fn DeleteVertexArray(buffer: GLuint) void {
+    DeleteVertexArrays(1, &.{buffer});
+}
+pub var BindVertexArray: *const fn (GLuint) callconv(.c) void = undefined;
+
+//
+// GLES30: 2.12 Vertex Shaders
 //
 
 pub const shader_type_t = enum(GLenum) {
@@ -405,13 +520,39 @@ pub var DetachShader: *const fn (GLuint, GLuint) callconv(.c) void = undefined;
 pub var LinkProgram: *const fn (GLuint) callconv(.c) void = undefined;
 pub var UseProgram: *const fn (GLuint) callconv(.c) void = undefined;
 pub var DeleteProgram: *const fn (GLuint) callconv(.c) void = undefined;
+// not bothering with GetProgramBinary for now
+// not bothering with ProgramBinary for now
 
 pub var GetActiveAttrib: *const fn (GLuint, GLuint, GLsizei, ?*GLsizei, *GLint, *GLenum, [*:0]GLchar) callconv(.c) GLint = undefined;
 pub var GetAttribLocation: *const fn (GLint, [*:0]const GLchar) callconv(.c) GLint = undefined;
 pub var BindAttribLocation: *const fn (GLint, GLuint, [*:0]const GLchar) callconv(.c) void = undefined;
 
 pub var GetUniformLocation: *const fn (GLint, [*:0]const GLchar) callconv(.c) GLint = undefined;
+pub var GetUniformBlockIndex: *const fn (GLint, [*:0]const GLchar) callconv(.c) GLuint = undefined;
+pub var GetActiveUniformBlockName: *const fn (GLuint, GLuint, GLsizei, ?*GLsizei, [*:0]GLchar) callconv(.c) void = undefined;
+pub const active_uniform_block_field_t = enum(GLenum) {
+    UNIFORM_BLOCK_BINDING = C.GL_UNIFORM_BLOCK_BINDING,
+    UNIFORM_BLOCK_DATA_SIZE = C.GL_UNIFORM_BLOCK_DATA_SIZE,
+    UNIFORM_BLOCK_NAME_LENGTH = C.GL_UNIFORM_BLOCK_NAME_LENGTH,
+    UNIFORM_BLOCK_ACTIVE_UNIFORMS = C.GL_UNIFORM_BLOCK_ACTIVE_UNIFORMS,
+    UNIFORM_BLOCK_ACTIVE_UNIFORM_INDICES = C.GL_UNIFORM_BLOCK_ACTIVE_UNIFORM_INDICES,
+    UNIFORM_BLOCK_REFERENCED_BY_VERTEX_SHADER = C.GL_UNIFORM_BLOCK_REFERENCED_BY_VERTEX_SHADER,
+    UNIFORM_BLOCK_REFERENCED_BY_FRAGMENT_SHADER = C.GL_UNIFORM_BLOCK_REFERENCED_BY_FRAGMENT_SHADER,
+};
+pub var GetUniformIndices: *const fn (GLuint, GLsizei, [*]const [*:0]const GLchar, [*]GLuint) callconv(.c) void = undefined;
+pub var GetActiveUniformBlockiv: *const fn (GLuint, GLuint, active_uniform_block_field_t, [*]GLint) callconv(.c) void = undefined;
 pub var GetActiveUniform: *const fn (GLuint, GLuint, GLsizei, ?*GLsizei, *GLint, *GLenum, [*:0]GLchar) callconv(.c) GLint = undefined;
+pub const active_uniforms_field_t = enum(GLenum) {
+    UNIFORM_TYPE = C.GL_UNIFORM_TYPE,
+    UNIFORM_SIZE = C.GL_UNIFORM_SIZE,
+    UNIFORM_NAME_LENGTH = C.GL_UNIFORM_NAME_LENGTH,
+    UNIFORM_BLOCK_INDEX = C.GL_UNIFORM_BLOCK_INDEX,
+    UNIFORM_OFFSET = C.GL_UNIFORM_OFFSET,
+    UNIFORM_ARRAY_STRIDE = C.GL_UNIFORM_ARRAY_STRIDE,
+    UNIFORM_MATRIX_STRIDE = C.GL_UNIFORM_MATRIX_STRIDE,
+    UNIFORM_IS_ROW_MAJOR = C.GL_UNIFORM_IS_ROW_MAJOR,
+};
+pub var GetActiveUniformsiv: *const fn (GLuint, GLsizei, [*]const GLuint, GLenum, [*]GLint) callconv(.c) GLint = undefined;
 
 pub var Uniform1f: *const fn (GLint, GLfloat) callconv(.c) void = undefined;
 pub var Uniform2f: *const fn (GLint, GLfloat, GLfloat) callconv(.c) void = undefined;
@@ -421,6 +562,10 @@ pub var Uniform1i: *const fn (GLint, GLint) callconv(.c) void = undefined;
 pub var Uniform2i: *const fn (GLint, GLint, GLint) callconv(.c) void = undefined;
 pub var Uniform3i: *const fn (GLint, GLint, GLint, GLint) callconv(.c) void = undefined;
 pub var Uniform4i: *const fn (GLint, GLint, GLint, GLint, GLint) callconv(.c) void = undefined;
+pub var Uniform1ui: *const fn (GLint, GLuint) callconv(.c) void = undefined;
+pub var Uniform2ui: *const fn (GLint, GLuint, GLuint) callconv(.c) void = undefined;
+pub var Uniform3ui: *const fn (GLint, GLuint, GLuint, GLuint) callconv(.c) void = undefined;
+pub var Uniform4ui: *const fn (GLint, GLuint, GLuint, GLuint, GLuint) callconv(.c) void = undefined;
 pub var Uniform1fv: *const fn (GLint, GLsizei, [*]const GLfloat) callconv(.c) void = undefined;
 pub var Uniform2fv: *const fn (GLint, GLsizei, [*]const GLfloat) callconv(.c) void = undefined;
 pub var Uniform3fv: *const fn (GLint, GLsizei, [*]const GLfloat) callconv(.c) void = undefined;
@@ -429,11 +574,84 @@ pub var Uniform1iv: *const fn (GLint, GLsizei, [*]const GLint) callconv(.c) void
 pub var Uniform2iv: *const fn (GLint, GLsizei, [*]const GLint) callconv(.c) void = undefined;
 pub var Uniform3iv: *const fn (GLint, GLsizei, [*]const GLint) callconv(.c) void = undefined;
 pub var Uniform4iv: *const fn (GLint, GLsizei, [*]const GLint) callconv(.c) void = undefined;
+pub var Uniform1uiv: *const fn (GLint, GLsizei, [*]const GLuint) callconv(.c) void = undefined;
+pub var Uniform2uiv: *const fn (GLint, GLsizei, [*]const GLuint) callconv(.c) void = undefined;
+pub var Uniform3uiv: *const fn (GLint, GLsizei, [*]const GLuint) callconv(.c) void = undefined;
+pub var Uniform4uiv: *const fn (GLint, GLsizei, [*]const GLuint) callconv(.c) void = undefined;
 pub var UniformMatrix2fv: *const fn (GLint, GLsizei, GLboolean_alwaysfalse, *const mat2) callconv(.c) void = undefined;
 pub var UniformMatrix3fv: *const fn (GLint, GLsizei, GLboolean_alwaysfalse, *const mat3) callconv(.c) void = undefined;
 pub var UniformMatrix4fv: *const fn (GLint, GLsizei, GLboolean_alwaysfalse, *const mat4) callconv(.c) void = undefined;
+// TODO: Non-square matrices!
+pub var UniformMatrix2x3fv: *const fn (GLint, GLsizei, GLboolean_alwaysfalse, *const f32) callconv(.c) void = undefined;
+pub var UniformMatrix3x2fv: *const fn (GLint, GLsizei, GLboolean_alwaysfalse, *const f32) callconv(.c) void = undefined;
+pub var UniformMatrix2x4fv: *const fn (GLint, GLsizei, GLboolean_alwaysfalse, *const f32) callconv(.c) void = undefined;
+pub var UniformMatrix4x2fv: *const fn (GLint, GLsizei, GLboolean_alwaysfalse, *const f32) callconv(.c) void = undefined;
+pub var UniformMatrix3x4fv: *const fn (GLint, GLsizei, GLboolean_alwaysfalse, *const f32) callconv(.c) void = undefined;
+pub var UniformMatrix4x3fv: *const fn (GLint, GLsizei, GLboolean_alwaysfalse, *const f32) callconv(.c) void = undefined;
+
+pub var UniformBlockBinding: *const fn (GLuint, GLuint, GLuint) callconv(.c) void = undefined;
+
+pub const varyings_buffer_mode_t = enum(GLenum) {
+    INTERLEAVED_ATTRIBS = C.GL_INTERLEAVED_ATTRIBS,
+    SEPARATE_ATTRIBS = C.GL_SEPARATE_ATTRIBS,
+};
+pub var TransformFeedbackVaryings: *const fn (GLuint, GLsizei, [*]const [*:0]const u8, varyings_buffer_mode_t) callconv(.c) void = undefined;
+pub var GetTransformFeedbackVarying: *const fn (GLuint, GLuint, GLsizei, ?*GLsizei, *GLsizei, *GLenum, [*:0]u8) callconv(.c) void = undefined;
 
 pub var ValidateProgram: *const fn (GLuint) callconv(.c) void = undefined;
+
+//
+// GLES30: 2.13 Coordinate Transforms
+//
+pub var DepthRangef: *const fn (GLfloat, GLfloat) callconv(.c) void = undefined;
+pub var Viewport: *const fn (GLint, GLint, GLsizei, GLsizei) callconv(.c) void = undefined;
+
+//
+// GLES30: 2.14 Asynchronous Queries
+//
+pub var GenQueries: *const fn (GLsizei, [*]GLuint) callconv(.c) void = undefined;
+pub fn GenQuery() GLuint {
+    var result = [1]GLuint{0};
+    GenQueries(1, &result);
+    return result[0];
+}
+pub var DeleteQueries: *const fn (GLsizei, [*]const GLuint) callconv(.c) void = undefined;
+pub fn DeleteQuery(qu: GLuint) void {
+    DeleteQueries(1, &.{qu});
+}
+
+pub const query_type_t = enum(GLenum) {
+    TRANSFORM_FEEDBACK_PRIMITIVES_WRITTEN = C.GL_TRANSFORM_FEEDBACK_PRIMITIVES_WRITTEN,
+    ANY_SAMPLES_PASSED = C.GL_ANY_SAMPLES_PASSED,
+    ANY_SAMPLES_PASSED_CONSERVATIVE = C.GL_ANY_SAMPLES_PASSED_CONSERVATIVE,
+};
+pub var BeginQuery: *const fn (query_type_t, GLuint) callconv(.c) void = undefined;
+pub var EndQuery: *const fn (query_type_t) callconv(.c) void = undefined;
+
+//
+// GLES30: 2.15 Transform Feedback
+//
+
+pub var GenTransformFeedbacks: *const fn (GLsizei, [*]GLuint) callconv(.c) void = undefined;
+pub fn GenTransformFeedback() GLuint {
+    var result = [1]GLuint{0};
+    GenTransformFeedbacks(1, &result);
+    return result[0];
+}
+pub var DeleteTransformFeedbacks: *const fn (GLsizei, [*]const GLuint) callconv(.c) void = undefined;
+pub fn DeleteTransformFeedback(xfb: GLuint) void {
+    DeleteTransformFeedbacks(1, &.{xfb});
+}
+
+pub const transform_feedback_type_t = enum(GLenum) {
+    TRANSFORM_FEEDBACK = C.GL_TRANSFORM_FEEDBACK,
+};
+pub var BindTransformFeedback: *const fn (transform_feedback_type_t, GLuint) callconv(.c) void = undefined;
+
+pub var BeginTransformFeedback: *const fn (simple_primitive_type_t) callconv(.c) void = undefined;
+pub var EndTransformFeedback: *const fn () callconv(.c) void = undefined;
+pub var PauseTransformFeedback: *const fn () callconv(.c) void = undefined;
+pub var ResumeTransformFeedback: *const fn () callconv(.c) void = undefined;
 
 //
 // GLES20: 3.4 Line Segments

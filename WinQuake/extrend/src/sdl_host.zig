@@ -37,7 +37,7 @@ pub fn init() !void {
             .DOUBLEBUFFER = 1,
             .CONTEXT_PROFILE_MASK = C.SDL_GL_CONTEXT_PROFILE_ES,
             .CONTEXT_FLAGS = C.SDL_GL_CONTEXT_DEBUG_FLAG,
-            .CONTEXT_MAJOR_VERSION = 2,
+            .CONTEXT_MAJOR_VERSION = 3,
             .CONTEXT_MINOR_VERSION = 0,
         };
         inline for (@typeInfo(@TypeOf(ctx_attrs)).@"struct".field_names) |fi_name| {

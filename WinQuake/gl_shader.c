@@ -67,6 +67,7 @@ static int ramp1[8] = {0x6f, 0x6d, 0x6b, 0x69, 0x67, 0x65, 0x63, 0x61};
 static int ramp2[8] = {0x6f, 0x6e, 0x6d, 0x6c, 0x6b, 0x6a, 0x68, 0x66};
 static int ramp3[8] = {0x6d, 0x6b, 6, 5, 4, 3};
 static float ramptable[8+1+8+1+6+1][3];
+GLuint tex_ramptable = 0;
 
 static int u_tex_main_2[2] = {0, 1};
 // forcing GL 3.2+ shaders for now to avoid deprecated crap
@@ -485,7 +486,7 @@ void GLSL_Init(void) {
 	// Vertex
 		"uniform mat4 mtx_proj;\n"
 		"uniform mat4 mtx_mv;\n"
-		"uniform vec3 ramptable[8+1+8+1+6+1];\n"
+		"uniform sampler2D tex_ramptable;\n"
 		"uniform float realtime;\n"
 		"in float i_starttime;\n"
 		"in vec3 i_org0;\n"
@@ -509,7 +510,7 @@ void GLSL_Init(void) {
 		"    spos.xy += vec2(i_tc.x, -i_tc.y) * 3.0;\n"
 		"    gl_Position = mtx_proj * spos;\n"
 		"  }\n"
-		"  v_color = (i_rampspeed == 0.0 ? i_color : ramptable[int(floor(i_rampoffs + i_rampspeed*dt))]);\n"
+		"  v_color = (i_rampspeed == 0.0 ? i_color : texture(tex_ramptable, vec2(floor(i_rampoffs + i_rampspeed*dt)/float(8+1+8+1+6+1))).rgb);\n"
 		"  v_tc = i_tc;\n"
 		"}\n"
 		,
@@ -538,8 +539,8 @@ void GLSL_Init(void) {
 	sprog_part_uniforms.mtx_proj = glGetUniformLocation(sprog_part, "mtx_proj");
 	sprog_part_uniforms.mtx_mv = glGetUniformLocation(sprog_part, "mtx_mv");
 	sprog_part_uniforms.realtime = glGetUniformLocation(sprog_part, "realtime");
-	sprog_part_uniforms.ramptable = glGetUniformLocation(sprog_part, "ramptable");
 	sprog_part_uniforms.tex_main = glGetUniformLocation(sprog_part, "tex_main");
+	sprog_part_uniforms.tex_ramptable = glGetUniformLocation(sprog_part, "tex_ramptable");
 
 	GLSL_UseShader(sprog_part);
 	glGenVertexArrays(1, &vao_part);
@@ -588,8 +589,16 @@ void GLSL_Init(void) {
 	}
 	for (j = 0; j < 3; j++) { ramptable[18+6][j] = ramptable[18+5][j]; }
 
-	glUniform3fv(sprog_part_uniforms.ramptable, 8+1+8+1+6+1, ramptable[0]);
+	glGenTextures(1, &tex_ramptable);
+	glBindTexture(GL_TEXTURE_2D, tex_ramptable);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB32F, 8+1+8+1+6+1, 1, 0, GL_RGB, GL_FLOAT, ramptable[0]);
+	xtr_texture_allocate_2d(&base_xtr, 4, XTR_TEXTURE_DATA_TYPE_RGB32F, XTR_TEXTURE_INTERPOLATION_NEAREST, 8+1+8+1+6+1, 1);
+	xtr_texture_load_2d(&base_xtr, 4, 0, 0, 8+1+8+1+6+1, 1, 12, 12*(8+1+8+1+6+1)*1, ramptable[0]);
+	glBindTexture(GL_TEXTURE_2D, 0);
 	glUniform1i(sprog_part_uniforms.tex_main, 0);
+	glUniform1i(sprog_part_uniforms.tex_ramptable, 1);
 
 	glBindVertexArray(0);
 	GLSL_DefaultShader();
@@ -647,6 +656,7 @@ GLuint GLSL_CreateShaderProgram(const char *name, const char *v_code, const char
 		"#version 100\n"
 		"#define in attribute\n"
 		"#define out varying\n"
+		"#define texture texture2D\n"
 		"precision highp float;\n"
 		"#line 1\n"
 	:

@@ -10,7 +10,7 @@ const xtr_context_t = @This();
 // TODO: Dynamically-sized arrays
 camera_map: [1]xtr_camera_t = @splat(.{}),
 buffer_map: [3]xtr_buffer_t = @splat(.{}),
-texture_map: [2]xtr_texture_t = @splat(.{}),
+texture_map: [4]xtr_texture_t = @splat(.{}),
 
 proto_reader_alive: bool = true,
 
@@ -99,6 +99,10 @@ pub const texture_data_type_t = enum(u16) {
     RG16F = 0x1402,
     RGB16F = 0x1403,
     RGBA16F = 0x1404,
+    R32F = 0x1501,
+    RG32F = 0x1502,
+    RGB32F = 0x1503,
+    RGBA32F = 0x1504,
     R11F_G11F_B10F = 0x0BBA,
     RGB9_E5 = 0x5999,
     L8 = 0x0080,
@@ -331,6 +335,8 @@ pub fn process_frame_input(context: *xtr_context_t, proto_reader: *std.Io.Reader
                         texture.interpolation = interpolation;
                         texture.gl_data_type, texture.gl_unsized_format, texture.gl_unsized_type = switch (data_type) {
                             .RGBA8 => .{ .RGBA8, .RGBA, .UNSIGNED_BYTE },
+                            .RGB32F => .{ .RGB32F, .RGB, .FLOAT },
+                            .RGBA32F => .{ .RGBA32F, .RGBA, .FLOAT },
                             else => |v| {
                                 log.err("unhandled texture type {X:0>2} ({})", .{ @backingInt(v), v });
                                 return error.ProtocolViolation;
@@ -347,18 +353,23 @@ pub fn process_frame_input(context: *xtr_context_t, proto_reader: *std.Io.Reader
                         texture.x_len = x_len;
                         texture.y_len = y_len;
                         texture.mip_levels = 1;
-                        {
-                            var xl = x_len;
-                            var yl = y_len;
-                            while (xl > 1 or yl > 1) {
-                                xl = (xl + 1) >> 1;
-                                yl = (yl + 1) >> 1;
-                                texture.mip_levels += 1;
+                        // Ensure valid before attempting to mipmap
+                        // Must be color-renderable and texture-filterable
+                        if (texture.gl_data_type.can_be_mipmapped()) {
+                            // Ensure power-of-2 before attempting to mipmap
+                            if ((x_len & (x_len - 1)) == 0 and (y_len & (y_len - 1)) == 0) {
+                                var xl = x_len;
+                                var yl = y_len;
+                                while (xl > 1 or yl > 1) {
+                                    xl = (xl + 1) >> 1;
+                                    yl = (yl + 1) >> 1;
+                                    texture.mip_levels += 1;
+                                }
                             }
                         }
                         GL.BindTexture(.TEXTURE_2D, texture.gl_object);
                         GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MAG_FILTER, texture.gl_mag_filter);
-                        GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MIN_FILTER, .LINEAR_MIPMAP_LINEAR);
+                        GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MIN_FILTER, if (texture.mip_levels == 1) .LINEAR else .LINEAR_MIPMAP_LINEAR);
                         GL.TexStorage2D(.TEXTURE_2D, texture.mip_levels, texture.gl_data_type, texture.x_len, texture.y_len);
                         GL.BindTexture(.TEXTURE_2D, 0);
                     }
@@ -390,10 +401,11 @@ pub fn process_frame_input(context: *xtr_context_t, proto_reader: *std.Io.Reader
 
                         const pixel_size: u32 = texture.gl_data_type.external_size_per_pixel();
                         const needed_size: u64 = (@as(u64, pixel_size) * x_len) * y_len;
-                        if (size < needed_size) {
-                            log.err("texture chunk upload buffer of {d} bytes is < {d} bytes needed ({d} bytes per pixel)", .{ size, needed_size, pixel_size });
+                        if (size != needed_size) {
+                            log.err("texture chunk upload buffer of {d} bytes is != {d} bytes needed ({d} bytes per pixel)", .{ size, needed_size, pixel_size });
                             return error.ProtocolViolation;
                         }
+                        // if (texture_idx == 3) { log.debug("data {d} {d} {d} {d} {X}", .{ x_offset, y_offset, x_len, y_len, reader.buffered() }); }
                         GL.BindTexture(.TEXTURE_2D, texture.gl_object);
                         GL.TexSubImage2D(.TEXTURE_2D, 0, x_offset, y_offset, x_len, y_len, texture.gl_unsized_format, texture.gl_unsized_type, reader.buffered().ptr);
                         GL.BindTexture(.TEXTURE_2D, 0);
@@ -414,9 +426,11 @@ pub fn process_frame_input(context: *xtr_context_t, proto_reader: *std.Io.Reader
     // Update mipmap levels
     for (&context.texture_map) |*texture| {
         if (texture.pending_mip_recalc) {
-            GL.BindTexture(.TEXTURE_2D, texture.gl_object);
-            GL.GenerateMipmap(.TEXTURE_2D);
-            GL.BindTexture(.TEXTURE_2D, 0);
+            if (texture.mip_levels > 1) {
+                GL.BindTexture(.TEXTURE_2D, texture.gl_object);
+                GL.GenerateMipmap(.TEXTURE_2D);
+                GL.BindTexture(.TEXTURE_2D, 0);
+            }
             texture.pending_mip_recalc = false;
         }
     }

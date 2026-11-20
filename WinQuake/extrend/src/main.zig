@@ -50,7 +50,7 @@ pub fn main(init: std.process.Init) !void {
         .vertex =
         \\uniform highp mat4 mat_proj;
         \\uniform highp mat4 mat_view;
-        \\// uniform highp vec3 ramptable[8+1+8+1+6+1];
+        \\uniform sampler2D tex_ramptable;
         \\uniform highp float realtime;
         \\void main() {
         \\  float dt = (realtime - i_starttime);
@@ -62,18 +62,17 @@ pub fn main(init: std.process.Init) !void {
         \\    spos.xy += vec2(i_tc.x, -i_tc.y) * 3.0;
         \\    gl_Position = mat_proj * spos;
         \\  }
-        \\  // v_color = (i_rampspeed == 0.0 ? i_color : ramptable[int(floor(i_rampoffs + i_rampspeed*dt))]);
-        \\  v_color = i_color;
+        \\  v_color = (i_rampspeed == 0.0 ? i_color : texture(tex_ramptable, vec2(floor(i_rampoffs + i_rampspeed*dt)/float(8+1+8+1+6+1))).rgb);
         \\  v_tc = i_tc;
         \\}
         ,
         .fragment =
         \\uniform sampler2D tex_main;
         \\void main() {
-        \\  // vec4 c = texture(tex_main, v_tc) * vec4(v_color, 1.0);
-        \\  mediump vec4 c = vec4(v_color, 1.0);
+        \\  mediump vec4 c = texture(tex_main, v_tc) * vec4(v_color, 1.0);
+        \\  //mediump vec4 c = vec4(v_color, 1.0);
         \\  //mediump vec4 c = vec4(vec3(1.0), 1.0);
-        \\  // if (c.a <= 0.666) { discard; return; }
+        \\  if (c.a <= 0.666) { discard; return; }
         \\  o_color = c;
         \\}
         ,
@@ -175,7 +174,7 @@ pub fn main(init: std.process.Init) !void {
 
         // Render
         // GLES 2.0 doesn't have VAOs, so we need to do this every time. - TODO: Not do the binds every time, because we're using GLES 3.0 now and that does have VAOs
-        if (context.buffer_map[1 - 1].gl_object != 0) {
+        if (context.buffer_map[1 - 1].gl_object != 0 and context.texture_map[3 - 1].gl_object != 0 and context.texture_map[4 - 1].gl_object != 0) {
             // Face windings are reversed from usual in Quake
             GL.FrontFace(.CW);
             defer GL.FrontFace(.CCW);
@@ -185,13 +184,19 @@ pub fn main(init: std.process.Init) !void {
             GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_part.program), "mat_proj"), 1, .FALSE, &cam.mat_proj);
             GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_part.program), "mat_view"), 1, .FALSE, &cam.mat_view);
             GL.Uniform1f(GL.GetUniformLocation(@intCast(sprog_part.program), "realtime"), realtime);
-            //GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_part.program), "tex_main"), 0);
-            //GL.ActiveTexture(C.GL_TEXTURE0 + 0);
-            //GL.BindTexture(.TEXTURE_2D, tex_example);
-            //defer ({
-            //    GL.ActiveTexture(C.GL_TEXTURE0 + 0);
-            //    GL.BindTexture(.TEXTURE_2D, 0);
-            //});
+            GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_part.program), "tex_main"), 0);
+            GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_part.program), "tex_ramptable"), 1);
+            GL.ActiveTexture(C.GL_TEXTURE0 + 0);
+            GL.BindTexture(.TEXTURE_2D, context.texture_map[3 - 1].gl_object);
+            GL.ActiveTexture(C.GL_TEXTURE0 + 1);
+            GL.BindTexture(.TEXTURE_2D, context.texture_map[4 - 1].gl_object);
+            GL.ActiveTexture(C.GL_TEXTURE0 + 0);
+            defer ({
+                GL.ActiveTexture(C.GL_TEXTURE0 + 1);
+                GL.BindTexture(.TEXTURE_2D, 0);
+                GL.ActiveTexture(C.GL_TEXTURE0 + 0);
+                GL.BindTexture(.TEXTURE_2D, 0);
+            });
             const points_to_render: c_int = @intCast(@divExact(@as(usize, buf.size), @sizeOf(glparticlevert_t)));
             //log.debug("render {d} points", .{points_to_render});
             GL.DrawArrays(.TRIANGLES, 0, points_to_render);

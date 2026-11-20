@@ -787,6 +787,36 @@ pub const sized_internal_format_t = enum(GLenum) {
             .DEPTH32F_STENCIL8 => 8,
         };
     }
+
+    pub fn is_color_renderable(sized: sized_internal_format_t) bool {
+        return switch (sized) {
+            .R8, .RG8, .RGB8, .RGBA8, .SRGB8_ALPHA8 => true,
+            .RGB565, .RGBA4, .RGB5_A1, .RGB10_A2, .RGB10_A2UI => true,
+
+            // For whatever reason, all but the 3-component ones are color-renderable.
+            .R8I, .R8UI, .R16I, .R16UI, .R32I, .R32UI => true,
+            .RG8I, .RG8UI, .RG16I, .RG16UI, .RG32I, .RG32UI => true,
+            .RGBA8I, .RGBA8UI, .RGBA16I, .RGBA16UI, .RGBA32I, .RGBA32UI => true,
+
+            else => false,
+        };
+    }
+
+    pub fn is_texture_filterable(sized: sized_internal_format_t) bool {
+        return switch (sized) {
+            .R8, .R8_SNORM, .RG8, .RG8_SNORM, .RGB8, .RGB8_SNORM, .RGBA8, .RGBA8_SNORM => true,
+            .RGB565, .RGBA4, .RGB5_A1, .RGB10_A2 => true,
+            .SRGB8, .SRGB8_ALPHA8 => true,
+            .R16F, .RG16F, .RGB16F, .RGBA16F => true,
+            .R11F_G11F_B10F, .RGB9_E5 => true,
+
+            else => false,
+        };
+    }
+
+    pub fn can_be_mipmapped(sized: sized_internal_format_t) bool {
+        return sized.is_color_renderable() and sized.is_texture_filterable();
+    }
 };
 
 pub const texture_internal_format_t = enum(GLenum) {
@@ -805,9 +835,21 @@ pub const texture_format_t = enum(GLenum) {
 };
 pub const texture_type_t = enum(GLenum) {
     UNSIGNED_BYTE = C.GL_UNSIGNED_BYTE,
+    BYTE = C.GL_BYTE,
+    UNSIGNED_SHORT = C.GL_UNSIGNED_SHORT,
+    SHORT = C.GL_SHORT,
+    UNSIGNED_INT = C.GL_UNSIGNED_INT,
+    INT = C.GL_INT,
+    HALF_FLOAT = C.GL_HALF_FLOAT,
+    FLOAT = C.GL_FLOAT,
     UNSIGNED_SHORT_5_6_5 = C.GL_UNSIGNED_SHORT_5_6_5,
     UNSIGNED_SHORT_4_4_4_4 = C.GL_UNSIGNED_SHORT_4_4_4_4,
     UNSIGNED_SHORT_5_5_5_1 = C.GL_UNSIGNED_SHORT_5_5_5_1,
+    UNSIGNED_INT_2_10_10_10_REV = C.GL_UNSIGNED_INT_2_10_10_10_REV,
+    UNSIGNED_INT_24_8 = C.GL_UNSIGNED_INT_24_8,
+    UNSIGNED_INT_10F_11F_11F_REV = C.GL_UNSIGNED_INT_10F_11F_11F_REV,
+    UNSIGNED_INT_5_9_9_9_REV = C.GL_UNSIGNED_INT_5_9_9_9_REV,
+    FLOAT_32_UNSIGNED_INT_24_8_REV = C.GL_FLOAT_32_UNSIGNED_INT_24_8_REV,
 };
 
 //

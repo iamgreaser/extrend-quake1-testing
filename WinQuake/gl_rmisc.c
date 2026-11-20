@@ -91,6 +91,8 @@ void R_InitParticleTexture (void)
 		}
 	}
 	glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA, 8, 8, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
+	xtr_texture_allocate_2d(&base_xtr, 3, XTR_TEXTURE_DATA_TYPE_RGBA8, XTR_TEXTURE_INTERPOLATION_LINEAR, 8, 8);
+	xtr_texture_load_2d(&base_xtr, 3, 0, 0, 8, 8, 4, sizeof(data), data[0][0]);
 
 	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);

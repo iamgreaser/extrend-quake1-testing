@@ -144,8 +144,9 @@ extern struct sprog_part_uniforms_s {
 	GLint mtx_proj;
 	GLint mtx_mv;
 	GLint realtime;
-	GLint ramptable;
 	GLint tex_main;
+	GLint tex_ramptable;
 } sprog_part_uniforms;
 extern GLuint vao_part;
 extern GLuint vbo_part;
+extern GLuint tex_ramptable;

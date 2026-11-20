@@ -658,7 +658,7 @@ void VID_Init(unsigned char *palette)
 		None
 	};
 	int ctx_attribs_gles[] = {
-		GLX_CONTEXT_MAJOR_VERSION_ARB, 2,
+		GLX_CONTEXT_MAJOR_VERSION_ARB, 3,
 		GLX_CONTEXT_MINOR_VERSION_ARB, 0,
 		GLX_CONTEXT_FLAGS_ARB,
 			GLX_CONTEXT_DEBUG_BIT_ARB,

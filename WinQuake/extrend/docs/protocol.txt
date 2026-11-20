@@ -264,6 +264,10 @@ data_type must be one of the following hexadecimal numbers:
 - 1402: RG16F
 - 1403: RGB16F
 - 1404: RGBA16F
+- 1501: R32F
+- 1502: RG32F
+- 1503: RGB32F
+- 1504: RGBA32F
 - 0BBA: R11F_G11F_B10F
 - 5999: RGB9_E5
 - 0080: Luminance8
@@ -301,7 +305,7 @@ data_type must be one of the following hexadecimal numbers:
 
 Interpretation of the above:
 - Denoted as one of the following:
---- ABGR denoting bit counts, although some are weird special cases e.g. R11F_G11F_B11F (floating-point) and RGB9_E5 (exponent instead of alpha)
+--- ABGR denoting bit counts, although some are weird special cases e.g. R11F_G11F_B10F (floating-point) and RGB9_E5 (exponent instead of alpha)
 --- A0L0 in the case of luminance textures, denoting bit counts
 --- TN0C for 2^N bits per component for C components with special type T (usually integer types)
 --- 0DS0 for depth and/or stencil buffers, denoting byte counts

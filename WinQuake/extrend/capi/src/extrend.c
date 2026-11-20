@@ -271,7 +271,6 @@ void xtr_texture_load_2d(xtr_handle_t *xtr, unsigned int texture_idx, unsigned i
 			lines = y_len - y;
 		}
 		xtrint_packet_start(xtr, XTR_MSGTYPE_TEXTURE_CONTROL_TEXTURE_LOAD_2D);
-		src_offs += bytes_per_pixel * x_len * lines;
 		xtrint_packet_write_u16le(xtr, texture_idx);
 		xtrint_packet_write_u16le(xtr, x_offset);
 		xtrint_packet_write_u16le(xtr, y_offset + y);

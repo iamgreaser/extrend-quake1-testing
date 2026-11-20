@@ -766,12 +766,19 @@ void R_DrawParticles (void)
 	glUniformMatrix4fv(sprog_part_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
 	glUniformMatrix4fv(sprog_part_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
 	glUniform1f(sprog_part_uniforms.realtime, cl.time);
+	glActiveTexture(GL_TEXTURE0 + 0);
 	glBindTexture(GL_TEXTURE_2D, particletexture);
+	glActiveTexture(GL_TEXTURE0 + 1);
+	glBindTexture(GL_TEXTURE_2D, tex_ramptable);
 	glEnable (GL_BLEND);
 
 	glDrawArrays(GL_TRIANGLES, 0, r_numparticles*3);
 
 	glDisable (GL_BLEND);
+	glActiveTexture(GL_TEXTURE0 + 1);
+	glBindTexture(GL_TEXTURE_2D, 0);
+	glActiveTexture(GL_TEXTURE0 + 0);
+	glBindTexture(GL_TEXTURE_2D, 0);
 	GLSL_DefaultShader();
 	glBindVertexArray(0);
 }

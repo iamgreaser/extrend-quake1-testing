@@ -216,7 +216,7 @@ pub fn main(init: std.process.Init) !void {
             //GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_dlight.program), "tex_main"), 0);
             GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_dlight.program), "tex_lightmap"), 1);
             GL.ActiveTexture(C.GL_TEXTURE0 + 0);
-            GL.BindTexture(.TEXTURE_2D, 0);
+            GL.BindTexture(.TEXTURE_2D_ARRAY, 0);
             GL.ActiveTexture(C.GL_TEXTURE0 + 1);
             if (context.texture_map[1 - 1].gl_object != 0) {
                 GL.BindTexture(.TEXTURE_2D, context.texture_map[1 - 1].gl_object);
@@ -225,11 +225,10 @@ pub fn main(init: std.process.Init) !void {
             }
             GL.ActiveTexture(C.GL_TEXTURE0 + 0);
             defer ({
-                GL.ActiveTexture(C.GL_TEXTURE0 + 0);
-                GL.BindTexture(.TEXTURE_2D, 0);
                 GL.ActiveTexture(C.GL_TEXTURE0 + 1);
                 GL.BindTexture(.TEXTURE_2D, 0);
                 GL.ActiveTexture(C.GL_TEXTURE0 + 0);
+                GL.BindTexture(.TEXTURE_2D_ARRAY, 0);
             });
             const tris_to_render: c_int = @intCast(@divExact(@as(usize, ibuf.size), 3 * @sizeOf(u16)));
             {

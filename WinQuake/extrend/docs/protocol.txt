@@ -74,6 +74,7 @@ typegroup is one of the following:
 - 02: Camera Control
 - 82: Camera Status
 - 03: Buffer Control
+- 04: Texture Control
 
 ------------------------------
 
@@ -243,15 +244,67 @@ Allocates a texture.
 
 texture_idx must be at least 1.
 
-data_type must be one of the following hexadecimal numbers (generally thought of as 0xABGR, or 0xA0L0 in the luminance case just in case we eventually support red-only textures in future):
-- 0080: (u8)    Luminance8
-- 0565: (u16le) RGB565
-- 0888: ([4]u8) RGB888
-- 1555: (u16le) RGBA5551
-- 4444: (u16le) RGBA4444
-- 8000: (u8)    Alpha8
-- 8080: (u16le) Luminance8+Alpha8
-- 8888: ([4]u8) RGBA8888
+data_type must be one of the following hexadecimal numbers:
+- 0008: R8
+- 5301: R8_SNORM
+- 0088: RG8
+- 5302: RG8_SNORM
+- 0888: RGB8
+- 5303: RGB8_SNORM
+- 0565: RGB565
+- 4444: RGBA4
+- 1555: RGB5_A1
+- 8888: RGBA8
+- 5304: RGBA8_SNORM
+- 2AAA: RGB10_A2
+- 2AAA: RGB10_A2UI
+- 4303: SRGB8
+- 4304: SRGB8_ALPHA8
+- 1401: R16F
+- 1402: RG16F
+- 1403: RGB16F
+- 1404: RGBA16F
+- 0BBA: R11F_G11F_B10F
+- 5999: RGB9_E5
+- 0080: Luminance8
+- 8000: Alpha8
+- 8080: Luminance8+Alpha8
+- 2301: R8I
+- 3301: R8UI
+- 2401: R16I
+- 3401: R16UI
+- 2501: R32I
+- 3501: R32UI
+- 2302: RG8I
+- 3302: RG8UI
+- 2402: RG16I
+- 3402: RG16UI
+- 2502: RG32I
+- 3502: RG32UI
+- 2303: RGB8I
+- 3303: RGB8UI
+- 2403: RGB16I
+- 3403: RGB16UI
+- 2503: RGB32I
+- 3503: RGB32UI
+- 2304: RGBA8I
+- 3304: RGBA8UI
+- 2404: RGBA16I
+- 3404: RGBA16UI
+- 2504: RGBA32I
+- 3504: RGBA32UI
+- 0200: DEPTH_COMPONENT16
+- 0300: DEPTH_COMPONENT24
+- 0400: DEPTH_COMPONENT32F
+- 0310: DEPTH24_STENCIL8
+- 0410: DEPTH32F_STENCIL8
+
+Interpretation of the above:
+- Denoted as one of the following:
+--- ABGR denoting bit counts, although some are weird special cases e.g. R11F_G11F_B11F (floating-point) and RGB9_E5 (exponent instead of alpha)
+--- A0L0 in the case of luminance textures, denoting bit counts
+--- TN0C for 2^N bits per component for C components with special type T (usually integer types)
+--- 0DS0 for depth and/or stencil buffers, denoting byte counts
 
 interpolation must be one of the following:
 - 01: Nearest-neighbour / point filtering:

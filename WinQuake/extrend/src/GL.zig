@@ -754,6 +754,39 @@ pub const sized_internal_format_t = enum(GLenum) {
     DEPTH_COMPONENT32F = C.GL_DEPTH_COMPONENT32F,
     DEPTH24_STENCIL8 = C.GL_DEPTH24_STENCIL8,
     DEPTH32F_STENCIL8 = C.GL_DEPTH32F_STENCIL8,
+
+    // Not official names
+    L8 = C.GL_LUMINANCE,
+    A8 = C.GL_ALPHA,
+    LA8 = C.GL_LUMINANCE_ALPHA,
+
+    pub fn external_size_per_pixel(sized: sized_internal_format_t) u8 {
+        return switch (sized) {
+            .L8, .A8 => 1,
+            .LA8 => 2,
+            .R8, .R8I, .R8UI, .R8_SNORM => 1,
+            .RG8, .RG8I, .RG8UI, .RG8_SNORM => 2,
+            .RGB8, .RGB8I, .RGB8UI, .RGB8_SNORM, .SRGB8 => 3,
+            .RGBA8, .RGBA8I, .RGBA8UI, .RGBA8_SNORM, .SRGB8_ALPHA8 => 4,
+            .RGBA4, .RGB565, .RGB5_A1 => 2,
+            .RGB10_A2, .RGB10_A2UI, .R11F_G11F_B10F, .RGB9_E5 => 4,
+
+            .R16I, .R16UI, .R16F => 2,
+            .RG16I, .RG16UI, .RG16F => 4,
+            .RGB16I, .RGB16UI, .RGB16F => 6,
+            .RGBA16I, .RGBA16UI, .RGBA16F => 8,
+
+            .R32I, .R32UI, .R32F => 4,
+            .RG32I, .RG32UI, .RG32F => 8,
+            .RGB32I, .RGB32UI, .RGB32F => 12,
+            .RGBA32I, .RGBA32UI, .RGBA32F => 16,
+
+            .DEPTH_COMPONENT16 => 2,
+            .DEPTH_COMPONENT24, .DEPTH_COMPONENT32F => 4,
+            .DEPTH24_STENCIL8 => 4,
+            .DEPTH32F_STENCIL8 => 8,
+        };
+    }
 };
 
 pub const texture_internal_format_t = enum(GLenum) {

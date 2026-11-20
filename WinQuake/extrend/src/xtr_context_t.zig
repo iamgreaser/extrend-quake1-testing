@@ -365,7 +365,7 @@ pub fn process_frame_input(context: *xtr_context_t, proto_reader: *std.Io.Reader
                     const y_offset = try reader.takeInt(u16, .little);
                     const x_len = try reader.takeInt(u16, .little);
                     const y_len = try reader.takeInt(u16, .little);
-                    //const size: u32 = @intCast(reader.bufferedLen());
+                    const size: u32 = @intCast(reader.bufferedLen());
 
                     if (texture_idx < 1) {
                         log.err("invalid texture index {d}", .{texture_idx});
@@ -383,7 +383,12 @@ pub fn process_frame_input(context: *xtr_context_t, proto_reader: *std.Io.Reader
                             return error.ProtocolViolation;
                         }
 
-                        // TODO FIXME BOUNDS-CHECK THE BUFFER HERE, IT'S ACTUALLY BAD NOT TO, YOU'LL GET HEARTBLEED-LIKE SHIT IF YOU DON'T!
+                        const pixel_size: u32 = texture.gl_data_type.external_size_per_pixel();
+                        const needed_size: u64 = (@as(u64, pixel_size) * x_len) * y_len;
+                        if (size < needed_size) {
+                            log.err("texture chunk upload buffer of {d} bytes is < {d} bytes needed ({d} bytes per pixel)", .{ size, needed_size, pixel_size });
+                            return error.ProtocolViolation;
+                        }
                         GL.BindTexture(.TEXTURE_2D, texture.gl_object);
                         GL.TexSubImage2D(.TEXTURE_2D, 0, x_offset, y_offset, x_len, y_len, texture.gl_unsized_format, texture.gl_unsized_type, reader.buffered().ptr);
                         GL.BindTexture(.TEXTURE_2D, 0);

@@ -9,37 +9,7 @@ const helpers = @import("helpers.zig");
 const GL = @import("GL.zig");
 const sdl_host = @import("sdl_host.zig");
 
-pub const msgtype_t = enum(u16) {
-    frame_control_current_time = 0x0101,
-    frame_control_frame_start = 0x0102,
-    frame_control_frame_end = 0x0103,
-    frame_control_engine_time = 0x0104,
-
-    camera_control_camera_set = 0x0201,
-
-    buffer_control_buffer_deallocate = 0x0301,
-    buffer_control_buffer_allocate = 0x0302,
-    buffer_control_buffer_load = 0x0303,
-
-    texture_control_buffer_deallocate = 0x0401,
-    texture_control_buffer_allocate_2d = 0x0402,
-    texture_control_buffer_load_2d = 0x0403,
-
-    // Make this nonexhaustive
-    _,
-};
-pub const buffer_type_t = enum(u8) {
-    vertex_attributes = 0x01,
-    vertex_indices = 0x02,
-    _,
-};
-pub const access_hint_t = enum(u8) {
-    no_hint = 0x00,
-    draw_streaming = 0x01,
-    draw_static = 0x02,
-    draw_dynamic = 0x03,
-    _,
-};
+const xtr_context_t = @import("xtr_context_t.zig");
 
 pub fn main(init: std.process.Init) !void {
     // This is appropriate for anything that lives as long as the process.
@@ -159,26 +129,6 @@ pub fn main(init: std.process.Init) !void {
     });
     defer sprog_dlight.delete();
 
-    // Prepare matrices
-    const scale_x: f32 = @as(f32, sdl_host.screen_w) / @as(f32, sdl_host.screen_h);
-    const scale_y: f32 = 1.0;
-    const z_near: f32 = 0.1;
-    const z_far: f32 = 1000.0;
-    var mat_proj = GL.mat4.make_frustum_3d(
-        -scale_x * z_near,
-        scale_x * z_near,
-        -scale_y * z_near,
-        scale_y * z_near,
-        z_near,
-        z_far,
-    ); // l,r,b,t,n,f
-    //var mat_proj = GL.mat4.identity();
-    //mat_proj = GL.mat4.identity();
-    var mat_view = GL.mat4.identity().matmul(&GL.mat4.make_translate_3d(0.0, 0.0, -3.0));
-    // and honestly, I don't care if these get modified or not.
-    _ = &mat_proj;
-    _ = &mat_view;
-
     // Load input data filename
     const input_data_fname = "../protodump.binlog";
     //log.info("cwd \"{s}\"", .{try Io.Dir.cwd().realPathFileAlloc(io, ".", init.arena.allocator())});
@@ -193,19 +143,14 @@ pub fn main(init: std.process.Init) !void {
     // Force the streaming syscall API as the input is normally a stream.
     var proto_reader_buffer: [0x10000 + 4]u8 = undefined;
     var proto_reader_file = input_file.readerStreaming(io, &proto_reader_buffer);
-    var proto_reader = &proto_reader_file.interface;
-    var proto_reader_alive: bool = true;
+    const proto_reader = &proto_reader_file.interface;
+
+    // Build context
+    var context = xtr_context_t{};
 
     // Start!
     log.info("Ready!", .{});
 
-    var buf_map: [3]xtr_buffer_t = @splat(.{});
-    _ = &buf_map;
-
-    var realtime_ref_usec: i64 = 0;
-    var realtime_base: f64 = 0.0;
-    var realtime_delta1: f64 = 0.0;
-    var frame_ref_now_usec: i64 = 0;
     each_frame: while (true) {
         // Initialise scene
         GL.ClearColor(0.1, 0.0, 0.2, 0.0);
@@ -219,169 +164,24 @@ pub fn main(init: std.process.Init) !void {
         _ = &mat_model;
 
         // Update scene
-        each_msg: while (proto_reader_alive) {
-            const msglen = proto_reader.takeInt(u32, .little) catch |e| switch (e) {
-                error.EndOfStream => {
-                    log.warn("Input stream ended", .{});
-                    proto_reader_alive = false;
-                    break :each_msg;
-                },
-                else => |specific_e| return specific_e,
-            };
-            const msgbuf = try proto_reader.peek(msglen);
-            var reader = std.Io.Reader.fixed(msgbuf);
-            {
-                // DO NOT TOUCH proto_reader WHILE WE LOOK AT THE BUFFER, IT WILL BREAK THINGS
-                switch (@as(msgtype_t, @fromBackingInt(@intCast(try reader.takeInt(u16, .little))))) {
-                    .frame_control_current_time => {
-                        const proto_now = try reader.takeInt(i64, .little);
-                        _ = &proto_now;
-                        // TODO!
-                        // ...9 digits of seconds will be enough for now
-                        log.debug("@{d:0>9}.{d:0>6} current time", .{ @divFloor(proto_now, 1000 * 1000), @as(u32, @intCast(@mod(proto_now, 1000 * 1000))) });
-                    },
+        try context.process_frame_input(proto_reader);
 
-                    .frame_control_frame_start => {
-                        const proto_now = try reader.takeInt(i64, .little);
-                        _ = &proto_now;
-                        log.debug("@{d:0>9}.{d:0>6} frame start", .{ @divFloor(proto_now, 1000 * 1000), @as(u32, @intCast(@mod(proto_now, 1000 * 1000))) });
-                    },
-
-                    .frame_control_frame_end => {
-                        frame_ref_now_usec = try reader.takeInt(i64, .little);
-                        log.debug("@{d:0>9}.{d:0>6} frame end", .{ @divFloor(frame_ref_now_usec, 1000 * 1000), @as(u32, @intCast(@mod(frame_ref_now_usec, 1000 * 1000))) });
-                        // Present it!
-                        try proto_reader.discardAll(msglen);
-                        break :each_msg;
-                    },
-
-                    .frame_control_engine_time => {
-                        realtime_ref_usec = try reader.takeInt(i64, .little);
-                        realtime_base = @bitCast(try reader.takeInt(u64, .little));
-                        realtime_delta1 = @bitCast(try reader.takeInt(u64, .little));
-                        log.debug("@{d:0>9}.{d:0>6} engine time {d:9.4} + {d:9.4}x", .{ @divFloor(realtime_ref_usec, 1000 * 1000), @as(u32, @intCast(@mod(realtime_ref_usec, 1000 * 1000))), realtime_base, realtime_delta1 });
-                    },
-
-                    .camera_control_camera_set => {
-                        const camera_idx = try reader.takeInt(u16, .little);
-                        if (camera_idx == 1) {
-                            for (&mat_view.a) |*col| {
-                                for (col) |*d| {
-                                    d.* = @bitCast(try reader.takeInt(u32, .little));
-                                }
-                            }
-                            for (&mat_proj.a) |*col| {
-                                for (col) |*d| {
-                                    d.* = @bitCast(try reader.takeInt(u32, .little));
-                                }
-                            }
-                        }
-                    },
-
-                    .buffer_control_buffer_deallocate => {
-                        const buffer_idx = try reader.takeInt(u16, .little);
-
-                        if (buffer_idx < 1) {
-                            log.err("invalid buffer index {d}", .{buffer_idx});
-                            return error.ProtocolViolation;
-                        }
-
-                        if ((buffer_idx - 1) < buf_map.len) {
-                            const buf = &buf_map[buffer_idx - 1];
-                            if (buf.gl_object != 0) {
-                                GL.DeleteBuffer(buf.gl_object);
-                                buf.* = .{};
-                            }
-                        }
-                    },
-
-                    .buffer_control_buffer_allocate => {
-                        const buffer_idx = try reader.takeInt(u16, .little);
-                        const size = try reader.takeInt(u32, .little);
-                        const buffer_type: buffer_type_t = @fromBackingInt(try reader.takeInt(u8, .little));
-                        const access_hint: access_hint_t = @fromBackingInt(try reader.takeInt(u8, .little));
-
-                        if (buffer_idx < 1) {
-                            log.err("invalid buffer index {d}", .{buffer_idx});
-                            return error.ProtocolViolation;
-                        }
-
-                        if ((buffer_idx - 1) < buf_map.len) {
-                            const buf = &buf_map[buffer_idx - 1];
-                            if (buf.gl_object == 0) {
-                                buf.gl_object = (try helpers.ensure_nonzero(log, GL.GenBuffer(), error.Failed, "could not create buffer object", .{}));
-                            }
-                            buf.gl_buffer_type = switch (buffer_type) {
-                                .vertex_attributes => .ARRAY_BUFFER,
-                                .vertex_indices => .ELEMENT_ARRAY_BUFFER,
-                                else => |v| {
-                                    log.err("unhandled buffer type {X:0>2} ({})", .{ @backingInt(v), v });
-                                    return error.ProtocolViolation;
-                                },
-                            };
-                            buf.gl_access_hint = switch (access_hint) {
-                                .draw_streaming => .STREAM_DRAW,
-                                .draw_static => .STATIC_DRAW,
-                                .no_hint, .draw_dynamic => .DYNAMIC_DRAW,
-                                else => |v| {
-                                    log.err("unhandled access hint {X:0>2} ({})", .{ @backingInt(v), v });
-                                    return error.ProtocolViolation;
-                                },
-                            };
-                            buf.size = size;
-                            GL.BindBuffer(buf.gl_buffer_type, buf.gl_object);
-                            GL.BufferData(buf.gl_buffer_type, size, null, buf.gl_access_hint);
-                            GL.BindBuffer(buf.gl_buffer_type, 0);
-                        }
-                    },
-
-                    .buffer_control_buffer_load => {
-                        const buffer_idx = try reader.takeInt(u16, .little);
-                        const offset = try reader.takeInt(u32, .little);
-                        const size: u32 = @intCast(reader.bufferedLen());
-
-                        if (buffer_idx < 1) {
-                            log.err("invalid buffer index {d}", .{buffer_idx});
-                            return error.ProtocolViolation;
-                        }
-
-                        if ((buffer_idx - 1) < buf_map.len) {
-                            const buf = &buf_map[buffer_idx - 1];
-                            if (offset +| size > buf.size) {
-                                log.err("buffer chunk upload {d} + {d} overflows buffer size {d}", .{ offset, size, buf.size });
-                                return error.ProtocolViolation;
-                            }
-
-                            //log.debug("loading chunk {d} offs {d} size {d}", .{ buffer_idx, offset, size });
-                            GL.BindBuffer(buf.gl_buffer_type, buf.gl_object);
-                            GL.BufferSubData(buf.gl_buffer_type, offset, size, reader.buffered().ptr);
-                            GL.BindBuffer(buf.gl_buffer_type, 0);
-                        }
-                    },
-
-                    else => |msgtype| {
-                        log.err("unhandled input message type {X:0>4} ({})", .{ @backingInt(msgtype), msgtype });
-                        return error.UnhandledInputMessage;
-                    },
-                }
-            }
-            try proto_reader.discardAll(msglen);
-        }
-
-        const realtime: f32 = @floatCast(realtime_base + @as(f64, @floatFromInt(frame_ref_now_usec -% realtime_ref_usec)) * realtime_delta1 / 1_000_000.0);
+        const realtime: f32 = @floatCast(context.realtime_base + @as(f64, @floatFromInt(context.frame_ref_now_usec -% context.realtime_ref_usec)) * context.realtime_delta1 / 1_000_000.0);
         log.debug("realtime {d:9.4}", .{realtime});
+
+        const cam = &context.camera_map[0];
 
         // Render
         // GLES 2.0 doesn't have VAOs, so we need to do this every time. - TODO: Not do the binds every time, because we're using GLES 3.0 now and that does have VAOs
-        if (buf_map[1 - 1].gl_object != 0) {
+        if (context.buffer_map[1 - 1].gl_object != 0) {
             // Face windings are reversed from usual in Quake
             GL.FrontFace(.CW);
             defer GL.FrontFace(.CCW);
-            const buf = &buf_map[1 - 1];
+            const buf = &context.buffer_map[1 - 1];
             sprog_part.begin(buf.gl_object);
             defer sprog_part.end();
-            GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_part.program), "mat_proj"), 1, .FALSE, &mat_proj);
-            GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_part.program), "mat_view"), 1, .FALSE, &mat_view);
+            GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_part.program), "mat_proj"), 1, .FALSE, &cam.mat_proj);
+            GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_part.program), "mat_view"), 1, .FALSE, &cam.mat_view);
             GL.Uniform1f(GL.GetUniformLocation(@intCast(sprog_part.program), "realtime"), realtime);
             //GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_part.program), "tex_main"), 0);
             //GL.ActiveTexture(C.GL_TEXTURE0 + 0);
@@ -395,16 +195,16 @@ pub fn main(init: std.process.Init) !void {
             GL.DrawArrays(.TRIANGLES, 0, points_to_render);
         }
 
-        if (buf_map[2 - 1].gl_object != 0 and buf_map[3 - 1].gl_object != 0) {
+        if (context.buffer_map[2 - 1].gl_object != 0 and context.buffer_map[3 - 1].gl_object != 0) {
             // Face windings are reversed from usual in Quake
             GL.FrontFace(.CW);
             defer GL.FrontFace(.CCW);
-            const buf = &buf_map[2 - 1];
-            const ibuf = &buf_map[3 - 1];
+            const buf = &context.buffer_map[2 - 1];
+            const ibuf = &context.buffer_map[3 - 1];
             sprog_dlight.begin(buf.gl_object);
             defer sprog_dlight.end();
-            GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_dlight.program), "mat_proj"), 1, .FALSE, &mat_proj);
-            GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_dlight.program), "mat_view"), 1, .FALSE, &mat_view);
+            GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_dlight.program), "mat_proj"), 1, .FALSE, &cam.mat_proj);
+            GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_dlight.program), "mat_view"), 1, .FALSE, &cam.mat_view);
             GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_dlight.program), "mat_model"), 1, .FALSE, &GL.mat4.identity());
             //GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_dlight.program), "tex_main"), 0);
             //GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_dlight.program), "tex_lightmap"), 1);
@@ -613,10 +413,3 @@ pub fn shader_program_t(comptime T_va: type) type {
         }
     };
 }
-
-pub const xtr_buffer_t = struct {
-    gl_object: GL.GLuint = 0,
-    gl_buffer_type: GL.buffer_type_t = .ARRAY_BUFFER,
-    gl_access_hint: GL.buffer_usage_t = .DYNAMIC_DRAW,
-    size: u32 = 0,
-};

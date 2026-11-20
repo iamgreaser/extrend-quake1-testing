@@ -124,7 +124,8 @@ pub fn main(init: std.process.Init) !void {
         \\  // mediump float t_light = min(1.0, dot(texture2D(tex_lightmap, v_tc_lightmap), v_light_scale));
         \\  mediump float t_light = dot(texture2D(tex_lightmap, v_tc_lightmap), vec4(0.5, 0.5, 0.5, 0.0));
         \\  // o_color = t_main * vec4(vec3(t_light), 1.0);
-        \\  o_color = min(vec4(v_tc_lightmap, 0.5, 1.0) + vec4(vec3(t_light), 1.0), vec4(1.0));
+        \\  // o_color = min(vec4(v_tc_lightmap, 0.5, 1.0) + vec4(vec3(t_light), 1.0), vec4(1.0));
+        \\  o_color = min(vec4(vec3(t_light), 1.0), vec4(1.0));
         \\}
         ,
     });
@@ -208,17 +209,23 @@ pub fn main(init: std.process.Init) !void {
             GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_dlight.program), "mat_view"), 1, .FALSE, &cam.mat_view);
             GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_dlight.program), "mat_model"), 1, .FALSE, &GL.mat4.identity());
             //GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_dlight.program), "tex_main"), 0);
-            //GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_dlight.program), "tex_lightmap"), 1);
-            //GL.ActiveTexture(C.GL_TEXTURE0 + 0);
-            //GL.BindTexture(.TEXTURE_2D, tex_example);
-            //GL.ActiveTexture(C.GL_TEXTURE0 + 1);
-            //GL.BindTexture(.TEXTURE_2D, tex_example);
-            //defer ({
-            //    GL.ActiveTexture(C.GL_TEXTURE0 + 1);
-            //    GL.BindTexture(.TEXTURE_2D, 0);
-            //    GL.ActiveTexture(C.GL_TEXTURE0 + 0);
-            //    GL.BindTexture(.TEXTURE_2D, 0);
-            //});
+            GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_dlight.program), "tex_lightmap"), 1);
+            GL.ActiveTexture(C.GL_TEXTURE0 + 0);
+            GL.BindTexture(.TEXTURE_2D, 0);
+            GL.ActiveTexture(C.GL_TEXTURE0 + 1);
+            if (context.texture_map[1 - 1].gl_object != 0) {
+                GL.BindTexture(.TEXTURE_2D, context.texture_map[1 - 1].gl_object);
+            } else {
+                GL.BindTexture(.TEXTURE_2D, 0);
+            }
+            GL.ActiveTexture(C.GL_TEXTURE0 + 0);
+            defer ({
+                GL.ActiveTexture(C.GL_TEXTURE0 + 0);
+                GL.BindTexture(.TEXTURE_2D, 0);
+                GL.ActiveTexture(C.GL_TEXTURE0 + 1);
+                GL.BindTexture(.TEXTURE_2D, 0);
+                GL.ActiveTexture(C.GL_TEXTURE0 + 0);
+            });
             const tris_to_render: c_int = @intCast(@divExact(@as(usize, ibuf.size), 3 * @sizeOf(u16)));
             {
                 GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, ibuf.gl_object);

@@ -862,8 +862,8 @@ pub var TexStorage3D: *const fn (texture_full_type_3d_t, GLsizei, sized_internal
 pub var TexStorage2D: *const fn (texture_full_type_3d_t, GLsizei, sized_internal_format_t, GLsizei, GLsizei) callconv(.c) void = undefined;
 
 pub var CopyTexImage2D: *const fn (texture_partial_type_2d_t, GLint, GLenum, GLint, GLint, GLsizei, GLsizei, GLint) callconv(.c) void = undefined;
-pub var TexSubImage3D: *const fn (texture_partial_type_3d_t, GLint, GLint, GLint, GLint, GLsizei, GLsizei, GLsizei, GLenum, GLenum, ?*const anyopaque) callconv(.c) void = undefined;
-pub var TexSubImage2D: *const fn (texture_partial_type_2d_t, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, ?*const anyopaque) callconv(.c) void = undefined;
+pub var TexSubImage3D: *const fn (texture_partial_type_3d_t, GLint, GLint, GLint, GLint, GLsizei, GLsizei, GLsizei, base_internal_format_t, texture_type_t, ?*const anyopaque) callconv(.c) void = undefined;
+pub var TexSubImage2D: *const fn (texture_partial_type_2d_t, GLint, GLint, GLint, GLsizei, GLsizei, base_internal_format_t, texture_type_t, ?*const anyopaque) callconv(.c) void = undefined;
 pub var CopyTexSubImage3D: *const fn (texture_partial_type_3d_t, GLint, GLint, GLint, GLint, GLint, GLint, GLsizei, GLsizei) callconv(.c) void = undefined;
 pub var CopyTexSubImage2D: *const fn (texture_partial_type_2d_t, GLint, GLint, GLint, GLint, GLint, GLsizei, GLsizei) callconv(.c) void = undefined;
 

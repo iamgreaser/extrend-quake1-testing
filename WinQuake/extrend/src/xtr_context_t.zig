@@ -10,6 +10,7 @@ const xtr_context_t = @This();
 // TODO: Dynamically-sized arrays
 camera_map: [1]xtr_camera_t = @splat(.{}),
 buffer_map: [3]xtr_buffer_t = @splat(.{}),
+texture_map: [2]xtr_texture_t = @splat(.{}),
 
 proto_reader_alive: bool = true,
 
@@ -60,6 +61,84 @@ pub const xtr_buffer_t = struct {
     gl_buffer_type: GL.buffer_type_t = .ARRAY_BUFFER,
     gl_access_hint: GL.buffer_usage_t = .DYNAMIC_DRAW,
     size: u32 = 0,
+};
+
+pub const xtr_texture_t = struct {
+    gl_object: GL.GLuint = 0,
+    data_type: texture_data_type_t = .RGBA8,
+    interpolation: texture_interpolation_t = .nearest,
+    x_len: u16 = 0,
+    y_len: u16 = 0,
+
+    gl_data_type: GL.sized_internal_format_t = .R8,
+    gl_unsized_format: GL.base_internal_format_t = .RED,
+    gl_unsized_type: GL.texture_type_t = .UNSIGNED_BYTE,
+    gl_interpolation: GL.texparameter_mag_filter_t = .NEAREST,
+
+    mip_levels: u16 = 1,
+    pending_mip_recalc: bool = false,
+};
+
+pub const texture_data_type_t = enum(u16) {
+    R8 = 0x0008,
+    R8_SNORM = 0x5301,
+    RG8 = 0x0088,
+    RG8_SNORM = 0x5302,
+    RGB8 = 0x0888,
+    RGB8_SNORM = 0x5303,
+    RGB565 = 0x0565,
+    RGBA4 = 0x4444,
+    RGB5_A1 = 0x1555,
+    RGBA8 = 0x8888,
+    RGBA8_SNORM = 0x5304,
+    RGB10_A2 = 0x1AAA,
+    RGB10_A2UI = 0x2AAA,
+    SRGB8 = 0x4303,
+    SRGB8_ALPHA8 = 0x4304,
+    R16F = 0x1401,
+    RG16F = 0x1402,
+    RGB16F = 0x1403,
+    RGBA16F = 0x1404,
+    R11F_G11F_B10F = 0x0BBA,
+    RGB9_E5 = 0x5999,
+    L8 = 0x0080,
+    A8 = 0x8000,
+    L8_A8 = 0x8080,
+    R8I = 0x2301,
+    R8UI = 0x3301,
+    R16I = 0x2401,
+    R16UI = 0x3401,
+    R32I = 0x2501,
+    R32UI = 0x3501,
+    RG8I = 0x2302,
+    RG8UI = 0x3302,
+    RG16I = 0x2402,
+    RG16UI = 0x3402,
+    RG32I = 0x2502,
+    RG32UI = 0x3502,
+    RGB8I = 0x2303,
+    RGB8UI = 0x3303,
+    RGB16I = 0x2403,
+    RGB16UI = 0x3403,
+    RGB32I = 0x2503,
+    RGB32UI = 0x3503,
+    RGBA8I = 0x2304,
+    RGBA8UI = 0x3304,
+    RGBA16I = 0x2404,
+    RGBA16UI = 0x3404,
+    RGBA32I = 0x2504,
+    RGBA32UI = 0x3504,
+    DEPTH_COMPONENT16 = 0x0200,
+    DEPTH_COMPONENT24 = 0x0300,
+    DEPTH_COMPONENT32F = 0x0400,
+    DEPTH24_STENCIL8 = 0x0310,
+    DEPTH32F_STENCIL8 = 0x0410,
+    _,
+};
+pub const texture_interpolation_t = enum(u8) {
+    nearest = 0x01,
+    linear = 0x02,
+    _,
 };
 
 pub fn process_frame_input(context: *xtr_context_t, proto_reader: *std.Io.Reader) !void {
@@ -137,10 +216,10 @@ pub fn process_frame_input(context: *xtr_context_t, proto_reader: *std.Io.Reader
                     }
 
                     if ((buffer_idx - 1) < context.buffer_map.len) {
-                        const buf = &context.buffer_map[buffer_idx - 1];
-                        if (buf.gl_object != 0) {
-                            GL.DeleteBuffer(buf.gl_object);
-                            buf.* = .{};
+                        const buffer = &context.buffer_map[buffer_idx - 1];
+                        if (buffer.gl_object != 0) {
+                            GL.DeleteBuffer(buffer.gl_object);
+                            buffer.* = .{};
                         }
                     }
                 },
@@ -157,11 +236,11 @@ pub fn process_frame_input(context: *xtr_context_t, proto_reader: *std.Io.Reader
                     }
 
                     if ((buffer_idx - 1) < context.buffer_map.len) {
-                        const buf = &context.buffer_map[buffer_idx - 1];
-                        if (buf.gl_object == 0) {
-                            buf.gl_object = (try helpers.ensure_nonzero(log, GL.GenBuffer(), error.Failed, "could not create buffer object", .{}));
+                        const buffer = &context.buffer_map[buffer_idx - 1];
+                        if (buffer.gl_object == 0) {
+                            buffer.gl_object = (try helpers.ensure_nonzero(log, GL.GenBuffer(), error.Failed, "could not create buffer object", .{}));
                         }
-                        buf.gl_buffer_type = switch (buffer_type) {
+                        buffer.gl_buffer_type = switch (buffer_type) {
                             .vertex_attributes => .ARRAY_BUFFER,
                             .vertex_indices => .ELEMENT_ARRAY_BUFFER,
                             else => |v| {
@@ -169,7 +248,7 @@ pub fn process_frame_input(context: *xtr_context_t, proto_reader: *std.Io.Reader
                                 return error.ProtocolViolation;
                             },
                         };
-                        buf.gl_access_hint = switch (access_hint) {
+                        buffer.gl_access_hint = switch (access_hint) {
                             .draw_streaming => .STREAM_DRAW,
                             .draw_static => .STATIC_DRAW,
                             .no_hint, .draw_dynamic => .DYNAMIC_DRAW,
@@ -178,10 +257,10 @@ pub fn process_frame_input(context: *xtr_context_t, proto_reader: *std.Io.Reader
                                 return error.ProtocolViolation;
                             },
                         };
-                        buf.size = size;
-                        GL.BindBuffer(buf.gl_buffer_type, buf.gl_object);
-                        GL.BufferData(buf.gl_buffer_type, size, null, buf.gl_access_hint);
-                        GL.BindBuffer(buf.gl_buffer_type, 0);
+                        buffer.size = size;
+                        GL.BindBuffer(buffer.gl_buffer_type, buffer.gl_object);
+                        GL.BufferData(buffer.gl_buffer_type, size, null, buffer.gl_access_hint);
+                        GL.BindBuffer(buffer.gl_buffer_type, 0);
                     }
                 },
 
@@ -196,16 +275,120 @@ pub fn process_frame_input(context: *xtr_context_t, proto_reader: *std.Io.Reader
                     }
 
                     if ((buffer_idx - 1) < context.buffer_map.len) {
-                        const buf = &context.buffer_map[buffer_idx - 1];
-                        if (offset +| size > buf.size) {
-                            log.err("buffer chunk upload {d} + {d} overflows buffer size {d}", .{ offset, size, buf.size });
+                        const buffer = &context.buffer_map[buffer_idx - 1];
+                        if (offset +| size > buffer.size) {
+                            log.err("buffer chunk upload {d} + {d} overflows buffer size {d}", .{ offset, size, buffer.size });
                             return error.ProtocolViolation;
                         }
 
                         //log.debug("loading chunk {d} offs {d} size {d}", .{ buffer_idx, offset, size });
-                        GL.BindBuffer(buf.gl_buffer_type, buf.gl_object);
-                        GL.BufferSubData(buf.gl_buffer_type, offset, size, reader.buffered().ptr);
-                        GL.BindBuffer(buf.gl_buffer_type, 0);
+                        GL.BindBuffer(buffer.gl_buffer_type, buffer.gl_object);
+                        GL.BufferSubData(buffer.gl_buffer_type, offset, size, reader.buffered().ptr);
+                        GL.BindBuffer(buffer.gl_buffer_type, 0);
+                    }
+                },
+
+                .texture_control_buffer_deallocate => {
+                    const texture_idx = try reader.takeInt(u16, .little);
+
+                    if (texture_idx < 1) {
+                        log.err("invalid texture index {d}", .{texture_idx});
+                        return error.ProtocolViolation;
+                    }
+
+                    if ((texture_idx - 1) < context.texture_map.len) {
+                        const texture = &context.texture_map[texture_idx - 1];
+                        if (texture.gl_object != 0) {
+                            GL.DeleteTexture(texture.gl_object);
+                            texture.* = .{};
+                        }
+                    }
+                },
+
+                .texture_control_buffer_allocate_2d => {
+                    const texture_idx = try reader.takeInt(u16, .little);
+                    const data_type: texture_data_type_t = @fromBackingInt(try reader.takeInt(u16, .little));
+                    const interpolation: texture_interpolation_t = @fromBackingInt(try reader.takeInt(u8, .little));
+                    const x_len = try reader.takeInt(u16, .little);
+                    const y_len = try reader.takeInt(u16, .little);
+
+                    if (texture_idx < 1) {
+                        log.err("invalid texture index {d}", .{texture_idx});
+                        return error.ProtocolViolation;
+                    }
+
+                    if ((texture_idx - 1) < context.texture_map.len) {
+                        const texture = &context.texture_map[texture_idx - 1];
+                        if (texture.gl_object == 0) {
+                            texture.gl_object = (try helpers.ensure_nonzero(log, GL.GenTexture(), error.Failed, "could not create texture object", .{}));
+                        }
+                        texture.data_type = data_type;
+                        texture.interpolation = interpolation;
+                        texture.gl_data_type, texture.gl_unsized_format, texture.gl_unsized_type = switch (data_type) {
+                            else => |v| {
+                                log.err("unhandled texture type {X:0>2} ({})", .{ @backingInt(v), v });
+                                return error.ProtocolViolation;
+                            },
+                        };
+                        texture.gl_mag_filter = switch (interpolation) {
+                            .nearest => .NEAREST,
+                            .linear => .LINEAR,
+                            .no_hint, .draw_dynamic => .DYNAMIC_DRAW,
+                            else => |v| {
+                                log.err("unhandled interpolation type {X:0>2} ({})", .{ @backingInt(v), v });
+                                return error.ProtocolViolation;
+                            },
+                        };
+                        texture.x_len = x_len;
+                        texture.y_len = y_len;
+                        texture.mip_levels = 1;
+                        {
+                            var xl = x_len;
+                            var yl = y_len;
+                            while (xl >= 1 or yl >= 1) {
+                                xl = (xl >> 1) + 1;
+                                yl = (yl >> 1) + 1;
+                                texture.mip_levels += 1;
+                            }
+                        }
+                        GL.BindTexture(.TEXTURE_2D, texture.gl_object);
+                        GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MAG_FILTER, texture.gl_mag_filter);
+                        GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MIN_FILTER, .LINEAR_MIPMAP_LINEAR);
+                        GL.TexStorage2D(.TEXTURE_2D, texture.mip_levels, texture.gl_data_type, texture.x_len, texture.y_len);
+                        GL.BindTexture(.TEXTURE_2D, 0);
+                    }
+                },
+
+                .texture_control_buffer_load_2d => {
+                    const texture_idx = try reader.takeInt(u16, .little);
+                    const x_offset = try reader.takeInt(u16, .little);
+                    const y_offset = try reader.takeInt(u16, .little);
+                    const x_len = try reader.takeInt(u16, .little);
+                    const y_len = try reader.takeInt(u16, .little);
+                    //const size: u32 = @intCast(reader.bufferedLen());
+
+                    if (texture_idx < 1) {
+                        log.err("invalid texture index {d}", .{texture_idx});
+                        return error.ProtocolViolation;
+                    }
+
+                    if ((texture_idx - 1) < context.texture_map.len) {
+                        const texture = &context.texture_map[texture_idx - 1];
+                        if (x_offset +| x_len > texture.x_len) {
+                            log.err("texture chunk upload x {d} + {d} overflows texture len {d}", .{ x_offset, x_len, texture.x_len });
+                            return error.ProtocolViolation;
+                        }
+                        if (y_offset +| y_len > texture.y_len) {
+                            log.err("texture chunk upload y {d} + {d} overflows texture len {d}", .{ y_offset, y_len, texture.y_len });
+                            return error.ProtocolViolation;
+                        }
+
+                        // TODO FIXME BOUNDS-CHECK THE BUFFER HERE, IT'S ACTUALLY BAD NOT TO, YOU'LL GET HEARTBLEED-LIKE SHIT IF YOU DON'T!
+                        GL.BindTexture(.TEXTURE_2D, texture.gl_object);
+                        GL.TexSubImage2D(.TEXTURE_2D, 0, x_offset, y_offset, x_len, y_len, texture.gl_unsized_format, texture.gl_unsized_type, reader.buffered().ptr);
+                        GL.BindTexture(.TEXTURE_2D, 0);
+
+                        texture.pending_mip_recalc = true;
                     }
                 },
 

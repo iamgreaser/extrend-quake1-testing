@@ -41,6 +41,10 @@ enum xtr_msgtype_e {
 	XTR_MSGTYPE_BUFFER_CONTROL_BUFFER_DEALLOCATE = 0x0301,
 	XTR_MSGTYPE_BUFFER_CONTROL_BUFFER_ALLOCATE = 0x0302,
 	XTR_MSGTYPE_BUFFER_CONTROL_BUFFER_LOAD = 0x0303,
+
+	XTR_MSGTYPE_TEXTURE_CONTROL_TEXTURE_DEALLOCATE = 0x0401,
+	XTR_MSGTYPE_TEXTURE_CONTROL_TEXTURE_ALLOCATE_2D = 0x0402,
+	XTR_MSGTYPE_TEXTURE_CONTROL_TEXTURE_LOAD_2D = 0x0403,
 };
 
 xtr_result_t xtr_connection_open(xtr_handle_t *xtr);
@@ -67,3 +71,68 @@ enum xtr_access_hint_e {
 void xtr_buffer_deallocate(xtr_handle_t *xtr, unsigned int buffer_idx);
 void xtr_buffer_allocate(xtr_handle_t *xtr, unsigned int buffer_idx, unsigned int size, xtr_buffer_type_t buffer_type, xtr_access_hint_t access_hint);
 void xtr_buffer_load(xtr_handle_t *xtr, unsigned int buffer_idx, unsigned int offset, size_t size, const void *data);
+
+typedef enum xtr_texture_data_type_e xtr_texture_data_type_t;
+enum xtr_texture_data_type_e {
+	XTR_TEXTURE_DATA_TYPE_R8 = 0x0008,
+	XTR_TEXTURE_DATA_TYPE_R8_SNORM = 0x5301,
+	XTR_TEXTURE_DATA_TYPE_RG8 = 0x0088,
+	XTR_TEXTURE_DATA_TYPE_RG8_SNORM = 0x5302,
+	XTR_TEXTURE_DATA_TYPE_RGB8 = 0x0888,
+	XTR_TEXTURE_DATA_TYPE_RGB8_SNORM = 0x5303,
+	XTR_TEXTURE_DATA_TYPE_RGB565 = 0x0565,
+	XTR_TEXTURE_DATA_TYPE_RGBA4 = 0x4444,
+	XTR_TEXTURE_DATA_TYPE_RGB5_A1 = 0x1555,
+	XTR_TEXTURE_DATA_TYPE_RGBA8 = 0x8888,
+	XTR_TEXTURE_DATA_TYPE_RGBA8_SNORM = 0x5304,
+	XTR_TEXTURE_DATA_TYPE_RGB10_A2 = 0x2AAA,
+	XTR_TEXTURE_DATA_TYPE_RGB10_A2UI = 0x2AAA,
+	XTR_TEXTURE_DATA_TYPE_SRGB8 = 0x4303,
+	XTR_TEXTURE_DATA_TYPE_SRGB8_ALPHA8 = 0x4304,
+	XTR_TEXTURE_DATA_TYPE_R16F = 0x1401,
+	XTR_TEXTURE_DATA_TYPE_RG16F = 0x1402,
+	XTR_TEXTURE_DATA_TYPE_RGB16F = 0x1403,
+	XTR_TEXTURE_DATA_TYPE_RGBA16F = 0x1404,
+	XTR_TEXTURE_DATA_TYPE_R11F_G11F_B10F = 0x0BBA,
+	XTR_TEXTURE_DATA_TYPE_RGB9_E5 = 0x5999,
+	XTR_TEXTURE_DATA_TYPE_L8 = 0x0080,
+	XTR_TEXTURE_DATA_TYPE_A8 = 0x8000,
+	XTR_TEXTURE_DATA_TYPE_LA8 = 0x8080,
+	XTR_TEXTURE_DATA_TYPE_R8I = 0x2301,
+	XTR_TEXTURE_DATA_TYPE_R8UI = 0x3301,
+	XTR_TEXTURE_DATA_TYPE_R16I = 0x2401,
+	XTR_TEXTURE_DATA_TYPE_R16UI = 0x3401,
+	XTR_TEXTURE_DATA_TYPE_R32I = 0x2501,
+	XTR_TEXTURE_DATA_TYPE_R32UI = 0x3501,
+	XTR_TEXTURE_DATA_TYPE_RG8I = 0x2302,
+	XTR_TEXTURE_DATA_TYPE_RG8UI = 0x3302,
+	XTR_TEXTURE_DATA_TYPE_RG16I = 0x2402,
+	XTR_TEXTURE_DATA_TYPE_RG16UI = 0x3402,
+	XTR_TEXTURE_DATA_TYPE_RG32I = 0x2502,
+	XTR_TEXTURE_DATA_TYPE_RG32UI = 0x3502,
+	XTR_TEXTURE_DATA_TYPE_RGB8I = 0x2303,
+	XTR_TEXTURE_DATA_TYPE_RGB8UI = 0x3303,
+	XTR_TEXTURE_DATA_TYPE_RGB16I = 0x2403,
+	XTR_TEXTURE_DATA_TYPE_RGB16UI = 0x3403,
+	XTR_TEXTURE_DATA_TYPE_RGB32I = 0x2503,
+	XTR_TEXTURE_DATA_TYPE_RGB32UI = 0x3503,
+	XTR_TEXTURE_DATA_TYPE_RGBA8I = 0x2304,
+	XTR_TEXTURE_DATA_TYPE_RGBA8UI = 0x3304,
+	XTR_TEXTURE_DATA_TYPE_RGBA16I = 0x2404,
+	XTR_TEXTURE_DATA_TYPE_RGBA16UI = 0x3404,
+	XTR_TEXTURE_DATA_TYPE_RGBA32I = 0x2504,
+	XTR_TEXTURE_DATA_TYPE_RGBA32UI = 0x3504,
+	XTR_TEXTURE_DATA_TYPE_DEPTH_COMPONENT16 = 0x0200,
+	XTR_TEXTURE_DATA_TYPE_DEPTH_COMPONENT24 = 0x0300,
+	XTR_TEXTURE_DATA_TYPE_DEPTH_COMPONENT32F = 0x0400,
+	XTR_TEXTURE_DATA_TYPE_DEPTH24_STENCIL8 = 0x0310,
+	XTR_TEXTURE_DATA_TYPE_DEPTH32F_STENCIL8 = 0x0410,
+};
+typedef enum xtr_texture_interpolation_e xtr_texture_interpolation_t;
+enum xtr_texture_interpolation_e {
+	XTR_TEXTURE_INTERPOLATION_NEAREST = 0x01,
+	XTR_TEXTURE_INTERPOLATION_LINEAR = 0x02,
+};
+void xtr_texture_deallocate(xtr_handle_t *xtr, unsigned int texture_idx);
+void xtr_texture_allocate_2d(xtr_handle_t *xtr, unsigned int texture_idx, xtr_texture_data_type_t data_type, xtr_texture_interpolation_t interpolation, unsigned int x_len, unsigned int y_len);
+void xtr_texture_load_2d(xtr_handle_t *xtr, unsigned int texture_idx, unsigned int x_offset, unsigned int y_offset, unsigned int x_len, unsigned int y_len, size_t bytes_per_pixel, size_t size, const void *data);

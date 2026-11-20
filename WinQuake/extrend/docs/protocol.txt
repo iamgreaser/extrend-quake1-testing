@@ -319,7 +319,7 @@ Texture minification filtering is not specified as part of this API, as this is 
 Mipmapped texture data cannot be specified at all, as this is a performance-quality tradeoff. If you want to do something like the SM64 "Peach portrait turns into Bowser portrait" effect, use 2 textures and interpolate it in a shader.
 
 
-0403: Texture load:
+0403: Texture load 2D:
     u16le texture_idx,
     u16 x_offset,
     u16 y_offset,

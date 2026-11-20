@@ -31,9 +31,9 @@ pub const msgtype_t = enum(u16) {
     buffer_control_buffer_allocate = 0x0302,
     buffer_control_buffer_load = 0x0303,
 
-    texture_control_buffer_deallocate = 0x0401,
-    texture_control_buffer_allocate_2d = 0x0402,
-    texture_control_buffer_load_2d = 0x0403,
+    texture_control_texture_deallocate = 0x0401,
+    texture_control_texture_allocate_2d = 0x0402,
+    texture_control_texture_load_2d = 0x0403,
 
     // Make this nonexhaustive
     _,
@@ -73,7 +73,7 @@ pub const xtr_texture_t = struct {
     gl_data_type: GL.sized_internal_format_t = .R8,
     gl_unsized_format: GL.base_internal_format_t = .RED,
     gl_unsized_type: GL.texture_type_t = .UNSIGNED_BYTE,
-    gl_interpolation: GL.texparameter_mag_filter_t = .NEAREST,
+    gl_mag_filter: GL.texparameter_mag_filter_t = .NEAREST,
 
     mip_levels: u16 = 1,
     pending_mip_recalc: bool = false,
@@ -288,7 +288,7 @@ pub fn process_frame_input(context: *xtr_context_t, proto_reader: *std.Io.Reader
                     }
                 },
 
-                .texture_control_buffer_deallocate => {
+                .texture_control_texture_deallocate => {
                     const texture_idx = try reader.takeInt(u16, .little);
 
                     if (texture_idx < 1) {
@@ -305,7 +305,7 @@ pub fn process_frame_input(context: *xtr_context_t, proto_reader: *std.Io.Reader
                     }
                 },
 
-                .texture_control_buffer_allocate_2d => {
+                .texture_control_texture_allocate_2d => {
                     const texture_idx = try reader.takeInt(u16, .little);
                     const data_type: texture_data_type_t = @fromBackingInt(try reader.takeInt(u16, .little));
                     const interpolation: texture_interpolation_t = @fromBackingInt(try reader.takeInt(u8, .little));
@@ -319,12 +319,18 @@ pub fn process_frame_input(context: *xtr_context_t, proto_reader: *std.Io.Reader
 
                     if ((texture_idx - 1) < context.texture_map.len) {
                         const texture = &context.texture_map[texture_idx - 1];
+                        if (texture.gl_object != 0) {
+                            // Delete it first, glTexStorage*() has already made the image specs immutable
+                            GL.DeleteTexture(texture.gl_object);
+                            texture.* = .{};
+                        }
                         if (texture.gl_object == 0) {
                             texture.gl_object = (try helpers.ensure_nonzero(log, GL.GenTexture(), error.Failed, "could not create texture object", .{}));
                         }
                         texture.data_type = data_type;
                         texture.interpolation = interpolation;
                         texture.gl_data_type, texture.gl_unsized_format, texture.gl_unsized_type = switch (data_type) {
+                            .RGBA8 => .{ .RGBA8, .RGBA, .UNSIGNED_BYTE },
                             else => |v| {
                                 log.err("unhandled texture type {X:0>2} ({})", .{ @backingInt(v), v });
                                 return error.ProtocolViolation;
@@ -333,7 +339,6 @@ pub fn process_frame_input(context: *xtr_context_t, proto_reader: *std.Io.Reader
                         texture.gl_mag_filter = switch (interpolation) {
                             .nearest => .NEAREST,
                             .linear => .LINEAR,
-                            .no_hint, .draw_dynamic => .DYNAMIC_DRAW,
                             else => |v| {
                                 log.err("unhandled interpolation type {X:0>2} ({})", .{ @backingInt(v), v });
                                 return error.ProtocolViolation;
@@ -345,9 +350,9 @@ pub fn process_frame_input(context: *xtr_context_t, proto_reader: *std.Io.Reader
                         {
                             var xl = x_len;
                             var yl = y_len;
-                            while (xl >= 1 or yl >= 1) {
-                                xl = (xl >> 1) + 1;
-                                yl = (yl >> 1) + 1;
+                            while (xl > 1 or yl > 1) {
+                                xl = (xl + 1) >> 1;
+                                yl = (yl + 1) >> 1;
                                 texture.mip_levels += 1;
                             }
                         }
@@ -359,7 +364,7 @@ pub fn process_frame_input(context: *xtr_context_t, proto_reader: *std.Io.Reader
                     }
                 },
 
-                .texture_control_buffer_load_2d => {
+                .texture_control_texture_load_2d => {
                     const texture_idx = try reader.takeInt(u16, .little);
                     const x_offset = try reader.takeInt(u16, .little);
                     const y_offset = try reader.takeInt(u16, .little);

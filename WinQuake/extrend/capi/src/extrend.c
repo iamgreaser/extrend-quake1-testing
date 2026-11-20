@@ -232,3 +232,53 @@ void xtr_buffer_load(xtr_handle_t *xtr, unsigned int buffer_idx, unsigned int of
 		xtrint_packet_end(xtr);
 	}
 }
+
+void xtr_texture_deallocate(xtr_handle_t *xtr, unsigned int texture_idx) {
+	xtrint_assert(texture_idx >= 1 && texture_idx <= 0xFFFF, "invalid texture index for xtr_texture_deallocate");
+	{
+		xtrint_packet_start(xtr, XTR_MSGTYPE_TEXTURE_CONTROL_TEXTURE_DEALLOCATE);
+		xtrint_packet_write_u16le(xtr, texture_idx);
+		xtrint_packet_end(xtr);
+	}
+}
+
+void xtr_texture_allocate_2d(xtr_handle_t *xtr, unsigned int texture_idx, xtr_texture_data_type_t data_type, xtr_texture_interpolation_t interpolation, unsigned int x_len, unsigned int y_len) {
+	xtrint_assert(texture_idx >= 1 && texture_idx <= 0xFFFF, "invalid texture index for xtr_texture_allocate_2d");
+	{
+		xtrint_packet_start(xtr, XTR_MSGTYPE_TEXTURE_CONTROL_TEXTURE_ALLOCATE_2D);
+		xtrint_packet_write_u16le(xtr, texture_idx);
+		xtrint_packet_write_u16le(xtr, data_type);
+		xtrint_packet_write_u8(xtr, interpolation);
+		xtrint_packet_write_u16le(xtr, x_len);
+		xtrint_packet_write_u16le(xtr, y_len);
+		xtrint_packet_end(xtr);
+	}
+}
+
+void xtr_texture_load_2d(xtr_handle_t *xtr, unsigned int texture_idx, unsigned int x_offset, unsigned int y_offset, unsigned int x_len, unsigned int y_len, size_t bytes_per_pixel, size_t size, const void *data) {
+	unsigned int y;
+	unsigned int lines;
+	size_t src_offs = 0;
+
+	xtrint_assert(texture_idx >= 1 && texture_idx <= 0xFFFF, "invalid texture index for xtr_texture_load_2d");
+	xtrint_assert(x_len * y_len * bytes_per_pixel == size, "buffer size mismatch");
+
+	// TODO: More than one line at a time
+	lines = 1;
+	
+	for (y = 0; y < y_len; y += lines) {
+		if (lines > y_len - y) {
+			lines = y_len - y;
+		}
+		xtrint_packet_start(xtr, XTR_MSGTYPE_TEXTURE_CONTROL_TEXTURE_LOAD_2D);
+		src_offs += bytes_per_pixel * x_len * lines;
+		xtrint_packet_write_u16le(xtr, texture_idx);
+		xtrint_packet_write_u16le(xtr, x_offset);
+		xtrint_packet_write_u16le(xtr, y_offset + y);
+		xtrint_packet_write_u16le(xtr, x_len);
+		xtrint_packet_write_u16le(xtr, lines);
+		xtrint_packet_write_block(xtr, &(((const uint8_t *)data)[src_offs]), bytes_per_pixel * x_len * lines);
+		src_offs += bytes_per_pixel * x_len * lines;
+		xtrint_packet_end(xtr);
+	}
+}

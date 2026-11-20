@@ -747,6 +747,7 @@ void GL_CreateSurfaceLightmap (msurface_t *surf)
 	Atlas_AllocBlock (&lightmap_atlas, smax, tmax, &surf->light_s, &surf->light_t);
 	R_BuildLightMap (surf, lightmap_buf, smax, tmax);
 	glTexSubImage2D (GL_TEXTURE_2D, 0, surf->light_s, surf->light_t, smax, tmax, GL_RGBA, GL_UNSIGNED_BYTE, lightmap_buf);
+	xtr_texture_load_2d(&base_xtr, 1, surf->light_s, surf->light_t, smax, tmax, 4, smax*tmax*4, lightmap_buf);
 }
 
 
@@ -773,6 +774,7 @@ void GL_BuildLightmaps (void)
 
 	if (lightmap_atlas.gltex == 0) {
 		Atlas_Init(&lightmap_atlas, BLOCK_WIDTH, BLOCK_HEIGHT, 0);
+		xtr_texture_allocate_2d(&base_xtr, 1, XTR_TEXTURE_DATA_TYPE_RGBA8, XTR_TEXTURE_INTERPOLATION_LINEAR, BLOCK_WIDTH, BLOCK_HEIGHT);
 	} else {
 		Atlas_Clear(&lightmap_atlas);
 	}

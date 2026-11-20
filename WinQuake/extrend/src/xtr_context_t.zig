@@ -410,4 +410,14 @@ pub fn process_frame_input(context: *xtr_context_t, proto_reader: *std.Io.Reader
         }
         try proto_reader.discardAll(msglen);
     }
+
+    // Update mipmap levels
+    for (&context.texture_map) |*texture| {
+        if (texture.pending_mip_recalc) {
+            GL.BindTexture(.TEXTURE_2D, texture.gl_object);
+            GL.GenerateMipmap(.TEXTURE_2D);
+            GL.BindTexture(.TEXTURE_2D, 0);
+            texture.pending_mip_recalc = false;
+        }
+    }
 }

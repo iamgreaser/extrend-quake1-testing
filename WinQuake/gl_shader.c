@@ -78,8 +78,9 @@ void GLSL_Init(void) {
 	sprog_dlight = GLSL_CreateShaderProgram(
 		"dlight",
 	// Vertex
-		"uniform mat4 mtx_proj;\n"
-		"uniform mat4 mtx_mv;\n"
+		"uniform mat4 mat_proj;\n"
+		"uniform mat4 mat_view;\n"
+		"uniform mat4 mat_model;\n"
 		"uniform float realtime;\n"
 		"uniform float distortion_strength;\n"
 		"uniform float light_style_table[256];\n"
@@ -95,7 +96,7 @@ void GLSL_Init(void) {
 		"  v.xy += vec2(\n"
 		"    distortion_strength*sin(v.y*0.05+realtime)*sin(v.z*0.05+realtime),\n"
 		"    distortion_strength*sin(v.x*0.05+realtime)*sin(v.z*0.05+realtime));\n"
-		"  gl_Position = mtx_proj * mtx_mv * v;\n"
+		"  gl_Position = mat_proj * mat_view * mat_model * v;\n"
 		"  v_light_scale = vec4(\n"
 		"    light_style_table[int(floor(i_light_style[0]))],\n"
 		"    light_style_table[int(floor(i_light_style[1]))],\n"
@@ -123,8 +124,9 @@ void GLSL_Init(void) {
 	sprog_dlight_attribs.i_tc_lightmap = glGetAttribLocation(sprog_dlight, "i_tc_lightmap");
 	sprog_dlight_attribs.i_light_style = glGetAttribLocation(sprog_dlight, "i_light_style");
 
-	sprog_dlight_uniforms.mtx_proj = glGetUniformLocation(sprog_dlight, "mtx_proj");
-	sprog_dlight_uniforms.mtx_mv = glGetUniformLocation(sprog_dlight, "mtx_mv");
+	sprog_dlight_uniforms.mat_proj = glGetUniformLocation(sprog_dlight, "mat_proj");
+	sprog_dlight_uniforms.mat_view = glGetUniformLocation(sprog_dlight, "mat_view");
+	sprog_dlight_uniforms.mat_model = glGetUniformLocation(sprog_dlight, "mat_model");
 	sprog_dlight_uniforms.realtime = glGetUniformLocation(sprog_dlight, "realtime");
 	sprog_dlight_uniforms.distortion_strength = glGetUniformLocation(sprog_dlight, "distortion_strength");
 	sprog_dlight_uniforms.tex_main = glGetUniformLocation(sprog_dlight, "tex_main");
@@ -154,15 +156,16 @@ void GLSL_Init(void) {
 	sprog_aliasmodel = GLSL_CreateShaderProgram(
 		"aliasmodel",
 	// Vertex
-		"uniform mat4 mtx_proj;\n"
-		"uniform mat4 mtx_mv;\n"
+		"uniform mat4 mat_proj;\n"
+		"uniform mat4 mat_view;\n"
+		"uniform mat4 mat_model;\n"
 		"in vec4 i_vertex;\n"
 		"in float i_color;\n"
 		"in vec2 i_tc_main;\n"
 		"out float v_color;\n"
 		"out vec2 v_tc_main;\n"
 		"void main() {\n"
-		"  gl_Position = mtx_proj * mtx_mv * i_vertex;\n"
+		"  gl_Position = mat_proj * mat_view * mat_model * i_vertex;\n"
 		"  v_color = i_color;\n"
 		"  v_tc_main = i_tc_main;\n"
 		"}\n"
@@ -181,8 +184,9 @@ void GLSL_Init(void) {
 	sprog_aliasmodel_attribs.i_color = glGetAttribLocation(sprog_aliasmodel, "i_color");
 	sprog_aliasmodel_attribs.i_tc_main = glGetAttribLocation(sprog_aliasmodel, "i_tc_main");
 
-	sprog_aliasmodel_uniforms.mtx_proj = glGetUniformLocation(sprog_aliasmodel, "mtx_proj");
-	sprog_aliasmodel_uniforms.mtx_mv = glGetUniformLocation(sprog_aliasmodel, "mtx_mv");
+	sprog_aliasmodel_uniforms.mat_proj = glGetUniformLocation(sprog_aliasmodel, "mat_proj");
+	sprog_aliasmodel_uniforms.mat_view = glGetUniformLocation(sprog_aliasmodel, "mat_view");
+	sprog_aliasmodel_uniforms.mat_model = glGetUniformLocation(sprog_aliasmodel, "mat_model");
 	sprog_aliasmodel_uniforms.tex_main = glGetUniformLocation(sprog_aliasmodel, "tex_main");
 
 	GLSL_UseShader(sprog_aliasmodel);
@@ -205,14 +209,14 @@ void GLSL_Init(void) {
 	sprog_corona = GLSL_CreateShaderProgram(
 		"corona",
 	// Vertex
-		"uniform mat4 mtx_proj;\n"
-		"uniform mat4 mtx_mv;\n"
+		"uniform mat4 mat_proj;\n"
+		"uniform mat4 mat_view;\n"
 		"in vec4 i_vertex;\n"
 		"in vec3 i_voffs;\n"
 		"in float i_color;\n"
 		"out float v_color;\n"
 		"void main() {\n"
-		"  gl_Position = mtx_proj * ((mtx_mv * i_vertex) + vec4(i_voffs, 0.0));\n"
+		"  gl_Position = mat_proj * ((mat_view * i_vertex) + vec4(i_voffs, 0.0));\n"
 		"  v_color = i_color;\n"
 		"}\n"
 		,
@@ -227,8 +231,8 @@ void GLSL_Init(void) {
 	sprog_corona_attribs.i_voffs = glGetAttribLocation(sprog_corona, "i_voffs");
 	sprog_corona_attribs.i_color = glGetAttribLocation(sprog_corona, "i_color");
 
-	sprog_corona_uniforms.mtx_proj = glGetUniformLocation(sprog_corona, "mtx_proj");
-	sprog_corona_uniforms.mtx_mv = glGetUniformLocation(sprog_corona, "mtx_mv");
+	sprog_corona_uniforms.mat_proj = glGetUniformLocation(sprog_corona, "mat_proj");
+	sprog_corona_uniforms.mat_view = glGetUniformLocation(sprog_corona, "mat_view");
 
 	GLSL_UseShader(sprog_corona);
 	glGenVertexArrays(1, &vao_corona);
@@ -252,13 +256,14 @@ void GLSL_Init(void) {
 	sprog_water = GLSL_CreateShaderProgram(
 		"water",
 	// Vertex
-		"uniform mat4 mtx_proj;\n"
-		"uniform mat4 mtx_mv;\n"
+		"uniform mat4 mat_proj;\n"
+		"uniform mat4 mat_view;\n"
+		"uniform mat4 mat_model;\n"
 		"in vec4 i_vertex;\n"
 		"in vec2 i_tc_main;\n"
 		"out vec2 v_tc_main;\n"
 		"void main() {\n"
-		"  gl_Position = mtx_proj * mtx_mv * i_vertex;\n"
+		"  gl_Position = mat_proj * mat_view * mat_model * i_vertex;\n"
 		"  v_tc_main = i_tc_main;\n"
 		"}\n"
 		,
@@ -280,8 +285,9 @@ void GLSL_Init(void) {
 	sprog_water_attribs.i_vertex = glGetAttribLocation(sprog_water, "i_vertex");
 	sprog_water_attribs.i_tc_main = glGetAttribLocation(sprog_water, "i_tc_main");
 
-	sprog_water_uniforms.mtx_proj = glGetUniformLocation(sprog_water, "mtx_proj");
-	sprog_water_uniforms.mtx_mv = glGetUniformLocation(sprog_water, "mtx_mv");
+	sprog_water_uniforms.mat_proj = glGetUniformLocation(sprog_water, "mat_proj");
+	sprog_water_uniforms.mat_view = glGetUniformLocation(sprog_water, "mat_view");
+	sprog_water_uniforms.mat_model = glGetUniformLocation(sprog_water, "mat_model");
 	sprog_water_uniforms.realtime = glGetUniformLocation(sprog_water, "realtime");
 	sprog_water_uniforms.tex_main = glGetUniformLocation(sprog_water, "tex_main");
 
@@ -303,8 +309,9 @@ void GLSL_Init(void) {
 	sprog_sky = GLSL_CreateShaderProgram(
 		"sky",
 	// Vertex
-		"uniform mat4 mtx_proj;\n"
-		"uniform mat4 mtx_mv;\n"
+		"uniform mat4 mat_proj;\n"
+		"uniform mat4 mat_view;\n"
+		"uniform mat4 mat_model;\n"
 		"uniform vec3 r_origin;\n"
 		"uniform float realtime;\n"
 		"in vec4 i_vertex;\n"
@@ -318,7 +325,7 @@ void GLSL_Init(void) {
 		"    mod(realtime*16.0, 128.0));\n"
 		"  dir /= 8192.0; // prevent the sky from going into infinity when using 16-bit half-floats\n"
 		"  v_dir = dir;\n"
-		"  gl_Position = mtx_proj * mtx_mv * i_vertex;\n"
+		"  gl_Position = mat_proj * mat_view * mat_model * i_vertex;\n"
 		"}\n"
 		,
 	// Fragment
@@ -337,8 +344,9 @@ void GLSL_Init(void) {
 
 	sprog_sky_attribs.i_vertex = glGetAttribLocation(sprog_sky, "i_vertex");
 
-	sprog_sky_uniforms.mtx_proj = glGetUniformLocation(sprog_sky, "mtx_proj");
-	sprog_sky_uniforms.mtx_mv = glGetUniformLocation(sprog_sky, "mtx_mv");
+	sprog_sky_uniforms.mat_proj = glGetUniformLocation(sprog_sky, "mat_proj");
+	sprog_sky_uniforms.mat_view = glGetUniformLocation(sprog_sky, "mat_view");
+	sprog_sky_uniforms.mat_model = glGetUniformLocation(sprog_sky, "mat_model");
 	sprog_sky_uniforms.r_origin = glGetUniformLocation(sprog_sky, "r_origin");
 	sprog_sky_uniforms.realtime = glGetUniformLocation(sprog_sky, "realtime");
 	sprog_sky_uniforms.tex_main = glGetUniformLocation(sprog_sky, "tex_main");
@@ -359,12 +367,12 @@ void GLSL_Init(void) {
 	sprog_2dtex = GLSL_CreateShaderProgram(
 		"2dtex",
 	// Vertex
-		"uniform mat4 mtx_proj;\n"
+		"uniform mat4 mat_proj;\n"
 		"in vec4 i_vertex;\n"
 		"in vec2 i_tc;\n"
 		"out vec2 v_tc;\n"
 		"void main() {\n"
-		"  gl_Position = mtx_proj * i_vertex;\n"
+		"  gl_Position = mat_proj * i_vertex;\n"
 		"  v_tc = i_tc;\n"
 		"}\n"
 		,
@@ -381,7 +389,7 @@ void GLSL_Init(void) {
 	sprog_2dtex_attribs.i_vertex = glGetAttribLocation(sprog_2dtex, "i_vertex");
 	sprog_2dtex_attribs.i_tc = glGetAttribLocation(sprog_2dtex, "i_tc");
 
-	sprog_2dtex_uniforms.mtx_proj = glGetUniformLocation(sprog_2dtex, "mtx_proj");
+	sprog_2dtex_uniforms.mat_proj = glGetUniformLocation(sprog_2dtex, "mat_proj");
 	sprog_2dtex_uniforms.tex_main = glGetUniformLocation(sprog_2dtex, "tex_main");
 	sprog_2dtex_uniforms.color = glGetUniformLocation(sprog_2dtex, "color");
 
@@ -400,13 +408,13 @@ void GLSL_Init(void) {
 	sprog_3dtex = GLSL_CreateShaderProgram(
 		"3dtex",
 	// Vertex
-		"uniform mat4 mtx_proj;\n"
-		"uniform mat4 mtx_mv;\n"
+		"uniform mat4 mat_proj;\n"
+		"uniform mat4 mat_view;\n"
 		"in vec4 i_vertex;\n"
 		"in vec2 i_tc;\n"
 		"out vec2 v_tc;\n"
 		"void main() {\n"
-		"  gl_Position = mtx_proj * mtx_mv * i_vertex;\n"
+		"  gl_Position = mat_proj * mat_view * i_vertex;\n"
 		"  v_tc = i_tc;\n"
 		"}\n"
 		,
@@ -423,8 +431,8 @@ void GLSL_Init(void) {
 	sprog_3dtex_attribs.i_vertex = glGetAttribLocation(sprog_3dtex, "i_vertex");
 	sprog_3dtex_attribs.i_tc = glGetAttribLocation(sprog_3dtex, "i_tc");
 
-	sprog_3dtex_uniforms.mtx_proj = glGetUniformLocation(sprog_3dtex, "mtx_proj");
-	sprog_3dtex_uniforms.mtx_mv = glGetUniformLocation(sprog_3dtex, "mtx_mv");
+	sprog_3dtex_uniforms.mat_proj = glGetUniformLocation(sprog_3dtex, "mat_proj");
+	sprog_3dtex_uniforms.mat_view = glGetUniformLocation(sprog_3dtex, "mat_view");
 	sprog_3dtex_uniforms.tex_main = glGetUniformLocation(sprog_3dtex, "tex_main");
 
 	GLSL_UseShader(sprog_3dtex);
@@ -445,10 +453,10 @@ void GLSL_Init(void) {
 	sprog_2dflat = GLSL_CreateShaderProgram(
 		"2dflat",
 	// Vertex
-		"uniform mat4 mtx_proj;\n"
+		"uniform mat4 mat_proj;\n"
 		"in vec4 i_vertex;\n"
 		"void main() {\n"
-		"  gl_Position = mtx_proj * i_vertex;\n"
+		"  gl_Position = mat_proj * i_vertex;\n"
 		"}\n"
 		,
 	// Fragment
@@ -460,7 +468,7 @@ void GLSL_Init(void) {
 
 	sprog_2dflat_attribs.i_vertex = glGetAttribLocation(sprog_2dflat, "i_vertex");
 
-	sprog_2dflat_uniforms.mtx_proj = glGetUniformLocation(sprog_2dflat, "mtx_proj");
+	sprog_2dflat_uniforms.mat_proj = glGetUniformLocation(sprog_2dflat, "mat_proj");
 	sprog_2dflat_uniforms.color = glGetUniformLocation(sprog_2dflat, "color");
 
 	GLSL_UseShader(sprog_2dflat);
@@ -484,8 +492,8 @@ void GLSL_Init(void) {
 	sprog_part = GLSL_CreateShaderProgram(
 		"part",
 	// Vertex
-		"uniform mat4 mtx_proj;\n"
-		"uniform mat4 mtx_mv;\n"
+		"uniform mat4 mat_proj;\n"
+		"uniform mat4 mat_view;\n"
 		"uniform sampler2D tex_ramptable;\n"
 		"uniform float realtime;\n"
 		"in float i_starttime;\n"
@@ -506,9 +514,9 @@ void GLSL_Init(void) {
 		"    gl_Position = vec4(0.0, 2.0, 2.0, 1.0);\n"
 		"  } else {\n"
 		"    vec3 pos = i_org0 + exp(dt*i_explode)*dt*(i_vel0 + vec3(0.0, 0.0, i_grav)*dt/2.0);\n"
-		"    vec4 spos = mtx_mv * vec4(pos, 1.0);\n"
+		"    vec4 spos = mat_view * vec4(pos, 1.0);\n"
 		"    spos.xy += vec2(i_tc.x, -i_tc.y) * 3.0;\n"
-		"    gl_Position = mtx_proj * spos;\n"
+		"    gl_Position = mat_proj * spos;\n"
 		"  }\n"
 		"  v_color = (i_rampspeed == 0.0 ? i_color : texture(tex_ramptable, vec2(floor(i_rampoffs + i_rampspeed*dt)/float(8+1+8+1+6+1))).rgb);\n"
 		"  v_tc = i_tc;\n"
@@ -536,8 +544,8 @@ void GLSL_Init(void) {
 	sprog_part_attribs.i_color = glGetAttribLocation(sprog_part, "i_color");
 	sprog_part_attribs.i_tc = glGetAttribLocation(sprog_part, "i_tc");
 
-	sprog_part_uniforms.mtx_proj = glGetUniformLocation(sprog_part, "mtx_proj");
-	sprog_part_uniforms.mtx_mv = glGetUniformLocation(sprog_part, "mtx_mv");
+	sprog_part_uniforms.mat_proj = glGetUniformLocation(sprog_part, "mat_proj");
+	sprog_part_uniforms.mat_view = glGetUniformLocation(sprog_part, "mat_view");
 	sprog_part_uniforms.realtime = glGetUniformLocation(sprog_part, "realtime");
 	sprog_part_uniforms.tex_main = glGetUniformLocation(sprog_part, "tex_main");
 	sprog_part_uniforms.tex_ramptable = glGetUniformLocation(sprog_part, "tex_ramptable");

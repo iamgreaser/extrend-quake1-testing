@@ -11,8 +11,9 @@ extern struct sprog_dlight_attribs_s {
 	GLint i_light_style;
 } sprog_dlight_attribs;
 extern struct sprog_dlight_uniforms_s {
-	GLint mtx_proj;
-	GLint mtx_mv;
+	GLint mat_proj;
+	GLint mat_view;
+	GLint mat_model;
 	GLint realtime;
 	GLint distortion_strength;
 	GLint tex_main;
@@ -30,8 +31,9 @@ extern struct sprog_aliasmodel_attribs_s {
 	GLint i_tc_main;
 } sprog_aliasmodel_attribs;
 extern struct sprog_aliasmodel_uniforms_s {
-	GLint mtx_proj;
-	GLint mtx_mv;
+	GLint mat_proj;
+	GLint mat_view;
+	GLint mat_model;
 	GLint tex_main;
 } sprog_aliasmodel_uniforms;
 extern GLuint vao_aliasmodel;
@@ -49,8 +51,8 @@ extern struct sprog_corona_attribs_s {
 	GLint i_color;
 } sprog_corona_attribs;
 extern struct sprog_corona_uniforms_s {
-	GLint mtx_proj;
-	GLint mtx_mv;
+	GLint mat_proj;
+	GLint mat_view;
 } sprog_corona_uniforms;
 extern GLuint vao_corona;
 extern GLuint vbo_corona;
@@ -68,8 +70,9 @@ extern struct sprog_water_attribs_s {
 	GLint i_tc_main;
 } sprog_water_attribs;
 extern struct sprog_water_uniforms_s {
-	GLint mtx_proj;
-	GLint mtx_mv;
+	GLint mat_proj;
+	GLint mat_view;
+	GLint mat_model;
 	GLint realtime;
 	GLint tex_main;
 	GLint light_scale;
@@ -80,8 +83,9 @@ extern struct sprog_sky_attribs_s {
 	GLint i_vertex;
 } sprog_sky_attribs;
 extern struct sprog_sky_uniforms_s {
-	GLint mtx_proj;
-	GLint mtx_mv;
+	GLint mat_proj;
+	GLint mat_view;
+	GLint mat_model;
 	GLint r_origin;
 	GLint realtime;
 	GLint tex_main;
@@ -93,7 +97,7 @@ extern struct sprog_2dtex_attribs_s {
 	GLint i_tc;
 } sprog_2dtex_attribs;
 extern struct sprog_2dtex_uniforms_s {
-	GLint mtx_proj;
+	GLint mat_proj;
 	GLint tex_main;
 	GLint color;
 } sprog_2dtex_uniforms;
@@ -107,8 +111,8 @@ extern struct sprog_3dtex_attribs_s {
 	GLint i_tc;
 } sprog_3dtex_attribs;
 extern struct sprog_3dtex_uniforms_s {
-	GLint mtx_proj;
-	GLint mtx_mv;
+	GLint mat_proj;
+	GLint mat_view;
 	GLint tex_main;
 } sprog_3dtex_uniforms;
 extern GLuint vao_3dtex;
@@ -120,7 +124,7 @@ extern struct sprog_2dflat_attribs_s {
 	GLint i_vertex;
 } sprog_2dflat_attribs;
 extern struct sprog_2dflat_uniforms_s {
-	GLint mtx_proj;
+	GLint mat_proj;
 	GLint color;
 } sprog_2dflat_uniforms;
 extern GLuint vao_2dflat;
@@ -141,8 +145,8 @@ extern struct sprog_part_attribs_s {
 	GLint i_tc;
 } sprog_part_attribs;
 extern struct sprog_part_uniforms_s {
-	GLint mtx_proj;
-	GLint mtx_mv;
+	GLint mat_proj;
+	GLint mat_view;
 	GLint realtime;
 	GLint tex_main;
 	GLint tex_ramptable;

@@ -27,7 +27,7 @@ extern void EmitWaterPolys (msurface_t *fa);
 
 extern qboolean R_CullBox (vec3_t mins, vec3_t maxs);
 extern void R_DrawSkyChain (msurface_t *s);
-extern void R_RotateForEntity (entity_t *e);
+extern void R_RotateForEntity (float *m4, entity_t *e);
 
 int			skytexturenum;
 
@@ -291,7 +291,7 @@ void R_DrawBrushModel (entity_t *e)
 	mplane_t	*pplane;
 	model_t		*clmodel;
 	qboolean	rotated;
-	float	old_mtx_mv[16];
+	float	mat_model[16];
 
 	currententity = e;
 
@@ -346,15 +346,20 @@ void R_DrawBrushModel (entity_t *e)
 		}
 	}
 
-	Q_memcpy(old_mtx_mv, r_world_matrix, sizeof(old_mtx_mv));
+	for (i = 0; i < 4; i++) {
+		for (j = 0; j < 4; j++) {
+			mat_model[(j*4)+i] = (i == j ? 1.0f : 0.0f);
+		}
+	}
 e->angles[0] = -e->angles[0];	// stupid quake bug
-	R_RotateForEntity (e);
+	R_RotateForEntity (mat_model, e);
 e->angles[0] = -e->angles[0];	// stupid quake bug
 	//glGetFloatv(GL_MODELVIEW_MATRIX, r_world_matrix);
 
 	GLSL_UseShader(sprog_dlight);
-	glUniformMatrix4fv(sprog_dlight_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
-	glUniformMatrix4fv(sprog_dlight_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
+	glUniformMatrix4fv(sprog_dlight_uniforms.mat_proj, 1, GL_FALSE, r_proj_3d_matrix);
+	glUniformMatrix4fv(sprog_dlight_uniforms.mat_view, 1, GL_FALSE, r_world_matrix);
+	glUniformMatrix4fv(sprog_dlight_uniforms.mat_model, 1, GL_FALSE, mat_model);
 	GLSL_DefaultShader();
 
 	//
@@ -374,13 +379,6 @@ e->angles[0] = -e->angles[0];	// stupid quake bug
 			R_DrawSequentialPoly (psurf);
 		}
 	}
-
-	Q_memcpy(r_world_matrix, old_mtx_mv, sizeof(r_world_matrix));
-
-	GLSL_UseShader(sprog_dlight);
-	glUniformMatrix4fv(sprog_dlight_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
-	glUniformMatrix4fv(sprog_dlight_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
-	GLSL_DefaultShader();
 }
 
 /*
@@ -518,6 +516,12 @@ void R_DrawWorld (void)
 {
 	entity_t	ent;
 	int			i;
+	const float mat_model[16] = {
+		1.0f, 0.0f, 0.0f, 0.0f,
+		0.0f, 1.0f, 0.0f, 0.0f,
+		0.0f, 0.0f, 1.0f, 0.0f,
+		0.0f, 0.0f, 0.0f, 1.0f,
+	};
 
 	memset (&ent, 0, sizeof(ent));
 	ent.model = cl.worldmodel;
@@ -525,6 +529,12 @@ void R_DrawWorld (void)
 	VectorCopy (r_refdef.vieworg, modelorg);
 
 	currententity = &ent;
+
+	GLSL_UseShader(sprog_dlight);
+	glUniformMatrix4fv(sprog_dlight_uniforms.mat_proj, 1, GL_FALSE, r_proj_3d_matrix);
+	glUniformMatrix4fv(sprog_dlight_uniforms.mat_view, 1, GL_FALSE, r_world_matrix);
+	glUniformMatrix4fv(sprog_dlight_uniforms.mat_model, 1, GL_FALSE, mat_model);
+	GLSL_DefaultShader();
 
 	R_RecursiveWorldNode (cl.worldmodel->nodes);
 

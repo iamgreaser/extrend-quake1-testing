@@ -231,14 +231,21 @@ R_DrawSkyChain
 void R_DrawSkyChain (msurface_t *s)
 {
 	int totalverts = 0;
+	const float mat_model[16] = {
+		1.0f, 0.0f, 0.0f, 0.0f,
+		0.0f, 1.0f, 0.0f, 0.0f,
+		0.0f, 0.0f, 1.0f, 0.0f,
+		0.0f, 0.0f, 0.0f, 1.0f,
+	};
 
 	R_BuildSkyChainMesh(s, &totalverts);
 
 	GLSL_UseShader(sprog_sky);
 	glBindVertexArray(kludge_vao_sky);
 
-	glUniformMatrix4fv(sprog_sky_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
-	glUniformMatrix4fv(sprog_sky_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
+	glUniformMatrix4fv(sprog_sky_uniforms.mat_proj, 1, GL_FALSE, r_proj_3d_matrix);
+	glUniformMatrix4fv(sprog_sky_uniforms.mat_view, 1, GL_FALSE, r_world_matrix);
+	glUniformMatrix4fv(sprog_sky_uniforms.mat_model, 1, GL_FALSE, mat_model);
 	glUniform1f(sprog_sky_uniforms.realtime, realtime);
 	glUniform3fv(sprog_sky_uniforms.r_origin, 1, r_origin);
 

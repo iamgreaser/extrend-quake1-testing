@@ -110,8 +110,8 @@ void R_RenderDlight (dlight_t *light)
 
 	glBindVertexArray(vao_corona);
 	GLSL_UseShader(sprog_corona);
-	glUniformMatrix4fv(sprog_corona_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
-	glUniformMatrix4fv(sprog_corona_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
+	glUniformMatrix4fv(sprog_corona_uniforms.mat_proj, 1, GL_FALSE, r_proj_3d_matrix);
+	glUniformMatrix4fv(sprog_corona_uniforms.mat_view, 1, GL_FALSE, r_world_matrix);
 
 	glBindBuffer(GL_ARRAY_BUFFER, vbo_corona);
 	glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(va_corona), va_corona);

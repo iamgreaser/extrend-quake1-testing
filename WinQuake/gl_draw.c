@@ -469,7 +469,7 @@ void Draw_Character (int x, int y, int num)
 	GLSL_UseShader(sprog_2dtex);
 	glBindTexture(GL_TEXTURE_2D, char_texture);
 
-	glUniformMatrix4fv(sprog_2dtex_uniforms.mtx_proj, 1, GL_FALSE, r_proj_2d_matrix);
+	glUniformMatrix4fv(sprog_2dtex_uniforms.mat_proj, 1, GL_FALSE, r_proj_2d_matrix);
 	glUniform1i(sprog_2dtex_uniforms.tex_main, 0);
 	glUniform4f(sprog_2dtex_uniforms.color, 1.0f, 1.0f, 1.0f, 1.0f);
 
@@ -542,7 +542,7 @@ void Draw_AlphaPic (int x, int y, qpic_t *pic, float alpha)
 	GLSL_UseShader(sprog_2dtex);
 	glBindTexture(GL_TEXTURE_2D, gl->texnum);
 
-	glUniformMatrix4fv(sprog_2dtex_uniforms.mtx_proj, 1, GL_FALSE, r_proj_2d_matrix);
+	glUniformMatrix4fv(sprog_2dtex_uniforms.mat_proj, 1, GL_FALSE, r_proj_2d_matrix);
 	glUniform1i(sprog_2dtex_uniforms.tex_main, 0);
 	glUniform4f(sprog_2dtex_uniforms.color, 1.0f, 1.0f, 1.0f, alpha);
 
@@ -587,7 +587,7 @@ void Draw_Pic (int x, int y, qpic_t *pic)
 	GLSL_UseShader(sprog_2dtex);
 	glBindTexture(GL_TEXTURE_2D, gl->texnum);
 
-	glUniformMatrix4fv(sprog_2dtex_uniforms.mtx_proj, 1, GL_FALSE, r_proj_2d_matrix);
+	glUniformMatrix4fv(sprog_2dtex_uniforms.mat_proj, 1, GL_FALSE, r_proj_2d_matrix);
 	glUniform1i(sprog_2dtex_uniforms.tex_main, 0);
 	glUniform4f(sprog_2dtex_uniforms.color, 1.0f, 1.0f, 1.0f, 1.0f);
 
@@ -670,7 +670,7 @@ void Draw_TransPicTranslate (int x, int y, qpic_t *pic, byte *translation)
 
 	glBindTexture(GL_TEXTURE_2D, translate_texture);
 
-	glUniformMatrix4fv(sprog_2dtex_uniforms.mtx_proj, 1, GL_FALSE, r_proj_2d_matrix);
+	glUniformMatrix4fv(sprog_2dtex_uniforms.mat_proj, 1, GL_FALSE, r_proj_2d_matrix);
 	glUniform1i(sprog_2dtex_uniforms.tex_main, 0);
 	glUniform4f(sprog_2dtex_uniforms.color, 1.0f, 1.0f, 1.0f, 1.0f);
 
@@ -722,7 +722,7 @@ void Draw_TileClear (int x, int y, int w, int h)
 	GLSL_UseShader(sprog_2dtex);
 	glBindTexture(GL_TEXTURE_2D, *(int *)draw_backtile->data);
 
-	glUniformMatrix4fv(sprog_2dtex_uniforms.mtx_proj, 1, GL_FALSE, r_proj_2d_matrix);
+	glUniformMatrix4fv(sprog_2dtex_uniforms.mat_proj, 1, GL_FALSE, r_proj_2d_matrix);
 	glUniform1i(sprog_2dtex_uniforms.tex_main, 0);
 	glUniform4f(sprog_2dtex_uniforms.color, 1.0f, 1.0f, 1.0f, 1.0f);
 
@@ -753,7 +753,7 @@ void Draw_Fill (int x, int y, int w, int h, int c)
 
 	GLSL_UseShader(sprog_2dflat);
 
-	glUniformMatrix4fv(sprog_2dflat_uniforms.mtx_proj, 1, GL_FALSE, r_proj_2d_matrix);
+	glUniformMatrix4fv(sprog_2dflat_uniforms.mat_proj, 1, GL_FALSE, r_proj_2d_matrix);
 	glUniform4f(sprog_2dflat_uniforms.color,
 		host_basepal[c*3]/255.0,
 		host_basepal[c*3+1]/255.0,
@@ -788,7 +788,7 @@ void Draw_FadeScreen (void)
 
 	GLSL_UseShader(sprog_2dflat);
 
-	glUniformMatrix4fv(sprog_2dflat_uniforms.mtx_proj, 1, GL_FALSE, r_proj_2d_matrix);
+	glUniformMatrix4fv(sprog_2dflat_uniforms.mat_proj, 1, GL_FALSE, r_proj_2d_matrix);
 	glUniform4f(sprog_2dflat_uniforms.color, 0.0f, 0.0f, 0.0f, 0.8f);
 
 	va_2dflat[0][0] = 0; va_2dflat[0][1] = 0;

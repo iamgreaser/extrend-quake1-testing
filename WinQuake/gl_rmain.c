@@ -136,51 +136,51 @@ qboolean R_CullBox (vec3_t mins, vec3_t maxs)
 }
 
 
-void R_RotateForEntity (entity_t *e)
+void R_RotateForEntity (float *m4, entity_t *e)
 {
 	float s, c;
 	vec3_t point;
 	int i;
 
 	//glTranslatef (e->origin[0],  e->origin[1],  e->origin[2]);
-	r_world_matrix[(3*4)+0] += 0.0f
-		+ r_world_matrix[(0*4)+0]*e->origin[0]
-		+ r_world_matrix[(1*4)+0]*e->origin[1]
-		+ r_world_matrix[(2*4)+0]*e->origin[2]
+	m4[(3*4)+0] += 0.0f
+		+ m4[(0*4)+0]*e->origin[0]
+		+ m4[(1*4)+0]*e->origin[1]
+		+ m4[(2*4)+0]*e->origin[2]
 		;
-	r_world_matrix[(3*4)+1] += 0.0f
-		+ r_world_matrix[(0*4)+1]*e->origin[0]
-		+ r_world_matrix[(1*4)+1]*e->origin[1]
-		+ r_world_matrix[(2*4)+1]*e->origin[2]
+	m4[(3*4)+1] += 0.0f
+		+ m4[(0*4)+1]*e->origin[0]
+		+ m4[(1*4)+1]*e->origin[1]
+		+ m4[(2*4)+1]*e->origin[2]
 		;
-	r_world_matrix[(3*4)+2] += 0.0f
-		+ r_world_matrix[(0*4)+2]*e->origin[0]
-		+ r_world_matrix[(1*4)+2]*e->origin[1]
-		+ r_world_matrix[(2*4)+2]*e->origin[2]
+	m4[(3*4)+2] += 0.0f
+		+ m4[(0*4)+2]*e->origin[0]
+		+ m4[(1*4)+2]*e->origin[1]
+		+ m4[(2*4)+2]*e->origin[2]
 		;
 
 	//glRotatef (e->angles[1],  0, 0, 1);
 	s = sinf(DEG2RAD(e->angles[1]));
 	c = cosf(DEG2RAD(e->angles[1]));
 	for (i = 0; i < 3; i++) {
-		point[0] = r_world_matrix[(0*4)+i];
-		point[1] = r_world_matrix[(1*4)+i];
-		point[2] = r_world_matrix[(2*4)+i];
-		r_world_matrix[(0*4)+i] = (point[1]*s) + (point[0]*c);
-		r_world_matrix[(1*4)+i] = (point[1]*c) - (point[0]*s);
-		r_world_matrix[(2*4)+i] = point[2];
+		point[0] = m4[(0*4)+i];
+		point[1] = m4[(1*4)+i];
+		point[2] = m4[(2*4)+i];
+		m4[(0*4)+i] = (point[1]*s) + (point[0]*c);
+		m4[(1*4)+i] = (point[1]*c) - (point[0]*s);
+		m4[(2*4)+i] = point[2];
 	}
 
 	//glRotatef (-e->angles[0],  0, 1, 0);
 	s = sinf(DEG2RAD(-e->angles[0]));
 	c = cosf(DEG2RAD(-e->angles[0]));
 	for (i = 0; i < 3; i++) {
-		point[0] = r_world_matrix[(0*4)+i];
-		point[1] = r_world_matrix[(1*4)+i];
-		point[2] = r_world_matrix[(2*4)+i];
-		r_world_matrix[(0*4)+i] = (point[0]*c) - (point[2]*s);
-		r_world_matrix[(1*4)+i] = point[1];
-		r_world_matrix[(2*4)+i] = (point[0]*s) + (point[2]*c);
+		point[0] = m4[(0*4)+i];
+		point[1] = m4[(1*4)+i];
+		point[2] = m4[(2*4)+i];
+		m4[(0*4)+i] = (point[0]*c) - (point[2]*s);
+		m4[(1*4)+i] = point[1];
+		m4[(2*4)+i] = (point[0]*s) + (point[2]*c);
 	}
 
 	//glRotatef (e->angles[2],  1, 0, 0);
@@ -188,12 +188,12 @@ void R_RotateForEntity (entity_t *e)
 	s = sinf(DEG2RAD(e->angles[2]));
 	c = cosf(DEG2RAD(e->angles[2]));
 	for (i = 0; i < 3; i++) {
-		point[0] = r_world_matrix[(0*4)+i];
-		point[1] = r_world_matrix[(1*4)+i];
-		point[2] = r_world_matrix[(2*4)+i];
-		r_world_matrix[(0*4)+i] = point[0];
-		r_world_matrix[(1*4)+i] = (point[2]*s) + (point[1]*c);
-		r_world_matrix[(2*4)+i] = (point[2]*c) - (point[1]*s);
+		point[0] = m4[(0*4)+i];
+		point[1] = m4[(1*4)+i];
+		point[2] = m4[(2*4)+i];
+		m4[(0*4)+i] = point[0];
+		m4[(1*4)+i] = (point[2]*s) + (point[1]*c);
+		m4[(2*4)+i] = (point[2]*c) - (point[1]*s);
 	}
 }
 
@@ -375,8 +375,6 @@ lastposenum = posenum;
 	order = (int *)((byte *)paliashdr + paliashdr->commands);
 
 	GLSL_UseShader(sprog_aliasmodel);
-	glUniformMatrix4fv(sprog_water_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
-	glUniformMatrix4fv(sprog_water_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
 	glBindVertexArray(vao_aliasmodel);
 
 	while (1)
@@ -476,7 +474,7 @@ void R_DrawAliasModel (entity_t *e)
 	int			index;
 	float		s, t, an;
 	int			anim;
-	float	old_mtx_mv[16];
+	float	mat_model[16];
 
 	clmodel = currententity->model;
 
@@ -554,29 +552,36 @@ void R_DrawAliasModel (entity_t *e)
 	// draw all the triangles
 	//
 
-	Q_memcpy(old_mtx_mv, r_world_matrix, sizeof(old_mtx_mv));
-	R_RotateForEntity (e);
+	for (i = 0; i < 4; i++) {
+		for (j = 0; j < 4; j++) {
+			mat_model[(j*4)+i] = (i == j ? 1.0f : 0.0f);
+		}
+	}
+	R_RotateForEntity (mat_model, e);
 
 	is_doubled_eyes = (!strcmp (clmodel->name, "progs/eyes.mdl") && gl_doubleeyes.value) ? 1.0f : 0.0f;
 	// eyes case: glTranslatef (paliashdr->scale_origin[0], paliashdr->scale_origin[1], paliashdr->scale_origin[2] - (22 + 8));
 	//glTranslatef (paliashdr->scale_origin[0], paliashdr->scale_origin[1], paliashdr->scale_origin[2]);
 	for (i = 0; i < 3; i++) {
-		r_world_matrix[(3*4)+i] += 0.0f
-			+ r_world_matrix[(0*4)+i]*paliashdr->scale_origin[0]
-			+ r_world_matrix[(1*4)+i]*paliashdr->scale_origin[1]
-			+ r_world_matrix[(2*4)+i]*(paliashdr->scale_origin[2]-(is_doubled_eyes*(22+8)))
+		mat_model[(3*4)+i] += 0.0f
+			+ mat_model[(0*4)+i]*paliashdr->scale_origin[0]
+			+ mat_model[(1*4)+i]*paliashdr->scale_origin[1]
+			+ mat_model[(2*4)+i]*(paliashdr->scale_origin[2]-(is_doubled_eyes*(22+8)))
 			;
 	}
 	// eyes case: glScalef (paliashdr->scale[0]*2, paliashdr->scale[1]*2, paliashdr->scale[2]*2);
 	//glScalef (paliashdr->scale[0], paliashdr->scale[1], paliashdr->scale[2]);
 	for (i = 0; i < 3; i++) {
 		for (j = 0; j < 3; j++) {
-			r_world_matrix[(j*4)+i] *= paliashdr->scale[j];
+			mat_model[(j*4)+i] *= paliashdr->scale[j];
 		}
 	}
 
 	anim = (int)(cl.time*10) & 3;
 	GLSL_UseShader(sprog_aliasmodel);
+	glUniformMatrix4fv(sprog_aliasmodel_uniforms.mat_proj, 1, GL_FALSE, r_proj_3d_matrix);
+	glUniformMatrix4fv(sprog_aliasmodel_uniforms.mat_view, 1, GL_FALSE, r_world_matrix);
+	glUniformMatrix4fv(sprog_aliasmodel_uniforms.mat_model, 1, GL_FALSE, mat_model);
 	glBindTexture(GL_TEXTURE_2D, paliashdr->gl_texturenum[currententity->skinnum][anim]);
 
 	// we can't dynamically colormap textures, so they are cached
@@ -590,8 +595,6 @@ void R_DrawAliasModel (entity_t *e)
 	GLSL_DefaultShader();
 
 	R_SetupAliasFrame (currententity->frame, paliashdr);
-
-	Q_memcpy(r_world_matrix, old_mtx_mv, sizeof(r_world_matrix));
 }
 
 //==================================================================================
@@ -733,7 +736,7 @@ void R_PolyBlend (void)
 
 	GLSL_UseShader(sprog_2dflat);
 
-	glUniformMatrix4fv(sprog_2dflat_uniforms.mtx_proj, 1, GL_FALSE, r_proj_2d_matrix);
+	glUniformMatrix4fv(sprog_2dflat_uniforms.mat_proj, 1, GL_FALSE, r_proj_2d_matrix);
 	glUniform4fv(sprog_2dflat_uniforms.color, 1, v_blend);
 
 	w = vid.width;
@@ -893,6 +896,12 @@ void R_SetupGL (void)
 	int		i;
 	extern	int glwidth, glheight;
 	int		x, x2, y2, y, w, h;
+	const float identity4[16] = {
+		1.0f, 0.0f, 0.0f, 0.0f,
+		0.0f, 1.0f, 0.0f, 0.0f,
+		0.0f, 0.0f, 1.0f, 0.0f,
+		0.0f, 0.0f, 0.0f, 1.0f,
+	};
 
 	//
 	// set up viewpoint
@@ -977,20 +986,21 @@ void R_SetupGL (void)
 	glEnable(GL_DEPTH_TEST);
 
 	GLSL_UseShader(sprog_3dtex);
-	glUniformMatrix4fv(sprog_3dtex_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
-	glUniformMatrix4fv(sprog_3dtex_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
+	glUniformMatrix4fv(sprog_3dtex_uniforms.mat_proj, 1, GL_FALSE, r_proj_3d_matrix);
+	glUniformMatrix4fv(sprog_3dtex_uniforms.mat_view, 1, GL_FALSE, r_world_matrix);
 	GLSL_DefaultShader();
 
 	GLSL_UseShader(sprog_dlight);
-	glUniformMatrix4fv(sprog_dlight_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
-	glUniformMatrix4fv(sprog_dlight_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
+	glUniformMatrix4fv(sprog_dlight_uniforms.mat_proj, 1, GL_FALSE, r_proj_3d_matrix);
+	glUniformMatrix4fv(sprog_dlight_uniforms.mat_view, 1, GL_FALSE, r_world_matrix);
 	glUniform1f(sprog_dlight_uniforms.realtime, realtime);
 	glUniform1fv(sprog_dlight_uniforms.light_style_table, sizeof(d_lightstylevalue_f)/sizeof(d_lightstylevalue_f[0]), d_lightstylevalue_f);
 	GLSL_DefaultShader();
 
 	GLSL_UseShader(sprog_water);
-	glUniformMatrix4fv(sprog_water_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
-	glUniformMatrix4fv(sprog_water_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
+	glUniformMatrix4fv(sprog_water_uniforms.mat_proj, 1, GL_FALSE, r_proj_3d_matrix);
+	glUniformMatrix4fv(sprog_water_uniforms.mat_view, 1, GL_FALSE, r_world_matrix);
+	glUniformMatrix4fv(sprog_water_uniforms.mat_model, 1, GL_FALSE, identity4);
 	glUniform1f(sprog_water_uniforms.realtime, realtime);
 	GLSL_DefaultShader();
 }

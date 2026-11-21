@@ -763,8 +763,8 @@ void R_DrawParticles (void)
 
 	glBindVertexArray(vao_part);
 	GLSL_UseShader(sprog_part);
-	glUniformMatrix4fv(sprog_part_uniforms.mtx_proj, 1, GL_FALSE, r_proj_3d_matrix);
-	glUniformMatrix4fv(sprog_part_uniforms.mtx_mv, 1, GL_FALSE, r_world_matrix);
+	glUniformMatrix4fv(sprog_part_uniforms.mat_proj, 1, GL_FALSE, r_proj_3d_matrix);
+	glUniformMatrix4fv(sprog_part_uniforms.mat_view, 1, GL_FALSE, r_world_matrix);
 	glUniform1f(sprog_part_uniforms.realtime, cl.time);
 	glActiveTexture(GL_TEXTURE0 + 0);
 	glBindTexture(GL_TEXTURE_2D, particletexture);

@@ -638,12 +638,6 @@ void BuildSurfaceDisplayList (msurface_t *fa, int *pnextvert, int *pnexttri)
 			poly->verts[i].tc_main_bounds[2] = 1.0f;
 			poly->verts[i].tc_main_bounds[3] = 1.0f;
 		} else {
-			Sys_Printf("%d %d %d %d\n"
-				, (tex->gl_texturenum->x0)
-				, (tex->gl_texturenum->y0)
-				, (tex->gl_texturenum->width)
-				, (tex->gl_texturenum->height)
-				);
 			poly->verts[i].tc_main_bounds[0] = ((float)(tex->gl_texturenum->x0))/(float)(tex->gl_texturenum->atlas->width);
 			poly->verts[i].tc_main_bounds[1] = ((float)(tex->gl_texturenum->y0))/(float)(tex->gl_texturenum->atlas->height);
 			poly->verts[i].tc_main_bounds[2] = ((float)(tex->gl_texturenum->width))/(float)(tex->gl_texturenum->atlas->width);

@@ -661,10 +661,7 @@ GLuint GLSL_CreateShaderProgram(const char *name, const char *v_code, const char
 	const char *f_code_ptrs[2];
 
 	v_code_ptrs[0] = (is_opengl_es ?
-		"#version 100\n"
-		"#define in attribute\n"
-		"#define out varying\n"
-		"#define texture texture2D\n"
+		"#version 300 es\n"
 		"precision highp float;\n"
 		"#line 1\n"
 	:
@@ -675,9 +672,9 @@ GLuint GLSL_CreateShaderProgram(const char *name, const char *v_code, const char
 		"#line 1\n"
 	);
 	f_code_ptrs[0] = (is_opengl_es ?
-		"#version 100\n"
-		"#define in varying\n"
-		"#define texture texture2D\n"
+		"#version 300 es\n"
+		"#define gl_FragColor o_color\n"
+		"out mediump vec4 o_color;\n"
 		"precision mediump float;\n"
 		"#line 1\n"
 	:

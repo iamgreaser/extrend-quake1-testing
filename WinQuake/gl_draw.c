@@ -950,10 +950,10 @@ void GL_MipMap (byte *in, int width, int height)
 
 /*
 ===============
-GL_Upload32
+GL_Upload32_Partial
 ===============
 */
-void GL_Upload32 (unsigned *data, int width, int height,  qboolean mipmap, qboolean alpha)
+void GL_Upload32_Partial (unsigned *data, int xoffs, int yoffs, int width, int height, qboolean mipmap)
 {
 
 texels += width * height;
@@ -972,47 +972,55 @@ texels += width * height;
 
 /*
 ===============
+GL_Upload8_Partial
+===============
+*/
+void GL_Upload8_Partial (byte *data, int xoffs, int yoffs, int width, int height, qboolean mipmap)
+{
+static	unsigned	trans[640*480];		// FIXME, temporary
+	int			i, s;
+
+	s = width*height;
+
+	if (s >= sizeof(trans)/sizeof(trans[0])) {
+		Sys_Error("texture too large for temporary upload buffer");
+	}
+
+	for (i=0 ; i<s ; i+=4)
+	{
+		trans[i] = d_8to24table[data[i]];
+		trans[i+1] = d_8to24table[data[i+1]];
+		trans[i+2] = d_8to24table[data[i+2]];
+		trans[i+3] = d_8to24table[data[i+3]];
+	}
+	for ( ; i<s ; i++)
+	{
+		trans[i] = d_8to24table[data[i]];
+	}
+
+	GL_Upload32_Partial (trans, xoffs, yoffs, width, height, mipmap);
+}
+
+/*
+===============
 GL_Upload8
 ===============
 */
 void GL_Upload8 (byte *data, int width, int height,  qboolean mipmap, qboolean alpha)
 {
-static	unsigned	trans[640*480];		// FIXME, temporary
-	int			i, s;
-	qboolean	noalpha;
-	int			p;
+	(void)alpha; // Irrelevant.
 
-	s = width*height;
-	// if there are no transparent pixels, make it a 3 component
-	// texture even if it was specified as otherwise
-	if (alpha)
-	{
-		noalpha = true;
-		for (i=0 ; i<s ; i++)
-		{
-			p = data[i];
-			if (p == 255)
-				noalpha = false;
-			trans[i] = d_8to24table[p];
-		}
-
-		if (alpha && noalpha)
-			alpha = false;
-	}
-	else
-	{
-		if (s&3)
-			Sys_Error ("GL_Upload8: s&3");
-		for (i=0 ; i<s ; i+=4)
-		{
-			trans[i] = d_8to24table[data[i]];
-			trans[i+1] = d_8to24table[data[i+1]];
-			trans[i+2] = d_8to24table[data[i+2]];
-			trans[i+3] = d_8to24table[data[i+3]];
-		}
+	if (mipmap) {
+		glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, gl_filter_min);
+		glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, gl_filter_max);
+		glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+	} else {
+		glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, gl_filter_max);
+		glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, gl_filter_max);
+		glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
 	}
 
-	GL_Upload32 (trans, width, height, mipmap, alpha);
+	GL_Upload8_Partial(data, 0, 0, width, height, mipmap);
 }
 
 /*

@@ -63,8 +63,9 @@ extern	int		texture_mode;
 
 extern	float	gldepthmin, gldepthmax;
 
-void GL_Upload32 (unsigned *data, int width, int height,  qboolean mipmap, qboolean alpha);
-void GL_Upload8 (byte *data, int width, int height,  qboolean mipmap, qboolean alpha);
+void GL_Upload32_Partial (unsigned *data, int xoffs, int yoffs, int width, int height, qboolean mipmap);
+void GL_Upload8_Partial (byte *data, int xoffs, int yoffs, int width, int height, qboolean mipmap);
+void GL_Upload8 (byte *data, int width, int height, qboolean mipmap, qboolean alpha);
 int GL_LoadTexture (char *identifier, int width, int height, byte *data, qboolean mipmap, qboolean alpha);
 int GL_FindTexture (char *identifier);
 

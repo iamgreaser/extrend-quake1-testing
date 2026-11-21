@@ -57,7 +57,7 @@ typedef struct
 gltexture_t	gltextures[MAX_GLTEXTURES];
 int			numgltextures;
 
-int GL_LoadPicTexture (qpic_t *pic);
+int GL_LoadPicTexture (const char *identifier, qpic_t *pic);
 
 
 /*
@@ -188,7 +188,7 @@ qpic_t *Draw_PicFromWad (char *name)
 	}
 	else
 	{
-		gl->texnum = GL_LoadPicTexture (p);
+		gl->texnum = GL_LoadPicTexture (name, p);
 		gl->sl = 0;
 		gl->sh = 1;
 		gl->tl = 0;
@@ -237,7 +237,7 @@ qpic_t	*Draw_CachePic (char *path)
 	pic->pic.height = dat->height;
 
 	gl = (glpic_t *)pic->pic.data;
-	gl->texnum = GL_LoadPicTexture (dat);
+	gl->texnum = GL_LoadPicTexture (path, dat);
 	gl->sl = 0;
 	gl->sh = 1;
 	gl->tl = 0;
@@ -877,7 +877,7 @@ void GL_Set2D (void)
 GL_FindTexture
 ================
 */
-int GL_FindTexture (char *identifier)
+int GL_FindTexture (const char *identifier)
 {
 	int		i;
 	gltexture_t	*glt;
@@ -1023,28 +1023,29 @@ void GL_Upload8 (byte *data, int width, int height,  qboolean mipmap, qboolean a
 GL_LoadTexture
 ================
 */
-int GL_LoadTexture (char *identifier, int width, int height, byte *data, qboolean mipmap, qboolean alpha)
+int GL_LoadTexture (const char *identifier, int width, int height, byte *data, qboolean mipmap, qboolean alpha)
 {
-	qboolean	noalpha;
-	int			i, p, s;
+	int			i;
 	gltexture_t	*glt;
 
 	// see if the texture is allready present
-	if (identifier[0])
+	if (!identifier[0]) {
+		// __builtin_trap();
+		Sys_Error("unnamed GL_LoadTexture ID");
+	}
+
+	for (i=0, glt=gltextures ; i<numgltextures ; i++, glt++)
 	{
-		for (i=0, glt=gltextures ; i<numgltextures ; i++, glt++)
+		if (!strcmp (identifier, glt->identifier))
 		{
-			if (!strcmp (identifier, glt->identifier))
-			{
-				if (width != glt->width || height != glt->height)
-					Sys_Error ("GL_LoadTexture: cache mismatch");
-				return gltextures[i].texnum;
-			}
+			if (width != glt->width || height != glt->height)
+				Sys_Error ("GL_LoadTexture: cache mismatch");
+			return gltextures[i].texnum;
 		}
 	}
-	else {
-		glt = &gltextures[numgltextures];
-		numgltextures++;
+
+	if (i >= MAX_GLTEXTURES) {
+		Sys_Error("GL_LoadTexture: ran out of loadable textures");
 	}
 
 	strcpy (glt->identifier, identifier);
@@ -1065,9 +1066,9 @@ int GL_LoadTexture (char *identifier, int width, int height, byte *data, qboolea
 GL_LoadPicTexture
 ================
 */
-int GL_LoadPicTexture (qpic_t *pic)
+int GL_LoadPicTexture (const char *identifier, qpic_t *pic)
 {
-	return GL_LoadTexture ("", pic->width, pic->height, pic->data, false, true);
+	return GL_LoadTexture (identifier, pic->width, pic->height, pic->data, false, true);
 }
 
 /****************************************/

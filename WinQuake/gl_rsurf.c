@@ -276,7 +276,7 @@ void DrawTextureChains (void)
 	}
 }
 
-static void DrawBrushModel_Inner (float *mat_model, model_t *clmodel)
+static void DrawBrushModel_Inner (const float *mat_model, model_t *clmodel)
 {
 	int i;
 	msurface_t	*psurf;
@@ -483,6 +483,7 @@ void R_DrawWorld (void)
 
 	glBindBufferBase(GL_UNIFORM_BUFFER, sprog_dlight_uniform_bindings.u_common, ubo_dlight_common);
 	R_RecursiveWorldNode (cl.worldmodel->nodes);
+	//DrawBrushModel_Inner (mat_model, cl.worldmodel);
 
 	DrawTextureChains ();
 	glBindBufferBase(GL_UNIFORM_BUFFER, sprog_dlight_uniform_bindings.u_common, 0);

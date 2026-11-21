@@ -198,18 +198,18 @@ pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator
                     _ = &proto_now;
                     // TODO!
                     // ...9 digits of seconds will be enough for now
-                    log.debug("@{d:0>9}.{d:0>6} current time", .{ @divFloor(proto_now, 1000 * 1000), @as(u32, @intCast(@mod(proto_now, 1000 * 1000))) });
+                    //log.debug("@{d:0>9}.{d:0>6} current time", .{ @divFloor(proto_now, 1000 * 1000), @as(u32, @intCast(@mod(proto_now, 1000 * 1000))) });
                 },
 
                 .frame_control_frame_start => {
                     const proto_now = try reader.takeInt(i64, .little);
                     _ = &proto_now;
-                    log.debug("@{d:0>9}.{d:0>6} frame start", .{ @divFloor(proto_now, 1000 * 1000), @as(u32, @intCast(@mod(proto_now, 1000 * 1000))) });
+                    //log.debug("@{d:0>9}.{d:0>6} frame start", .{ @divFloor(proto_now, 1000 * 1000), @as(u32, @intCast(@mod(proto_now, 1000 * 1000))) });
                 },
 
                 .frame_control_frame_end => {
                     context.frame_ref_now_usec = try reader.takeInt(i64, .little);
-                    log.debug("@{d:0>9}.{d:0>6} frame end", .{ @divFloor(context.frame_ref_now_usec, 1000 * 1000), @as(u32, @intCast(@mod(context.frame_ref_now_usec, 1000 * 1000))) });
+                    //log.debug("@{d:0>9}.{d:0>6} frame end", .{ @divFloor(context.frame_ref_now_usec, 1000 * 1000), @as(u32, @intCast(@mod(context.frame_ref_now_usec, 1000 * 1000))) });
                     // Present it!
                     try proto_reader.discardAll(msglen);
                     break :each_msg;

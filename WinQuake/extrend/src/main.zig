@@ -172,7 +172,7 @@ pub fn main(init: std.process.Init) !void {
         try context.process_frame_input(allocator, proto_reader);
 
         const realtime: f32 = @floatCast(context.realtime_base + @as(f64, @floatFromInt(context.frame_ref_now_usec -% context.realtime_ref_usec)) * context.realtime_delta1 / 1_000_000.0);
-        log.debug("realtime {d:9.4}", .{realtime});
+        //log.debug("realtime {d:9.4}", .{realtime});
 
         const cam = &context.camera_map[0];
 
@@ -213,6 +213,7 @@ pub fn main(init: std.process.Init) !void {
             const buf = &context.buffer_map[2 - 1];
             const ibuf = &context.buffer_map[3 - 1];
             const u_common = &context.buffer_map[5 - 1];
+            // log.debug("lights {any}", .{@as(*align(1) [5]f32, @ptrCast(u_common.data.?[0 .. 5 * 4])).*});
             sprog_dlight.begin(buf.gl_object);
             defer sprog_dlight.end();
             GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_dlight.program), "mat_proj"), 1, .FALSE, &cam.mat_proj);

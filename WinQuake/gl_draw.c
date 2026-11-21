@@ -953,21 +953,12 @@ void GL_MipMap (byte *in, int width, int height)
 GL_Upload32_Partial
 ===============
 */
-void GL_Upload32_Partial (unsigned *data, int xoffs, int yoffs, int width, int height, qboolean mipmap)
+void GL_Upload32_Partial (unsigned *data, int xoffs, int yoffs, int width, int height)
 {
 
 texels += width * height;
 
-	if (mipmap) {
-		glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, gl_filter_min);
-		glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, gl_filter_max);
-		glTexSubImage2D (GL_TEXTURE_2D, 0, xoffs, yoffs, width, height, GL_RGBA, GL_UNSIGNED_BYTE, data);
-		glGenerateMipmap(GL_TEXTURE_2D);
-	} else {
-		glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, gl_filter_max);
-		glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, gl_filter_max);
-		glTexSubImage2D (GL_TEXTURE_2D, 0, xoffs, yoffs, width, height, GL_RGBA, GL_UNSIGNED_BYTE, data);
-	}
+	glTexSubImage2D (GL_TEXTURE_2D, 0, xoffs, yoffs, width, height, GL_RGBA, GL_UNSIGNED_BYTE, data);
 }
 
 /*
@@ -975,7 +966,7 @@ texels += width * height;
 GL_Upload8_Partial
 ===============
 */
-void GL_Upload8_Partial (byte *data, int xoffs, int yoffs, int width, int height, qboolean mipmap)
+void GL_Upload8_Partial (byte *data, int xoffs, int yoffs, int width, int height)
 {
 static	unsigned	trans[640*480];		// FIXME, temporary
 	int			i, s;
@@ -998,7 +989,7 @@ static	unsigned	trans[640*480];		// FIXME, temporary
 		trans[i] = d_8to24table[data[i]];
 	}
 
-	GL_Upload32_Partial (trans, xoffs, yoffs, width, height, mipmap);
+	GL_Upload32_Partial (trans, xoffs, yoffs, width, height);
 }
 
 /*
@@ -1017,10 +1008,14 @@ void GL_Upload8 (byte *data, int width, int height,  qboolean mipmap, qboolean a
 	} else {
 		glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, gl_filter_max);
 		glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, gl_filter_max);
-		glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
 	}
 
-	GL_Upload8_Partial(data, 0, 0, width, height, mipmap);
+	glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+	GL_Upload8_Partial(data, 0, 0, width, height);
+
+	if (mipmap) {
+		glGenerateMipmap(GL_TEXTURE_2D);
+	}
 }
 
 /*

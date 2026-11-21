@@ -180,7 +180,7 @@ void R_DrawSequentialPoly (msurface_t *s)
 		glBindTexture(GL_TEXTURE_2D, lightmap_atlas.gltex);
 		// Binds world to texture env 0
 		glActiveTexture(GL_TEXTURE0 + 0);
-		glBindTexture(GL_TEXTURE_2D, t->gl_texturenum);
+		glBindTexture(GL_TEXTURE_2D, t->gl_texturenum->texnum);
 
 		GLSL_UseShader(sprog_dlight);
 
@@ -203,7 +203,7 @@ void R_DrawSequentialPoly (msurface_t *s)
 
 	if (s->flags & SURF_DRAWTURB)
 	{
-		glBindTexture(GL_TEXTURE_2D, s->texinfo->texture->gl_texturenum);
+		glBindTexture(GL_TEXTURE_2D, s->texinfo->texture->gl_texturenum->texnum);
 		Sys_Error("This shouldn't reach here, probably? (water)");
 		//EmitWaterPolys (s);
 		return;
@@ -253,7 +253,7 @@ void R_DrawWaterSurfaces (void)
 		}
 		sn = sf->texturechain;
 		sf->texturechain = NULL;
-		glBindTexture(GL_TEXTURE_2D, s0->texinfo->texture->gl_texturenum);
+		glBindTexture(GL_TEXTURE_2D, s0->texinfo->texture->gl_texturenum->texnum);
 		EmitWaterPolys (s0);
 		sf->texturechain = sn;
 		s0 = sn;

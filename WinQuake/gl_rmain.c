@@ -293,7 +293,7 @@ void R_DrawSpriteModel (entity_t *e)
 
 	GLSL_UseShader(sprog_3dtex);
 
-	glBindTexture(GL_TEXTURE_2D, frame->gl_texturenum);
+	glBindTexture(GL_TEXTURE_2D, frame->gl_texturenum->texnum);
 
 	va_3dtex[0][3] = 0.0f; va_3dtex[0][4] = 1.0f;
 	VectorMA (e->origin, frame->down, up, &va_3dtex[0][0]);
@@ -582,7 +582,7 @@ void R_DrawAliasModel (entity_t *e)
 	glUniformMatrix4fv(sprog_aliasmodel_uniforms.mat_proj, 1, GL_FALSE, r_proj_3d_matrix);
 	glUniformMatrix4fv(sprog_aliasmodel_uniforms.mat_view, 1, GL_FALSE, r_world_matrix);
 	glUniformMatrix4fv(sprog_aliasmodel_uniforms.mat_model, 1, GL_FALSE, mat_model);
-	glBindTexture(GL_TEXTURE_2D, paliashdr->gl_texturenum[currententity->skinnum][anim]);
+	glBindTexture(GL_TEXTURE_2D, paliashdr->gl_texturenum[currententity->skinnum][anim]->texnum);
 
 	// we can't dynamically colormap textures, so they are cached
 	// seperately for the players.  Heads are just uncolored.

@@ -27,12 +27,12 @@ byte		*draw_chars;				// 8*8 graphic characters
 qpic_t		*draw_disc;
 qpic_t		*draw_backtile;
 
-int			translate_texture;
-int			char_texture;
+int translate_texture;
+const gltexture_t *char_texture;
 
 typedef struct
 {
-	int		texnum;
+	const gltexture_t	*tex;
 	float	sl, tl, sh, th;
 } glpic_t;
 
@@ -45,97 +45,12 @@ int		gl_filter_max = GL_LINEAR;
 
 int		texels;
 
-typedef struct
-{
-	int		texnum;
-	char	identifier[64];
-	int		width, height;
-	qboolean	mipmap;
-} gltexture_t;
-
 #define	MAX_GLTEXTURES	1024
 gltexture_t	gltextures[MAX_GLTEXTURES];
 int			numgltextures;
 
-int GL_LoadPicTexture (const char *identifier, qpic_t *pic);
+const gltexture_t *GL_LoadPicTexture (const char *identifier, qpic_t *pic);
 
-
-/*
-=============================================================================
-
-  scrap allocation
-
-  Allocate all the little status bar obejcts into a single texture
-  to crutch up stupid hardware / drivers
-
-=============================================================================
-*/
-
-#define	MAX_SCRAPS		2
-#define	BLOCK_WIDTH		256
-#define	BLOCK_HEIGHT	256
-
-int			scrap_allocated[MAX_SCRAPS][BLOCK_WIDTH];
-byte		scrap_texels[MAX_SCRAPS][BLOCK_WIDTH*BLOCK_HEIGHT*4];
-qboolean	scrap_dirty;
-int			scrap_texnum[MAX_SCRAPS];
-
-// returns a texture number and the position inside it
-int Scrap_AllocBlock (int w, int h, int *x, int *y)
-{
-	int		i, j;
-	int		best, best2;
-	int		bestx;
-	int		texnum;
-
-	for (texnum=0 ; texnum<MAX_SCRAPS ; texnum++)
-	{
-		best = BLOCK_HEIGHT;
-
-		for (i=0 ; i<BLOCK_WIDTH-w ; i++)
-		{
-			best2 = 0;
-
-			for (j=0 ; j<w ; j++)
-			{
-				if (scrap_allocated[texnum][i+j] >= best)
-					break;
-				if (scrap_allocated[texnum][i+j] > best2)
-					best2 = scrap_allocated[texnum][i+j];
-			}
-			if (j == w)
-			{	// this is a valid spot
-				*x = i;
-				*y = best = best2;
-			}
-		}
-
-		if (best + h > BLOCK_HEIGHT)
-			continue;
-
-		for (i=0 ; i<w ; i++)
-			scrap_allocated[texnum][*x + i] = best + h;
-
-		return texnum;
-	}
-
-	Sys_Error ("Scrap_AllocBlock: full");
-}
-
-int	scrap_uploads;
-
-void Scrap_Upload (void)
-{
-	int		texnum;
-
-	scrap_uploads++;
-
-	for (texnum=0 ; texnum<MAX_SCRAPS ; texnum++) {
-		glBindTexture(GL_TEXTURE_2D, scrap_texnum[texnum]);
-		GL_Upload8 (scrap_texels[texnum], BLOCK_WIDTH, BLOCK_HEIGHT, false, true);
-	}
-	scrap_dirty = false;
-}
 
 //=============================================================================
 /* Support Routines */
@@ -163,37 +78,11 @@ qpic_t *Draw_PicFromWad (char *name)
 
 	p = W_GetLumpName (name);
 	gl = (glpic_t *)p->data;
-
-	// load little ones into the scrap
-	if (p->width < 64 && p->height < 64)
-	{
-		int		x, y;
-		int		i, j, k;
-		int		texnum;
-
-		texnum = Scrap_AllocBlock (p->width, p->height, &x, &y);
-		scrap_dirty = true;
-		k = 0;
-		for (i=0 ; i<p->height ; i++)
-			for (j=0 ; j<p->width ; j++, k++)
-				scrap_texels[texnum][(y+i)*BLOCK_WIDTH + x + j] = p->data[k];
-		gl->texnum = scrap_texnum[texnum];
-		gl->sl = (x+0.01)/(float)BLOCK_WIDTH;
-		gl->sh = (x+p->width-0.01)/(float)BLOCK_WIDTH;
-		gl->tl = (y+0.01)/(float)BLOCK_WIDTH;
-		gl->th = (y+p->height-0.01)/(float)BLOCK_WIDTH;
-
-		pic_count++;
-		pic_texels += p->width*p->height;
-	}
-	else
-	{
-		gl->texnum = GL_LoadPicTexture (name, p);
-		gl->sl = 0;
-		gl->sh = 1;
-		gl->tl = 0;
-		gl->th = 1;
-	}
+	gl->tex = GL_LoadPicTexture (name, p);
+	gl->sl = 0;
+	gl->sh = 1;
+	gl->tl = 0;
+	gl->th = 1;
 	return p;
 }
 
@@ -237,7 +126,7 @@ qpic_t	*Draw_CachePic (char *path)
 	pic->pic.height = dat->height;
 
 	gl = (glpic_t *)pic->pic.data;
-	gl->texnum = GL_LoadPicTexture (path, dat);
+	gl->tex = GL_LoadPicTexture (path, dat);
 	gl->sl = 0;
 	gl->sh = 1;
 	gl->tl = 0;
@@ -364,7 +253,7 @@ void Draw_Init (void)
 			draw_chars[i] = 255;	// proper transparent color
 
 	// now turn them into textures
-	char_texture = GL_LoadTexture ("charset", 128, 128, draw_chars, false, true);
+	char_texture = GL_LoadTexture ("charset", 128, 128, draw_chars, false);
 
 	start = Hunk_LowMark();
 
@@ -392,7 +281,7 @@ void Draw_Init (void)
 	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
 	gl = (glpic_t *)conback->data;
-	gl->texnum = GL_LoadTexture ("conback", conback->width, conback->height, ncdata, false, false);
+	gl->tex = GL_LoadTexture ("conback", conback->width, conback->height, ncdata, false);
 	gl->sl = 0;
 	gl->sh = 1;
 	gl->tl = 0;
@@ -405,9 +294,6 @@ void Draw_Init (void)
 
 	// save a texture slot for translated picture
 	glGenTextures(1, &translate_texture);
-
-	// save slots for scraps
-	glGenTextures(MAX_SCRAPS, scrap_texnum);
 
 	//
 	// get the other pics we need
@@ -456,7 +342,7 @@ void Draw_Character (int x, int y, int num)
 	glBindVertexArray(vao_2dtex);
 
 	GLSL_UseShader(sprog_2dtex);
-	glBindTexture(GL_TEXTURE_2D, char_texture);
+	glBindTexture(GL_TEXTURE_2D, char_texture->texnum);
 
 	glUniformMatrix4fv(sprog_2dtex_uniforms.mat_proj, 1, GL_FALSE, r_proj_2d_matrix);
 	glUniform1i(sprog_2dtex_uniforms.tex_main, 0);
@@ -517,19 +403,17 @@ void Draw_AlphaPic (int x, int y, qpic_t *pic, float alpha)
 	int				v, u;
 	glpic_t			*gl;
 
-	if (scrap_dirty)
-		Scrap_Upload ();
 	gl = (glpic_t *)pic->data;
 	glEnable (GL_BLEND);
 //	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 //	glCullFace(GL_FRONT);
 
-	glBindTexture(GL_TEXTURE_2D, gl->texnum);
+	glBindTexture(GL_TEXTURE_2D, gl->tex->texnum);
 
 	glBindVertexArray(vao_2dtex);
 
 	GLSL_UseShader(sprog_2dtex);
-	glBindTexture(GL_TEXTURE_2D, gl->texnum);
+	glBindTexture(GL_TEXTURE_2D, gl->tex->texnum);
 
 	glUniformMatrix4fv(sprog_2dtex_uniforms.mat_proj, 1, GL_FALSE, r_proj_2d_matrix);
 	glUniform1i(sprog_2dtex_uniforms.tex_main, 0);
@@ -563,18 +447,16 @@ void Draw_Pic (int x, int y, qpic_t *pic)
 	int				v, u;
 	glpic_t			*gl;
 
-	if (scrap_dirty)
-		Scrap_Upload ();
 	gl = (glpic_t *)pic->data;
 
 	glEnable(GL_BLEND);
 
-	glBindTexture(GL_TEXTURE_2D, gl->texnum);
+	glBindTexture(GL_TEXTURE_2D, gl->tex->texnum);
 
 	glBindVertexArray(vao_2dtex);
 
 	GLSL_UseShader(sprog_2dtex);
-	glBindTexture(GL_TEXTURE_2D, gl->texnum);
+	glBindTexture(GL_TEXTURE_2D, gl->tex->texnum);
 
 	glUniformMatrix4fv(sprog_2dtex_uniforms.mat_proj, 1, GL_FALSE, r_proj_2d_matrix);
 	glUniform1i(sprog_2dtex_uniforms.tex_main, 0);
@@ -650,10 +532,9 @@ void Draw_TransPicTranslate (int x, int y, qpic_t *pic, byte *translation)
 		}
 	}
 
-	glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA, 64, 64, 0, GL_RGBA, GL_UNSIGNED_BYTE, trans);
-
 	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA, 64, 64, 0, GL_RGBA, GL_UNSIGNED_BYTE, trans);
 
 	glBindVertexArray(vao_2dtex);
 
@@ -704,12 +585,12 @@ refresh window.
 */
 void Draw_TileClear (int x, int y, int w, int h)
 {
-	glBindTexture(GL_TEXTURE_2D, *(int *)draw_backtile->data);
+	glBindTexture(GL_TEXTURE_2D, (*(gltexture_t **)(draw_backtile->data))->texnum);
 
 	glBindVertexArray(vao_2dtex);
 
 	GLSL_UseShader(sprog_2dtex);
-	glBindTexture(GL_TEXTURE_2D, *(int *)draw_backtile->data);
+	glBindTexture(GL_TEXTURE_2D, (*(gltexture_t **)(draw_backtile->data))->texnum);
 
 	glUniformMatrix4fv(sprog_2dtex_uniforms.mat_proj, 1, GL_FALSE, r_proj_2d_matrix);
 	glUniform1i(sprog_2dtex_uniforms.tex_main, 0);
@@ -997,10 +878,8 @@ static	unsigned	trans[640*480];		// FIXME, temporary
 GL_Upload8
 ===============
 */
-void GL_Upload8 (byte *data, int width, int height,  qboolean mipmap, qboolean alpha)
+void GL_Upload8 (byte *data, int width, int height, qboolean mipmap)
 {
-	(void)alpha; // Irrelevant.
-
 	if (mipmap) {
 		glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, gl_filter_min);
 		glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, gl_filter_max);
@@ -1023,7 +902,7 @@ void GL_Upload8 (byte *data, int width, int height,  qboolean mipmap, qboolean a
 GL_LoadTexture
 ================
 */
-int GL_LoadTexture (const char *identifier, int width, int height, byte *data, qboolean mipmap, qboolean alpha)
+const gltexture_t *GL_LoadTexture (const char *identifier, int width, int height, byte *data, qboolean mipmap)
 {
 	int			i;
 	gltexture_t	*glt;
@@ -1040,13 +919,14 @@ int GL_LoadTexture (const char *identifier, int width, int height, byte *data, q
 		{
 			if (width != glt->width || height != glt->height)
 				Sys_Error ("GL_LoadTexture: cache mismatch");
-			return gltextures[i].texnum;
+			return &gltextures[i];
 		}
 	}
 
 	if (i >= MAX_GLTEXTURES) {
 		Sys_Error("GL_LoadTexture: ran out of loadable textures");
 	}
+	numgltextures++;
 
 	strcpy (glt->identifier, identifier);
 	glGenTextures(1, &(glt->texnum));
@@ -1055,10 +935,9 @@ int GL_LoadTexture (const char *identifier, int width, int height, byte *data, q
 	glt->mipmap = mipmap;
 
 	glBindTexture(GL_TEXTURE_2D, glt->texnum);
+	GL_Upload8 (data, width, height, mipmap);
 
-	GL_Upload8 (data, width, height, mipmap, alpha);
-
-	return glt->texnum;
+	return glt;
 }
 
 /*
@@ -1066,9 +945,9 @@ int GL_LoadTexture (const char *identifier, int width, int height, byte *data, q
 GL_LoadPicTexture
 ================
 */
-int GL_LoadPicTexture (const char *identifier, qpic_t *pic)
+const gltexture_t *GL_LoadPicTexture (const char *identifier, qpic_t *pic)
 {
-	return GL_LoadTexture (identifier, pic->width, pic->height, pic->data, false, true);
+	return GL_LoadTexture (identifier, pic->width, pic->height, pic->data, false);
 }
 
 /****************************************/

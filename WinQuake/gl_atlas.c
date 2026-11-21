@@ -87,6 +87,20 @@ void Atlas_AllocBlock(texatlas_t *atlas, int w, int h, int *x, int *y)
 
 	for (i=0 ; i<w ; i++)
 		atlas->allocated[*x + i] = best + h;
+
+	atlas->needs_remip = true;
 }
 
+/*
+===============
+Atlas_Remip
 
+Regenerates mipmaps if needed.
+===============
+*/
+void Atlas_Remip(texatlas_t *atlas)
+{
+	glBindTexture(GL_TEXTURE_2D, atlas->gltex);
+	glGenerateMipmap(GL_TEXTURE_2D);
+	glBindTexture(GL_TEXTURE_2D, 0);
+}

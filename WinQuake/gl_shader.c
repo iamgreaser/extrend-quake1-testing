@@ -98,9 +98,11 @@ void GLSL_Init(void) {
 		"in vec2 i_tc_main;\n"
 		"in vec2 i_tc_lightmap;\n"
 		"in uvec4 i_light_style;\n"
+		"in vec4 i_tc_main_bounds;\n"
 		"out vec2 v_tc_main;\n"
 		"out vec2 v_tc_lightmap;\n"
-		"out vec4 v_light_scale;\n"
+		"flat out vec4 v_light_scale;\n"
+		"flat out vec4 v_tc_main_bounds;\n"
 		"void main() {\n"
 		"  vec4 v = vec4(i_vertex, 1.0);\n"
 		"  v.xy += vec2(\n"
@@ -114,6 +116,7 @@ void GLSL_Init(void) {
 		"    light_style_table[i_light_style[3]]);\n"
 		"  v_tc_main = i_tc_main;\n"
 		"  v_tc_lightmap = i_tc_lightmap;\n"
+		"  v_tc_main_bounds = i_tc_main_bounds;\n"
 		"}\n"
 		,
 	// Fragment
@@ -121,9 +124,10 @@ void GLSL_Init(void) {
 		"uniform sampler2D tex_lightmap;\n"
 		"in vec2 v_tc_main;\n"
 		"in vec2 v_tc_lightmap;\n"
-		"in vec4 v_light_scale;\n"
+		"flat in vec4 v_light_scale;\n"
+		"flat in vec4 v_tc_main_bounds;\n"
 		"void main() {\n"
-		"  vec4 t_main = texture(tex_main, v_tc_main);\n"
+		"  vec4 t_main = texture(tex_main, mod(v_tc_main, vec2(1.0)) * v_tc_main_bounds.zw + v_tc_main_bounds.xy);\n"
 		"  float t_light = min(1.0, dot(texture(tex_lightmap, v_tc_lightmap), v_light_scale));\n"
 		"  gl_FragColor = t_main * vec4(vec3(t_light), 1.0);\n"
 		"}\n"
@@ -133,6 +137,7 @@ void GLSL_Init(void) {
 	sprog_dlight_attribs.i_tc_main = glGetAttribLocation(sprog_dlight, "i_tc_main");
 	sprog_dlight_attribs.i_tc_lightmap = glGetAttribLocation(sprog_dlight, "i_tc_lightmap");
 	sprog_dlight_attribs.i_light_style = glGetAttribLocation(sprog_dlight, "i_light_style");
+	sprog_dlight_attribs.i_tc_main_bounds = glGetAttribLocation(sprog_dlight, "i_tc_main_bounds");
 
 	sprog_dlight_uniforms.mat_proj = glGetUniformLocation(sprog_dlight, "mat_proj");
 	sprog_dlight_uniforms.mat_view = glGetUniformLocation(sprog_dlight, "mat_view");
@@ -156,6 +161,7 @@ void GLSL_Init(void) {
 	glVertexAttribPointer(sprog_dlight_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[0]));
 	glVertexAttribPointer(sprog_dlight_attribs.i_tc_lightmap, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[1]));
 	glVertexAttribIPointer(sprog_dlight_attribs.i_light_style, 4, GL_UNSIGNED_INT, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->style));
+	glVertexAttribPointer(sprog_dlight_attribs.i_tc_main_bounds, 4, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc_main_bounds));
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindBuffer(GL_UNIFORM_BUFFER, ubo_dlight_common);
 	xtr_buffer_allocate(&base_xtr, 5, sizeof(sprog_dlight_ubo_common), XTR_BUFFER_TYPE_UNIFORM_BLOCK_INPUTS, XTR_ACCESS_HINT_DRAW_DYNAMIC);
@@ -165,6 +171,7 @@ void GLSL_Init(void) {
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_main);
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_lightmap);
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_light_style);
+	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_main_bounds);
 	glUniform1i(sprog_dlight_uniforms.tex_main, 0);
 	glUniform1i(sprog_dlight_uniforms.tex_lightmap, 1);
 
@@ -279,22 +286,27 @@ void GLSL_Init(void) {
 		"uniform mat4 mat_model;\n"
 		"in vec4 i_vertex;\n"
 		"in vec2 i_tc_main;\n"
+		"in vec4 i_tc_main_bounds;\n"
 		"out vec2 v_tc_main;\n"
+		"flat out vec4 v_tc_main_bounds;\n"
 		"void main() {\n"
 		"  gl_Position = mat_proj * mat_view * mat_model * i_vertex;\n"
 		"  v_tc_main = i_tc_main;\n"
+		"  v_tc_main_bounds = i_tc_main_bounds;\n"
 		"}\n"
 		,
 	// Fragment
 		"uniform sampler2D tex_main;\n"
 		"uniform float realtime;\n"
 		"in vec2 v_tc_main;\n"
+		"flat in vec4 v_tc_main_bounds;\n"
 		"void main() {\n"
 		"  vec2 tc = v_tc_main;\n"
 		"  tc += vec2(\n"
 		"    sin(tc.y*0.125+realtime),\n"
 		"    sin(tc.x*0.125+realtime))*2.82;\n"
 		"  tc /= 64.0;\n"
+		"  tc = mod(tc, vec2(1.0)) * v_tc_main_bounds.zw + v_tc_main_bounds.xy;\n"
 		"  vec4 t_main = texture(tex_main, tc);\n"
 		"  gl_FragColor = t_main;\n"
 		"}\n"
@@ -302,6 +314,7 @@ void GLSL_Init(void) {
 
 	sprog_water_attribs.i_vertex = glGetAttribLocation(sprog_water, "i_vertex");
 	sprog_water_attribs.i_tc_main = glGetAttribLocation(sprog_water, "i_tc_main");
+	sprog_water_attribs.i_tc_main_bounds = glGetAttribLocation(sprog_water, "i_tc_main_bounds");
 
 	sprog_water_uniforms.mat_proj = glGetUniformLocation(sprog_water, "mat_proj");
 	sprog_water_uniforms.mat_view = glGetUniformLocation(sprog_water, "mat_view");
@@ -316,9 +329,11 @@ void GLSL_Init(void) {
 	glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_water);
 	glVertexAttribPointer(sprog_water_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->v));
 	glVertexAttribPointer(sprog_water_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[0]));
+	glVertexAttribPointer(sprog_water_attribs.i_tc_main_bounds, 4, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc_main_bounds));
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glEnableVertexAttribArray(sprog_water_attribs.i_vertex);
 	glEnableVertexAttribArray(sprog_water_attribs.i_tc_main);
+	glEnableVertexAttribArray(sprog_water_attribs.i_tc_main_bounds);
 	glUniform1i(sprog_water_uniforms.tex_main, 0);
 
 	glBindVertexArray(0);

@@ -66,7 +66,7 @@ extern	float	gldepthmin, gldepthmax;
 void GL_Upload32_Partial (unsigned *data, int xoffs, int yoffs, int width, int height);
 void GL_Upload8_Partial (byte *data, int xoffs, int yoffs, int width, int height);
 void GL_Upload8 (byte *data, int width, int height, qboolean mipmap);
-const gltexture_t *GL_LoadTexture (const char *identifier, int width, int height, byte *data, qboolean mipmap);
+const gltexture_t *GL_LoadTexture (const char *identifier, int width, int height, byte *data, qboolean mipmap, texatlas_t *atlas);
 int GL_FindTexture (const char *identifier);
 
 extern qboolean is_opengl_es;
@@ -234,14 +234,9 @@ extern	const char *gl_extensions;
 void R_TranslatePlayerSkin (int playernum);
 
 // Texture atlases
-typedef struct texatlas_s {
-	unsigned int width;
-	unsigned int height;
-	unsigned int extramips;
-	GLuint gltex;
-	unsigned short *allocated; // [width]
-} texatlas_t;
+extern texatlas_t main_atlas;
 
 void Atlas_Init(texatlas_t *atlas, unsigned int width, unsigned int height, unsigned int extramips);
 void Atlas_Clear(texatlas_t *atlas);
 void Atlas_AllocBlock(texatlas_t *atlas, int w, int h, int *x, int *y);
+void Atlas_Remip(texatlas_t *atlas);

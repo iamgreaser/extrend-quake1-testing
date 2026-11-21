@@ -9,6 +9,7 @@ extern struct sprog_dlight_attribs_s {
 	GLint i_tc_main;
 	GLint i_tc_lightmap;
 	GLint i_light_style;
+	GLint i_tc_main_bounds;
 } sprog_dlight_attribs;
 extern struct sprog_dlight_uniforms_s {
 	GLint mat_proj;
@@ -84,6 +85,7 @@ extern GLenum sprog_water;
 extern struct sprog_water_attribs_s {
 	GLint i_vertex;
 	GLint i_tc_main;
+	GLint i_tc_main_bounds;
 } sprog_water_attribs;
 extern struct sprog_water_uniforms_s {
 	GLint mat_proj;

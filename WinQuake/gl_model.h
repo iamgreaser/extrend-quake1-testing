@@ -47,12 +47,23 @@ BRUSH MODELS
 ==============================================================================
 */
 
+typedef struct texatlas_s {
+	unsigned int width;
+	unsigned int height;
+	unsigned int extramips;
+	unsigned int gltex;
+	unsigned short *allocated; // [width]
+	qboolean needs_remip;
+} texatlas_t;
+
 typedef struct
 {
 	int		texnum;
 	char	identifier[64];
 	int		width, height;
+	int		x0, y0;
 	qboolean	mipmap;
+	texatlas_t	*atlas;
 } gltexture_t;
 
 //
@@ -123,6 +134,7 @@ typedef struct glpolyvert_s
 	float v[3];
 	float tc[2][2];
 	int style[4];
+	float tc_main_bounds[4];
 } glpolyvert_t;
 #define	VERTEXSTRIDE	(sizeof(glpolyvert_t))
 

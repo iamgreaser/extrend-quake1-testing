@@ -566,6 +566,7 @@ void BuildSurfaceDisplayList (msurface_t *fa, int *pnextvert, int *pnexttri)
 	float		s, t;
 	glpoly_t	*poly;
 	unsigned short	indices[3];
+	texture_t	*tex;
 
 // reconstruct the polygon
 	pedges = currentmodel->edges;
@@ -582,6 +583,7 @@ void BuildSurfaceDisplayList (msurface_t *fa, int *pnextvert, int *pnexttri)
 	poly->numverts = lnumverts;
 	poly->firstvert = *pnextvert;
 	poly->firsttri = *pnexttri;
+	tex = fa->texinfo->texture;
 
 	for (i=0 ; i<lnumverts ; i++)
 	{
@@ -598,10 +600,10 @@ void BuildSurfaceDisplayList (msurface_t *fa, int *pnextvert, int *pnexttri)
 			vec = r_pcurrentvertbase[r_pedge->v[1]].position;
 		}
 		s = DotProduct (vec, fa->texinfo->vecs[0]) + fa->texinfo->vecs[0][3];
-		s /= fa->texinfo->texture->width;
+		s /= tex->width;
 
 		t = DotProduct (vec, fa->texinfo->vecs[1]) + fa->texinfo->vecs[1][3];
-		t /= fa->texinfo->texture->height;
+		t /= tex->height;
 
 		VectorCopy (vec, poly->verts[i].v);
 		poly->verts[i].tc[0][0] = s;
@@ -629,6 +631,24 @@ void BuildSurfaceDisplayList (msurface_t *fa, int *pnextvert, int *pnexttri)
 		poly->verts[i].style[1] = fa->styles[1];
 		poly->verts[i].style[2] = fa->styles[2];
 		poly->verts[i].style[3] = fa->styles[3];
+
+		if (tex->gl_texturenum == NULL) {
+			poly->verts[i].tc_main_bounds[0] = 0.0f;
+			poly->verts[i].tc_main_bounds[1] = 0.0f;
+			poly->verts[i].tc_main_bounds[2] = 1.0f;
+			poly->verts[i].tc_main_bounds[3] = 1.0f;
+		} else {
+			Sys_Printf("%d %d %d %d\n"
+				, (tex->gl_texturenum->x0)
+				, (tex->gl_texturenum->y0)
+				, (tex->gl_texturenum->width)
+				, (tex->gl_texturenum->height)
+				);
+			poly->verts[i].tc_main_bounds[0] = ((float)(tex->gl_texturenum->x0))/(float)(tex->gl_texturenum->atlas->width);
+			poly->verts[i].tc_main_bounds[1] = ((float)(tex->gl_texturenum->y0))/(float)(tex->gl_texturenum->atlas->height);
+			poly->verts[i].tc_main_bounds[2] = ((float)(tex->gl_texturenum->width))/(float)(tex->gl_texturenum->atlas->width);
+			poly->verts[i].tc_main_bounds[3] = ((float)(tex->gl_texturenum->height))/(float)(tex->gl_texturenum->atlas->height);
+		}
 	}
 
 	//
@@ -793,6 +813,7 @@ void GL_BuildLightmaps (void)
 	glVertexAttribPointer(sprog_dlight_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[0]));
 	glVertexAttribPointer(sprog_dlight_attribs.i_tc_lightmap, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[1]));
 	glVertexAttribIPointer(sprog_dlight_attribs.i_light_style, 4, GL_UNSIGNED_INT, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->style));
+	glVertexAttribPointer(sprog_dlight_attribs.i_tc_main_bounds, 4, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc_main_bounds));
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
 

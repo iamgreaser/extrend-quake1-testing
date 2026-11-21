@@ -86,6 +86,7 @@ pub fn main(init: std.process.Init) !void {
         i_tc_main: GL.vec2,
         i_tc_lightmap: GL.vec2,
         i_light_style: GL.uvec4,
+        i_tc_main_bounds: GL.uvec4,
     };
     var sprog_dlight = try shader_program_t(glpolyvert_t).create(.{
         .common =

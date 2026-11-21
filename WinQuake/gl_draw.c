@@ -49,6 +49,8 @@ int		texels;
 gltexture_t	gltextures[MAX_GLTEXTURES];
 int			numgltextures;
 
+texatlas_t main_atlas;
+
 const gltexture_t *GL_LoadPicTexture (const char *identifier, qpic_t *pic);
 
 
@@ -243,6 +245,11 @@ void Draw_Init (void)
 
 	Cmd_AddCommand ("gl_texturemode", &Draw_TextureMode_f);
 
+	// Set up the main texture atlas
+	//Atlas_Init(&main_atlas, 1024, 1024, 3);
+	// sorry, being super lazy here and not freeing anything from the cache
+	Atlas_Init(&main_atlas, 2048, 1024, 3);
+
 	// load the console background and the charset
 	// by hand, because we need to write the version
 	// string into the background before turning
@@ -253,7 +260,7 @@ void Draw_Init (void)
 			draw_chars[i] = 255;	// proper transparent color
 
 	// now turn them into textures
-	char_texture = GL_LoadTexture ("charset", 128, 128, draw_chars, false);
+	char_texture = GL_LoadTexture ("charset", 128, 128, draw_chars, false, NULL);
 
 	start = Hunk_LowMark();
 
@@ -281,7 +288,7 @@ void Draw_Init (void)
 	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
 	gl = (glpic_t *)conback->data;
-	gl->tex = GL_LoadTexture ("conback", conback->width, conback->height, ncdata, false);
+	gl->tex = GL_LoadTexture ("conback", conback->width, conback->height, ncdata, false, NULL);
 	gl->sl = 0;
 	gl->sh = 1;
 	gl->tl = 0;
@@ -902,7 +909,7 @@ void GL_Upload8 (byte *data, int width, int height, qboolean mipmap)
 GL_LoadTexture
 ================
 */
-const gltexture_t *GL_LoadTexture (const char *identifier, int width, int height, byte *data, qboolean mipmap)
+const gltexture_t *GL_LoadTexture (const char *identifier, int width, int height, byte *data, qboolean mipmap, texatlas_t *atlas)
 {
 	int			i;
 	gltexture_t	*glt;
@@ -917,8 +924,8 @@ const gltexture_t *GL_LoadTexture (const char *identifier, int width, int height
 	{
 		if (!strcmp (identifier, glt->identifier))
 		{
-			if (width != glt->width || height != glt->height)
-				Sys_Error ("GL_LoadTexture: cache mismatch");
+			if (width != glt->width || height != glt->height || atlas != glt->atlas)
+				Sys_Error ("GL_LoadTexture: cache mismatch (%s)", identifier);
 			return &gltextures[i];
 		}
 	}
@@ -929,13 +936,29 @@ const gltexture_t *GL_LoadTexture (const char *identifier, int width, int height
 	numgltextures++;
 
 	strcpy (glt->identifier, identifier);
-	glGenTextures(1, &(glt->texnum));
-	glt->width = width;
-	glt->height = height;
-	glt->mipmap = mipmap;
 
-	glBindTexture(GL_TEXTURE_2D, glt->texnum);
-	GL_Upload8 (data, width, height, mipmap);
+	if (atlas != NULL) {
+		Atlas_AllocBlock(atlas, width, height, &(glt->x0), &(glt->y0));
+		glt->texnum = atlas->gltex;
+		glt->width = width;
+		glt->height = height;
+		glt->mipmap = mipmap;
+		glt->atlas = atlas;
+		glBindTexture(GL_TEXTURE_2D, glt->texnum);
+		GL_Upload8_Partial (data, glt->x0, glt->y0, width, height);
+
+	} else {
+		glGenTextures(1, &(glt->texnum));
+		glt->width = width;
+		glt->height = height;
+		glt->x0 = 0;
+		glt->y0 = 0;
+		glt->mipmap = mipmap;
+		glt->atlas = atlas;
+
+		glBindTexture(GL_TEXTURE_2D, glt->texnum);
+		GL_Upload8 (data, width, height, mipmap);
+	}
 
 	return glt;
 }
@@ -947,7 +970,7 @@ GL_LoadPicTexture
 */
 const gltexture_t *GL_LoadPicTexture (const char *identifier, qpic_t *pic)
 {
-	return GL_LoadTexture (identifier, pic->width, pic->height, pic->data, false);
+	return GL_LoadTexture (identifier, pic->width, pic->height, pic->data, false, NULL);
 }
 
 /****************************************/

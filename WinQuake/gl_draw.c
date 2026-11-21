@@ -247,8 +247,10 @@ void Draw_Init (void)
 
 	// Set up the main texture atlas
 	//Atlas_Init(&main_atlas, 1024, 1024, 3);
+	//xtr_texture_allocate_2d(&base_xtr, 2, XTR_TEXTURE_DATA_TYPE_RGBA8, XTR_TEXTURE_INTERPOLATION_NEAREST, 1024, 1024);
 	// sorry, being super lazy here and not freeing anything from the cache
 	Atlas_Init(&main_atlas, 2048, 1024, 3);
+	xtr_texture_allocate_2d(&base_xtr, 2, XTR_TEXTURE_DATA_TYPE_RGBA8, XTR_TEXTURE_INTERPOLATION_NEAREST, 2048, 1024);
 
 	// load the console background and the charset
 	// by hand, because we need to write the version

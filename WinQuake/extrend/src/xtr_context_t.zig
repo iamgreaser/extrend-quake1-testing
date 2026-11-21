@@ -20,7 +20,7 @@ camera_map: [1]xtr_camera_t = @splat(.{}),
 buffer_map: [5]xtr_buffer_t = @splat(.{}),
 
 // texture   1 = world lightmap
-// texture   2 = (UNUSED)
+// texture   2 = world main texture
 // texture   3 = particle image
 // texture   4 = particle ramp lookup table
 texture_map: [4]xtr_texture_t = @splat(.{}),

@@ -347,6 +347,7 @@ void Mod_LoadTextures (lump_t *l)
 	texture_t	*anims[10];
 	texture_t	*altanims[10];
 	dmiptexlump_t *m;
+	uint32_t	*tmpbuf;
 
 	if (!l->filelen)
 	{
@@ -392,6 +393,13 @@ void Mod_LoadTextures (lump_t *l)
 		{
 			texture_mode = GL_LINEAR_MIPMAP_NEAREST; //_LINEAR;
 			tx->gl_texturenum = GL_LoadTexture (mt->name, tx->width, tx->height, (byte *)(tx+1), true, &main_atlas);
+			// FIXME KLUDGE KLUDGE KLUDGE SHOULD GENERATE ONLY ONCE AND NOT SPAM MALLOC
+			tmpbuf = malloc(sizeof(tmpbuf[0])*tx->width*tx->height);
+			for (j = 0; j < tx->width*tx->height; j++) {
+				tmpbuf[j] = d_8to24table[((byte *)(tx+1))[j]];
+			}
+			xtr_texture_load_2d(&base_xtr, 2, tx->gl_texturenum->x0, tx->gl_texturenum->y0, tx->width, tx->height, 4, sizeof(tmpbuf[0])*tx->width*tx->height, tmpbuf);
+			free(tmpbuf);
 			texture_mode = GL_LINEAR;
 		}
 	}

@@ -275,8 +275,8 @@ void R_TranslatePlayerSkin (int playernum)
 	// instead of sending it through gl_upload 8
 	glBindTexture(GL_TEXTURE_2D, playertextures[playernum]);
 
-	scaled_width = gl_max_size.value < 512 ? gl_max_size.value : 512;
-	scaled_height = gl_max_size.value < 256 ? gl_max_size.value : 256;
+	scaled_width = 512;
+	scaled_height = 256;
 
 	// allow users to crunch sizes down even more if they want
 	scaled_width >>= (int)gl_playermip.value;

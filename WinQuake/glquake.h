@@ -218,7 +218,6 @@ extern	cvar_t	gl_flashblend;
 extern	cvar_t	gl_nocolors;
 extern	cvar_t	gl_doubleeyes;
 
-extern	cvar_t	gl_max_size;
 extern	cvar_t	gl_playermip;
 
 extern	float	r_world_matrix[16];

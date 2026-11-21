@@ -115,6 +115,12 @@ fn vec(comptime T: type, comptime N: u8) type {
 pub const vec2 = vec(f32, 2);
 pub const vec3 = vec(f32, 3);
 pub const vec4 = vec(f32, 4);
+pub const ivec2 = vec(i32, 2);
+pub const ivec3 = vec(i32, 3);
+pub const ivec4 = vec(i32, 4);
+pub const uvec2 = vec(u32, 2);
+pub const uvec3 = vec(u32, 3);
+pub const uvec4 = vec(u32, 4);
 
 fn mat(comptime T: type, comptime N: u8) type {
     // In this case, T *MUST* be a floating-point type.

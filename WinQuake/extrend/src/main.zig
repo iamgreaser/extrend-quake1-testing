@@ -16,6 +16,7 @@ pub fn main(init: std.process.Init) !void {
     //const arena: std.mem.Allocator = init.arena.allocator();
 
     const io = init.io;
+    const allocator = init.gpa;
 
     // Init SDL
     try sdl_host.init();
@@ -84,7 +85,7 @@ pub fn main(init: std.process.Init) !void {
         i_vertex: GL.vec3,
         i_tc_main: GL.vec2,
         i_tc_lightmap: GL.vec2,
-        i_light_style: GL.vec4,
+        i_light_style: GL.uvec4,
     };
     var sprog_dlight = try shader_program_t(glpolyvert_t).create(.{
         .common =
@@ -98,19 +99,20 @@ pub fn main(init: std.process.Init) !void {
         \\uniform highp mat4 mat_model;
         \\// uniform float realtime;
         \\// uniform float distortion_strength;
-        \\// uniform float light_style_table[256];
+        \\uniform u_common {
+        \\  highp float light_style_table[256];
+        \\};
         \\void main() {
         \\  highp vec4 v = vec4(i_vertex, 1.0);
         \\  // v.xy += vec2(
         \\  //   distortion_strength*sin(v.y*0.05+realtime)*sin(v.z*0.05+realtime),
         \\  //   distortion_strength*sin(v.x*0.05+realtime)*sin(v.z*0.05+realtime));
         \\  gl_Position = mat_proj * mat_view * mat_model * v;
-        \\  // v_light_scale = vec4(
-        \\  //   light_style_table[int(floor(i_light_style[0]))],
-        \\  //   light_style_table[int(floor(i_light_style[1]))],
-        \\  //   light_style_table[int(floor(i_light_style[2]))],
-        \\  //   light_style_table[int(floor(i_light_style[3]))]);
-        \\  v_light_scale = vec4(1.0, 0.0, 0.0, 0.0);
+        \\  v_light_scale = vec4(
+        \\    light_style_table[i_light_style[0]],
+        \\    light_style_table[i_light_style[1]],
+        \\    light_style_table[i_light_style[2]],
+        \\    light_style_table[i_light_style[3]]);
         \\  v_tc_main = i_tc_main;
         \\  v_tc_lightmap = i_tc_lightmap;
         \\}
@@ -120,11 +122,12 @@ pub fn main(init: std.process.Init) !void {
         \\uniform sampler2D tex_lightmap;
         \\void main() {
         \\  // mediump vec4 t_main = texture2D(tex_main, v_tc_main);
-        \\  // mediump float t_light = min(1.0, dot(texture2D(tex_lightmap, v_tc_lightmap), v_light_scale));
-        \\  mediump float t_light = dot(texture2D(tex_lightmap, v_tc_lightmap), vec4(0.5, 0.5, 0.5, 0.0));
+        \\  mediump float t_light = min(1.0, dot(texture2D(tex_lightmap, v_tc_lightmap), v_light_scale/2.0));
+        \\  // mediump float t_light = dot(texture2D(tex_lightmap, v_tc_lightmap), vec4(0.5, 0.5, 0.5, 0.0));
         \\  // o_color = t_main * vec4(vec3(t_light), 1.0);
         \\  // o_color = min(vec4(v_tc_lightmap, 0.5, 1.0) + vec4(vec3(t_light), 1.0), vec4(1.0));
         \\  o_color = min(vec4(vec3(t_light), 1.0), vec4(1.0));
+        \\  // o_color = vec4(v_light_scale.xyz/2.0, 1.0);
         \\}
         ,
     });
@@ -148,6 +151,7 @@ pub fn main(init: std.process.Init) !void {
 
     // Build context
     var context = xtr_context_t{};
+    defer context.deallocate_and_reset(allocator);
 
     // Start!
     log.info("Ready!", .{});
@@ -165,7 +169,7 @@ pub fn main(init: std.process.Init) !void {
         _ = &mat_model;
 
         // Update scene
-        try context.process_frame_input(proto_reader);
+        try context.process_frame_input(allocator, proto_reader);
 
         const realtime: f32 = @floatCast(context.realtime_base + @as(f64, @floatFromInt(context.frame_ref_now_usec -% context.realtime_ref_usec)) * context.realtime_delta1 / 1_000_000.0);
         log.debug("realtime {d:9.4}", .{realtime});
@@ -202,12 +206,13 @@ pub fn main(init: std.process.Init) !void {
             GL.DrawArrays(.TRIANGLES, 0, points_to_render);
         }
 
-        if (context.buffer_map[2 - 1].gl_object != 0 and context.buffer_map[3 - 1].gl_object != 0) {
+        if (context.buffer_map[2 - 1].gl_object != 0 and context.buffer_map[3 - 1].gl_object != 0 and context.buffer_map[5 - 1].gl_object != 0) {
             // Face windings are reversed from usual in Quake
             GL.FrontFace(.CW);
             defer GL.FrontFace(.CCW);
             const buf = &context.buffer_map[2 - 1];
             const ibuf = &context.buffer_map[3 - 1];
+            const u_common = &context.buffer_map[5 - 1];
             sprog_dlight.begin(buf.gl_object);
             defer sprog_dlight.end();
             GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_dlight.program), "mat_proj"), 1, .FALSE, &cam.mat_proj);
@@ -215,6 +220,8 @@ pub fn main(init: std.process.Init) !void {
             GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_dlight.program), "mat_model"), 1, .FALSE, &GL.mat4.identity());
             //GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_dlight.program), "tex_main"), 0);
             GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_dlight.program), "tex_lightmap"), 1);
+            GL.BindBufferBase(.UNIFORM_BUFFER, GL.GetUniformBlockIndex(@intCast(sprog_dlight.program), "u_common"), u_common.gl_object);
+            defer GL.BindBufferBase(.UNIFORM_BUFFER, GL.GetUniformBlockIndex(@intCast(sprog_dlight.program), "u_common"), 0);
             GL.ActiveTexture(C.GL_TEXTURE0 + 0);
             GL.BindTexture(.TEXTURE_2D_ARRAY, 0);
             GL.ActiveTexture(C.GL_TEXTURE0 + 1);
@@ -296,9 +303,17 @@ pub fn shader_program_t(comptime T_va: type) type {
                 ) |fi_name, fi_type| {
                     const gl_type_str = switch (fi_type) {
                         f32 => "float",
+                        i32 => "int",
+                        u32 => "uint",
                         GL.vec2 => "vec2",
                         GL.vec3 => "vec3",
                         GL.vec4 => "vec4",
+                        GL.ivec2 => "ivec2",
+                        GL.ivec3 => "ivec3",
+                        GL.ivec4 => "ivec4",
+                        GL.uvec2 => "uvec2",
+                        GL.uvec3 => "uvec3",
+                        GL.uvec4 => "uvec4",
                         else => |ct_type| @compileError("unhandled output type " ++ @typeName(ct_type)),
                     };
                     header_v_build = header_v_build ++ "in highp " ++ gl_type_str ++ " " ++ fi_name ++ ";\n";
@@ -307,12 +322,12 @@ pub fn shader_program_t(comptime T_va: type) type {
                 break :result .{ header_v_build, header_f_build };
             };
             GL.ShaderSource(shader_v, 3, &[_][*:0]const u8{
-                ("#version 300 es\n#define varying out\n" ++ header_v ++ "#line 1\n"),
+                ("#version 300 es\n#define varying out\nlayout(std140) uniform;\n" ++ header_v ++ "#line 1\n"),
                 options.common,
                 options.vertex,
             }, null);
             GL.ShaderSource(shader_f, 3, &[_][*:0]const u8{
-                ("#version 300 es\n#define varying in\nout mediump vec4 o_color;\n" ++ header_f ++ "#line 1\n"),
+                ("#version 300 es\n#define varying in\nout mediump vec4 o_color;\nlayout(std140) uniform;\n" ++ header_f ++ "#line 1\n"),
                 options.common,
                 options.fragment,
             }, null);
@@ -395,19 +410,35 @@ pub fn shader_program_t(comptime T_va: type) type {
                             GL.vec2 => .{ 2, f32 },
                             GL.vec3 => .{ 3, f32 },
                             GL.vec4 => .{ 4, f32 },
+                            GL.ivec2 => .{ 2, i32 },
+                            GL.ivec3 => .{ 3, i32 },
+                            GL.ivec4 => .{ 4, i32 },
+                            GL.uvec2 => .{ 2, u32 },
+                            GL.uvec3 => .{ 3, u32 },
+                            GL.uvec4 => .{ 4, u32 },
                             else => .{ 1, fi_type },
                         },
                     };
                     const loc = GL.GetAttribLocation(@intCast(self.program), fi_name);
                     if (loc >= 0) {
-                        GL.VertexAttribPointer(
-                            @intCast(loc),
-                            T_len,
-                            .from_zig_type(T_base),
-                            .FALSE,
-                            @sizeOf(T_va),
-                            helpers.named_field_offset_ptr(T_va, fi_name),
-                        );
+                        if (T_base == f32) {
+                            GL.VertexAttribPointer(
+                                @intCast(loc),
+                                T_len,
+                                .from_zig_type(T_base),
+                                .FALSE,
+                                @sizeOf(T_va),
+                                helpers.named_field_offset_ptr(T_va, fi_name),
+                            );
+                        } else {
+                            GL.VertexAttribIPointer(
+                                @intCast(loc),
+                                T_len,
+                                .from_zig_type(T_base),
+                                @sizeOf(T_va),
+                                helpers.named_field_offset_ptr(T_va, fi_name),
+                            );
+                        }
                         GL.EnableVertexAttribArray(@intCast(loc));
                     }
                 }

@@ -994,7 +994,11 @@ void R_SetupGL (void)
 	glUniformMatrix4fv(sprog_dlight_uniforms.mat_proj, 1, GL_FALSE, r_proj_3d_matrix);
 	glUniformMatrix4fv(sprog_dlight_uniforms.mat_view, 1, GL_FALSE, r_world_matrix);
 	glUniform1f(sprog_dlight_uniforms.realtime, realtime);
-	glUniform1fv(sprog_dlight_uniforms.light_style_table, sizeof(d_lightstylevalue_f)/sizeof(d_lightstylevalue_f[0]), d_lightstylevalue_f);
+	Q_memcpy(sprog_dlight_ubo_common.light_style_table, d_lightstylevalue_f, sizeof(sprog_dlight_ubo_common.light_style_table));
+	glBindBuffer(GL_UNIFORM_BUFFER, ubo_dlight_common);
+	glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(sprog_dlight_ubo_common), &sprog_dlight_ubo_common);
+	glBindBuffer(GL_UNIFORM_BUFFER, 0);
+	xtr_buffer_load(&base_xtr, 5, 0, sizeof(sprog_dlight_ubo_common), &sprog_dlight_ubo_common);
 	GLSL_DefaultShader();
 
 	GLSL_UseShader(sprog_water);

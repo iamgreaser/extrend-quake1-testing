@@ -60,6 +60,7 @@ typedef enum xtr_buffer_type_e xtr_buffer_type_t;
 enum xtr_buffer_type_e {
 	XTR_BUFFER_TYPE_VERTEX_ATTRIBUTES = 0x01,
 	XTR_BUFFER_TYPE_VERTEX_INDICES = 0x02,
+	XTR_BUFFER_TYPE_UNIFORM_BLOCK_INPUTS = 0x03,
 };
 typedef enum xtr_access_hint_e xtr_access_hint_t;
 enum xtr_access_hint_e {

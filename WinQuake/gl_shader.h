@@ -18,11 +18,27 @@ extern struct sprog_dlight_uniforms_s {
 	GLint distortion_strength;
 	GLint tex_main;
 	GLint tex_lightmap;
-	GLint light_style_table;
 } sprog_dlight_uniforms;
+extern struct sprog_dlight_uniform_bindings_s {
+	GLint u_model;
+	GLint u_common;
+} sprog_dlight_uniform_bindings;
 extern GLuint vao_dlight;
 extern GLuint vbo_dlight;
 extern GLuint vbo_dlight_indices;
+extern GLuint ubo_dlight_model;
+extern struct sprog_dlight_ubo_model_s {
+	// these two are currently a hint to extrend prototype behaviour
+	GLuint geom_offs;
+	GLuint geom_len;
+	GLuint _pad008[2];
+	GLfloat mat_model[4*4];
+} *sprog_dlight_ubo_model_list;
+extern size_t sprog_dlight_ubo_model_count;
+extern GLuint ubo_dlight_common;
+extern struct sprog_dlight_ubo_common_s {
+	GLfloat light_style_table[256];
+} sprog_dlight_ubo_common;
 
 extern GLenum sprog_aliasmodel;
 extern struct sprog_aliasmodel_attribs_s {

@@ -8,8 +8,21 @@ const GL = @import("GL.zig");
 const xtr_context_t = @This();
 
 // TODO: Dynamically-sized arrays
+
+// camera   1 = main
 camera_map: [1]xtr_camera_t = @splat(.{}),
-buffer_map: [3]xtr_buffer_t = @splat(.{}),
+
+// buffer   1 = particle data
+// buffer   2 = world triangles
+// buffer   3 = world indices
+// buffer   4 = separate world geometry + uniform blocks
+// buffer   5 = common world uniform block
+buffer_map: [5]xtr_buffer_t = @splat(.{}),
+
+// texture   1 = world lightmap
+// texture   2 = (UNUSED)
+// texture   3 = particle image
+// texture   4 = particle ramp lookup table
 texture_map: [4]xtr_texture_t = @splat(.{}),
 
 proto_reader_alive: bool = true,
@@ -41,6 +54,7 @@ pub const msgtype_t = enum(u16) {
 pub const buffer_type_t = enum(u8) {
     vertex_attributes = 0x01,
     vertex_indices = 0x02,
+    uniform_block_inputs = 0x03,
     _,
 };
 pub const access_hint_t = enum(u8) {
@@ -61,6 +75,7 @@ pub const xtr_buffer_t = struct {
     gl_buffer_type: GL.buffer_type_t = .ARRAY_BUFFER,
     gl_access_hint: GL.buffer_usage_t = .DYNAMIC_DRAW,
     size: u32 = 0,
+    data: ?[]u8 = null,
 };
 
 pub const xtr_texture_t = struct {
@@ -145,7 +160,25 @@ pub const texture_interpolation_t = enum(u8) {
     _,
 };
 
-pub fn process_frame_input(context: *xtr_context_t, proto_reader: *std.Io.Reader) !void {
+pub fn deallocate_and_reset(context: *xtr_context_t, allocator: std.mem.Allocator) void {
+    for (&context.camera_map) |*camera| {
+        camera.* = .{};
+    }
+
+    for (&context.buffer_map) |*buffer| {
+        if (buffer.data) |data| {
+            buffer.data = null;
+            allocator.free(data);
+        }
+        buffer.* = .{};
+    }
+
+    for (&context.texture_map) |*texture| {
+        texture.* = .{};
+    }
+}
+
+pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator, proto_reader: *std.Io.Reader) !void {
     each_msg: while (context.proto_reader_alive) {
         const msglen = proto_reader.takeInt(u32, .little) catch |e| switch (e) {
             error.EndOfStream => {
@@ -247,6 +280,7 @@ pub fn process_frame_input(context: *xtr_context_t, proto_reader: *std.Io.Reader
                         buffer.gl_buffer_type = switch (buffer_type) {
                             .vertex_attributes => .ARRAY_BUFFER,
                             .vertex_indices => .ELEMENT_ARRAY_BUFFER,
+                            .uniform_block_inputs => .UNIFORM_BUFFER,
                             else => |v| {
                                 log.err("unhandled buffer type {X:0>2} ({})", .{ @backingInt(v), v });
                                 return error.ProtocolViolation;
@@ -262,6 +296,11 @@ pub fn process_frame_input(context: *xtr_context_t, proto_reader: *std.Io.Reader
                             },
                         };
                         buffer.size = size;
+                        buffer.data = try allocator.alloc(u8, buffer.size);
+                        errdefer ({
+                            buffer.data.free();
+                            buffer.data = null;
+                        });
                         GL.BindBuffer(buffer.gl_buffer_type, buffer.gl_object);
                         GL.BufferData(buffer.gl_buffer_type, size, null, buffer.gl_access_hint);
                         GL.BindBuffer(buffer.gl_buffer_type, 0);
@@ -288,6 +327,7 @@ pub fn process_frame_input(context: *xtr_context_t, proto_reader: *std.Io.Reader
                         //log.debug("loading chunk {d} offs {d} size {d}", .{ buffer_idx, offset, size });
                         GL.BindBuffer(buffer.gl_buffer_type, buffer.gl_object);
                         GL.BufferSubData(buffer.gl_buffer_type, offset, size, reader.buffered().ptr);
+                        @memcpy(buffer.data.?[offset..][0..size], reader.buffered()[0..size]);
                         GL.BindBuffer(buffer.gl_buffer_type, 0);
                     }
                 },

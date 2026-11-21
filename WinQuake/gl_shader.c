@@ -7,9 +7,15 @@ GLuint GLSL_CreateShaderProgram(const char *name, const char *v_code, const char
 GLenum sprog_dlight;
 struct sprog_dlight_attribs_s sprog_dlight_attribs;
 struct sprog_dlight_uniforms_s sprog_dlight_uniforms;
+struct sprog_dlight_uniform_bindings_s sprog_dlight_uniform_bindings;
 GLuint vao_dlight = 0;
 GLuint vbo_dlight = 0;
 GLuint vbo_dlight_indices = 0;
+GLuint ubo_dlight_model = 0;
+struct sprog_dlight_ubo_model_s *sprog_dlight_ubo_model_list = NULL;
+size_t sprog_dlight_ubo_model_count = 0;
+GLuint ubo_dlight_common = 0;
+struct sprog_dlight_ubo_common_s sprog_dlight_ubo_common;
 
 GLenum sprog_aliasmodel;
 struct sprog_aliasmodel_attribs_s sprog_aliasmodel_attribs;
@@ -81,13 +87,17 @@ void GLSL_Init(void) {
 		"uniform mat4 mat_proj;\n"
 		"uniform mat4 mat_view;\n"
 		"uniform mat4 mat_model;\n"
+		"// uniform u_model {\n"
+		"// };\n"
 		"uniform float realtime;\n"
 		"uniform float distortion_strength;\n"
-		"uniform float light_style_table[256];\n"
+		"uniform u_common {\n"
+		"  float light_style_table[256];\n"
+		"};\n"
 		"in vec4 i_vertex;\n"
 		"in vec2 i_tc_main;\n"
 		"in vec2 i_tc_lightmap;\n"
-		"in vec4 i_light_style;\n"
+		"in uvec4 i_light_style;\n"
 		"out vec2 v_tc_main;\n"
 		"out vec2 v_tc_lightmap;\n"
 		"out vec4 v_light_scale;\n"
@@ -98,10 +108,10 @@ void GLSL_Init(void) {
 		"    distortion_strength*sin(v.x*0.05+realtime)*sin(v.z*0.05+realtime));\n"
 		"  gl_Position = mat_proj * mat_view * mat_model * v;\n"
 		"  v_light_scale = vec4(\n"
-		"    light_style_table[int(floor(i_light_style[0]))],\n"
-		"    light_style_table[int(floor(i_light_style[1]))],\n"
-		"    light_style_table[int(floor(i_light_style[2]))],\n"
-		"    light_style_table[int(floor(i_light_style[3]))]);\n"
+		"    light_style_table[i_light_style[0]],\n"
+		"    light_style_table[i_light_style[1]],\n"
+		"    light_style_table[i_light_style[2]],\n"
+		"    light_style_table[i_light_style[3]]);\n"
 		"  v_tc_main = i_tc_main;\n"
 		"  v_tc_lightmap = i_tc_lightmap;\n"
 		"}\n"
@@ -131,18 +141,26 @@ void GLSL_Init(void) {
 	sprog_dlight_uniforms.distortion_strength = glGetUniformLocation(sprog_dlight, "distortion_strength");
 	sprog_dlight_uniforms.tex_main = glGetUniformLocation(sprog_dlight, "tex_main");
 	sprog_dlight_uniforms.tex_lightmap = glGetUniformLocation(sprog_dlight, "tex_lightmap");
-	sprog_dlight_uniforms.light_style_table = glGetUniformLocation(sprog_dlight, "light_style_table");
+
+	sprog_dlight_uniform_bindings.u_common = glGetUniformBlockIndex(sprog_dlight, "u_common");
+	sprog_dlight_uniform_bindings.u_model = glGetUniformBlockIndex(sprog_dlight, "u_model");
 
 	GLSL_UseShader(sprog_dlight);
 	glGenVertexArrays(1, &vao_dlight);
 	glGenBuffers(1, &vbo_dlight);
+	glGenBuffers(1, &ubo_dlight_model);
+	glGenBuffers(1, &ubo_dlight_common);
 	glBindVertexArray(vao_dlight);
 	glBindBuffer(GL_ARRAY_BUFFER, vbo_dlight);
 	glVertexAttribPointer(sprog_dlight_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->v));
 	glVertexAttribPointer(sprog_dlight_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[0]));
 	glVertexAttribPointer(sprog_dlight_attribs.i_tc_lightmap, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[1]));
-	glVertexAttribPointer(sprog_dlight_attribs.i_light_style, 4, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->style));
+	glVertexAttribIPointer(sprog_dlight_attribs.i_light_style, 4, GL_UNSIGNED_INT, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->style));
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBindBuffer(GL_UNIFORM_BUFFER, ubo_dlight_common);
+	xtr_buffer_allocate(&base_xtr, 5, sizeof(sprog_dlight_ubo_common), XTR_BUFFER_TYPE_UNIFORM_BLOCK_INPUTS, XTR_ACCESS_HINT_DRAW_DYNAMIC);
+	glBufferData(GL_UNIFORM_BUFFER, sizeof(sprog_dlight_ubo_common), NULL, GL_DYNAMIC_DRAW);
+	glBindBuffer(GL_UNIFORM_BUFFER, 0);
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_vertex);
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_main);
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_lightmap);
@@ -673,6 +691,7 @@ GLuint GLSL_CreateShaderProgram(const char *name, const char *v_code, const char
 	);
 	f_code_ptrs[0] = (is_opengl_es ?
 		"#version 300 es\n"
+		"layout(std140) uniform;\n"
 		"#define gl_FragColor o_color\n"
 		"out mediump vec4 o_color;\n"
 		"precision mediump float;\n"

@@ -360,6 +360,7 @@ e->angles[0] = -e->angles[0];	// stupid quake bug
 	glUniformMatrix4fv(sprog_dlight_uniforms.mat_proj, 1, GL_FALSE, r_proj_3d_matrix);
 	glUniformMatrix4fv(sprog_dlight_uniforms.mat_view, 1, GL_FALSE, r_world_matrix);
 	glUniformMatrix4fv(sprog_dlight_uniforms.mat_model, 1, GL_FALSE, mat_model);
+	glBindBufferBase(GL_UNIFORM_BUFFER, sprog_dlight_uniform_bindings.u_common, ubo_dlight_common);
 	GLSL_DefaultShader();
 
 	//
@@ -379,6 +380,8 @@ e->angles[0] = -e->angles[0];	// stupid quake bug
 			R_DrawSequentialPoly (psurf);
 		}
 	}
+
+	glBindBufferBase(GL_UNIFORM_BUFFER, sprog_dlight_uniform_bindings.u_common, 0);
 }
 
 /*
@@ -536,9 +539,11 @@ void R_DrawWorld (void)
 	glUniformMatrix4fv(sprog_dlight_uniforms.mat_model, 1, GL_FALSE, mat_model);
 	GLSL_DefaultShader();
 
+	glBindBufferBase(GL_UNIFORM_BUFFER, sprog_dlight_uniform_bindings.u_common, ubo_dlight_common);
 	R_RecursiveWorldNode (cl.worldmodel->nodes);
 
 	DrawTextureChains ();
+	glBindBufferBase(GL_UNIFORM_BUFFER, sprog_dlight_uniform_bindings.u_common, 0);
 }
 
 

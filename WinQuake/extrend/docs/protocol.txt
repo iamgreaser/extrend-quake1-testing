@@ -190,6 +190,7 @@ buffer_type must be one of the following hexadecimal numbers:
 
 - 01: Vertex attributes
 - 02: Vertex indices
+- 03: Uniform block inputs (std140 layout)
 
 access_hint must be one of the following hexadecimal numbers:
 

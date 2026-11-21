@@ -757,6 +757,8 @@ void GL_BuildLightmaps (void)
 		{
 			if ( m->surfaces[i].flags & SURF_DRAWTURB )
 				continue;
+			if ( !Q_strcmp(m->surfaces[i].texinfo->texture->name, "trigger") )
+				continue;
 			vertex_count += m->surfaces[i].numedges;
 			tri_count += m->surfaces[i].numedges - 2;
 			if (m->surfaces[i].numedges > max_surf_vertex_count) {
@@ -790,7 +792,7 @@ void GL_BuildLightmaps (void)
 	glVertexAttribPointer(sprog_dlight_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->v));
 	glVertexAttribPointer(sprog_dlight_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[0]));
 	glVertexAttribPointer(sprog_dlight_attribs.i_tc_lightmap, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[1]));
-	glVertexAttribPointer(sprog_dlight_attribs.i_light_style, 4, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->style));
+	glVertexAttribIPointer(sprog_dlight_attribs.i_light_style, 4, GL_UNSIGNED_INT, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->style));
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
 

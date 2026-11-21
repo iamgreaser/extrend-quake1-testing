@@ -37,7 +37,7 @@ extern struct sprog_dlight_ubo_model_s {
 extern size_t sprog_dlight_ubo_model_count;
 extern GLuint ubo_dlight_common;
 extern struct sprog_dlight_ubo_common_s {
-	GLfloat light_style_table[256];
+	GLfloat light_style_table[256][4];
 } sprog_dlight_ubo_common;
 
 extern GLenum sprog_aliasmodel;

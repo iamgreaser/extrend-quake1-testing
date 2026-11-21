@@ -994,7 +994,10 @@ void R_SetupGL (void)
 	glUniformMatrix4fv(sprog_dlight_uniforms.mat_proj, 1, GL_FALSE, r_proj_3d_matrix);
 	glUniformMatrix4fv(sprog_dlight_uniforms.mat_view, 1, GL_FALSE, r_world_matrix);
 	glUniform1f(sprog_dlight_uniforms.realtime, realtime);
-	Q_memcpy(sprog_dlight_ubo_common.light_style_table, d_lightstylevalue_f, sizeof(sprog_dlight_ubo_common.light_style_table));
+	// std140 demands vec4 alignment for arrays
+	for (i = 0; i < sizeof(sprog_dlight_ubo_common.light_style_table)/sizeof(sprog_dlight_ubo_common.light_style_table[0]); i++) {
+		sprog_dlight_ubo_common.light_style_table[i][0] = d_lightstylevalue_f[i];
+	}
 	glBindBuffer(GL_UNIFORM_BUFFER, ubo_dlight_common);
 	glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(sprog_dlight_ubo_common), &sprog_dlight_ubo_common);
 	glBindBuffer(GL_UNIFORM_BUFFER, 0);

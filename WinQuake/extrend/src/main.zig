@@ -122,7 +122,7 @@ pub fn main(init: std.process.Init) !void {
         \\uniform sampler2D tex_lightmap;
         \\void main() {
         \\  // mediump vec4 t_main = texture2D(tex_main, v_tc_main);
-        \\  mediump float t_light = min(1.0, dot(texture2D(tex_lightmap, v_tc_lightmap), v_light_scale/2.0));
+        \\  mediump float t_light = min(1.0, dot(texture2D(tex_lightmap, v_tc_lightmap), v_light_scale));
         \\  // mediump float t_light = dot(texture2D(tex_lightmap, v_tc_lightmap), vec4(0.5, 0.5, 0.5, 0.0));
         \\  // o_color = t_main * vec4(vec3(t_light), 1.0);
         \\  // o_color = min(vec4(v_tc_lightmap, 0.5, 1.0) + vec4(vec3(t_light), 1.0), vec4(1.0));

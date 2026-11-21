@@ -680,6 +680,7 @@ GLuint GLSL_CreateShaderProgram(const char *name, const char *v_code, const char
 
 	v_code_ptrs[0] = (is_opengl_es ?
 		"#version 300 es\n"
+		"layout(std140) uniform;\n"
 		"precision highp float;\n"
 		"#line 1\n"
 	:

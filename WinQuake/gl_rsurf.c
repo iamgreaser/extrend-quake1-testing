@@ -276,6 +276,31 @@ void DrawTextureChains (void)
 	}
 }
 
+static void DrawBrushModel_Inner (float *mat_model, model_t *clmodel)
+{
+	int i;
+	msurface_t	*psurf;
+
+	psurf = &clmodel->surfaces[clmodel->firstmodelsurface];
+
+	GLSL_UseShader(sprog_dlight);
+	glUniformMatrix4fv(sprog_dlight_uniforms.mat_proj, 1, GL_FALSE, r_proj_3d_matrix);
+	glUniformMatrix4fv(sprog_dlight_uniforms.mat_view, 1, GL_FALSE, r_world_matrix);
+	glUniformMatrix4fv(sprog_dlight_uniforms.mat_model, 1, GL_FALSE, mat_model);
+	glBindBufferBase(GL_UNIFORM_BUFFER, sprog_dlight_uniform_bindings.u_common, ubo_dlight_common);
+	GLSL_DefaultShader();
+
+	//
+	// draw texture
+	//
+	for (i=0 ; i<clmodel->nummodelsurfaces ; i++, psurf++)
+	{
+		R_DrawSequentialPoly (psurf);
+	}
+
+	glBindBufferBase(GL_UNIFORM_BUFFER, sprog_dlight_uniform_bindings.u_common, 0);
+}
+
 /*
 =================
 R_DrawBrushModel
@@ -356,32 +381,7 @@ e->angles[0] = -e->angles[0];	// stupid quake bug
 e->angles[0] = -e->angles[0];	// stupid quake bug
 	//glGetFloatv(GL_MODELVIEW_MATRIX, r_world_matrix);
 
-	GLSL_UseShader(sprog_dlight);
-	glUniformMatrix4fv(sprog_dlight_uniforms.mat_proj, 1, GL_FALSE, r_proj_3d_matrix);
-	glUniformMatrix4fv(sprog_dlight_uniforms.mat_view, 1, GL_FALSE, r_world_matrix);
-	glUniformMatrix4fv(sprog_dlight_uniforms.mat_model, 1, GL_FALSE, mat_model);
-	glBindBufferBase(GL_UNIFORM_BUFFER, sprog_dlight_uniform_bindings.u_common, ubo_dlight_common);
-	GLSL_DefaultShader();
-
-	//
-	// draw texture
-	//
-	for (i=0 ; i<clmodel->nummodelsurfaces ; i++, psurf++)
-	{
-	// find which side of the node we are on
-		pplane = psurf->plane;
-
-		dot = DotProduct (modelorg, pplane->normal) - pplane->dist;
-
-	// draw the polygon
-		if (((psurf->flags & SURF_PLANEBACK) && (dot < -BACKFACE_EPSILON)) ||
-			(!(psurf->flags & SURF_PLANEBACK) && (dot > BACKFACE_EPSILON)))
-		{
-			R_DrawSequentialPoly (psurf);
-		}
-	}
-
-	glBindBufferBase(GL_UNIFORM_BUFFER, sprog_dlight_uniform_bindings.u_common, 0);
+	DrawBrushModel_Inner(mat_model, clmodel);
 }
 
 /*
@@ -399,39 +399,16 @@ R_RecursiveWorldNode
 */
 void R_RecursiveWorldNode (mnode_t *node)
 {
-	int			i, c, side, *pindex;
+	int			c, side;
 	vec3_t		acceptpt, rejectpt;
-	mplane_t	*plane;
-	msurface_t	*surf, **mark;
+	msurface_t	*surf;
 	mleaf_t		*pleaf;
-	double		d, dot;
-	vec3_t		mins, maxs;
+	double		dot;
 
-	if (node->contents == CONTENTS_SOLID)
-		return;		// solid
-
-	if (node->visframe != r_visframecount)
-		return;
-	if (R_CullBox (node->minmaxs, node->minmaxs+3))
-		return;
-	
 // if a leaf node, draw stuff
 	if (node->contents < 0)
 	{
 		pleaf = (mleaf_t *)node;
-
-		mark = pleaf->firstmarksurface;
-		c = pleaf->nummarksurfaces;
-
-		if (c)
-		{
-			do
-			{
-				(*mark)->visframe = r_framecount;
-				mark++;
-			} while (--c);
-		}
-
 	// deal with model fragments in this leaf
 		if (pleaf->efrags)
 			R_StoreEfrags (&pleaf->efrags);
@@ -439,34 +416,9 @@ void R_RecursiveWorldNode (mnode_t *node)
 		return;
 	}
 
-// node is just a decision point, so go down the apropriate sides
-
-// find which side of the node we are on
-	plane = node->plane;
-
-	switch (plane->type)
-	{
-	case PLANE_X:
-		dot = modelorg[0] - plane->dist;
-		break;
-	case PLANE_Y:
-		dot = modelorg[1] - plane->dist;
-		break;
-	case PLANE_Z:
-		dot = modelorg[2] - plane->dist;
-		break;
-	default:
-		dot = DotProduct (modelorg, plane->normal) - plane->dist;
-		break;
-	}
-
-	if (dot >= 0)
-		side = 0;
-	else
-		side = 1;
-
-// recurse down the children, front side first
-	R_RecursiveWorldNode (node->children[side]);
+// recurse down the children
+	R_RecursiveWorldNode (node->children[0]);
+	R_RecursiveWorldNode (node->children[1]);
 
 // draw stuff
 	c = node->numsurfaces;
@@ -475,37 +427,27 @@ void R_RecursiveWorldNode (mnode_t *node)
 	{
 		surf = cl.worldmodel->surfaces + node->firstsurface;
 
-		if (dot < 0 -BACKFACE_EPSILON)
-			side = SURF_PLANEBACK;
-		else if (dot > BACKFACE_EPSILON)
-			side = 0;
+		for ( ; c ; c--, surf++)
 		{
-			for ( ; c ; c--, surf++)
-			{
-				if (surf->visframe != r_framecount)
-					continue;
+			// don't backface underwater surfaces, because they warp
+			// TODO: ... not sure how to fix this --GM
+			//if ( !(surf->flags & SURF_UNDERWATER) && ( (dot < 0) ^ !!(surf->flags & SURF_PLANEBACK)) )
+			//	continue;		// wrong side
 
-				// don't backface underwater surfaces, because they warp
-				if ( !(surf->flags & SURF_UNDERWATER) && ( (dot < 0) ^ !!(surf->flags & SURF_PLANEBACK)) )
-					continue;		// wrong side
-
-				// if sorting by texture, just store it out
-				if (surf->flags & SURF_DRAWSKY) {
-					surf->texturechain = skychain;
-					skychain = surf;
-				} else if (surf->flags & SURF_DRAWTURB) {
-					surf->texturechain = waterchain;
-					waterchain = surf;
-				} else
-					R_DrawSequentialPoly (surf);
-
-			}
+			// if sorting by texture, just store it out
+			if (surf->flags & SURF_DRAWSKY) {
+				surf->texturechain = skychain;
+				skychain = surf;
+			} else if (surf->flags & SURF_DRAWTURB) {
+				surf->texturechain = waterchain;
+				waterchain = surf;
+			} else
+				R_DrawSequentialPoly (surf);
 		}
 
 	}
 
 // recurse down the back side
-	R_RecursiveWorldNode (node->children[!side]);
 }
 
 

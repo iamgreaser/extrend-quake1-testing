@@ -293,9 +293,9 @@ static void DrawBrushModel_Inner (const float *mat_model, model_t *clmodel)
 
 	psurf = &clmodel->surfaces[clmodel->firstmodelsurface];
 
+	if (clmodel->gl_numtris == 0) { return; }
+
 	GLSL_UseShader(sprog_dlight);
-	glUniformMatrix4fv(sprog_dlight_uniforms.mat_proj, 1, GL_FALSE, r_proj_3d_matrix);
-	glUniformMatrix4fv(sprog_dlight_uniforms.mat_view, 1, GL_FALSE, r_world_matrix);
 	glUniformMatrix4fv(sprog_dlight_uniforms.mat_model, 1, GL_FALSE, mat_model);
 	glBindBufferBase(GL_UNIFORM_BUFFER, sprog_dlight_uniform_bindings.u_common, ubo_dlight_common);
 	GLSL_DefaultShader();
@@ -322,12 +322,8 @@ static void DrawBrushModel_Inner (const float *mat_model, model_t *clmodel)
 	//glUniform1f(sprog_dlight_uniforms.distortion_strength, s->flags & SURF_UNDERWATER ? 8.0f : 0.0f);
 
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, vbo_dlight_indices);
-
-	for (i=0 ; i<clmodel->nummodelsurfaces ; i++, psurf++) {
-		//R_DrawSequentialPoly (psurf);
-		glDrawElements(GL_TRIANGLES, psurf->polys->numtris*3, GL_UNSIGNED_SHORT, &(((unsigned short *)0)[psurf->polys->firsttri*3]));
-	}
-
+	//for (i=0 ; i<clmodel->nummodelsurfaces ; i++, psurf++) { R_DrawSequentialPoly (psurf); }
+	glDrawElements(GL_TRIANGLES, clmodel->gl_numtris*3, GL_UNSIGNED_SHORT, &(((unsigned short *)0)[clmodel->gl_firsttri*3]));
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 
 	GLSL_DefaultShader();
@@ -514,7 +510,6 @@ void R_DrawWorld (void)
 	GLSL_UseShader(sprog_dlight);
 	glUniformMatrix4fv(sprog_dlight_uniforms.mat_proj, 1, GL_FALSE, r_proj_3d_matrix);
 	glUniformMatrix4fv(sprog_dlight_uniforms.mat_view, 1, GL_FALSE, r_world_matrix);
-	glUniformMatrix4fv(sprog_dlight_uniforms.mat_model, 1, GL_FALSE, mat_model);
 	GLSL_DefaultShader();
 
 	glBindBufferBase(GL_UNIFORM_BUFFER, sprog_dlight_uniform_bindings.u_common, ubo_dlight_common);
@@ -796,16 +791,16 @@ void GL_BuildLightmaps (void)
 		m = cl.model_precache[j];
 		if (!m)
 			break;
-		if (m->name[0] == '*')
-			continue;
+		//if (m->name[0] == '*')
+		//	continue;
 		r_pcurrentvertbase = m->vertexes;
 		currentmodel = m;
-		for (i=0 ; i<m->numsurfaces ; i++)
+		for (i=0 ; i<m->nummodelsurfaces ; i++)
 		{
-			GL_CreateSurfaceLightmap (m->surfaces + i);
+			GL_CreateSurfaceLightmap (&m->surfaces[m->firstmodelsurface + i]);
 		}
 
-		for (i=0 ; i<m->numsurfaces ; i++)
+		for (i=m->firstmodelsurface ; i<m->firstmodelsurface + m->nummodelsurfaces ; i++)
 		{
 			if ( m->surfaces[i].flags & SURF_DRAWTURB )
 				continue;
@@ -855,19 +850,22 @@ void GL_BuildLightmaps (void)
 		m = cl.model_precache[j];
 		if (!m)
 			break;
-		if (m->name[0] == '*')
-			continue;
+		//if (m->name[0] == '*')
+		//	continue;
 		r_pcurrentvertbase = m->vertexes;
 		currentmodel = m;
-		for (i=0 ; i<m->numsurfaces ; i++)
+		m->gl_firsttri = nexttri;
+		for (i=m->firstmodelsurface ; i<m->firstmodelsurface + m->nummodelsurfaces ; i++)
 		{
 			if ( m->surfaces[i].flags & SURF_DRAWTURB )
 				continue;
 			if ( !Q_strcmp(m->surfaces[i].texinfo->texture->name, "trigger") )
 				continue;
 			// Sys_Printf("texinfo \"%s\"\n", m->surfaces[i].texinfo->texture->name);
-			BuildSurfaceDisplayList (m->surfaces + i, &nextvert, &nexttri);
+			BuildSurfaceDisplayList (&m->surfaces[i], &nextvert, &nexttri);
 		}
+		m->gl_numtris = nexttri - m->gl_firsttri;
+		Sys_Printf("model \"%s\" %d %d\n", m->name, m->gl_firsttri, m->gl_numtris);
 	}
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 	glBindBuffer(GL_ARRAY_BUFFER, 0);

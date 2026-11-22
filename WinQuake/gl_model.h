@@ -392,6 +392,12 @@ typedef struct model_s
 	vec3_t		clipmins, clipmaxs;
 
 //
+// in-buffer range
+//
+	int		gl_numtris;
+	int		gl_firsttri;
+
+//
 // brush model
 //
 	int			firstmodelsurface, nummodelsurfaces;

@@ -76,6 +76,16 @@ pub const xtr_buffer_t = struct {
     gl_access_hint: GL.buffer_usage_t = .DYNAMIC_DRAW,
     size: u32 = 0,
     data: ?[]u8 = null,
+
+    pub fn deallocate(buffer: *xtr_buffer_t, allocator: std.mem.Allocator) void {
+        if (buffer.gl_object != 0) {
+            GL.DeleteBuffer(buffer.gl_object);
+        }
+        if (buffer.data) |data| {
+            allocator.free(data);
+        }
+        buffer.* = .{};
+    }
 };
 
 pub const xtr_texture_t = struct {
@@ -166,11 +176,7 @@ pub fn deallocate_and_reset(context: *xtr_context_t, allocator: std.mem.Allocato
     }
 
     for (&context.buffer_map) |*buffer| {
-        if (buffer.data) |data| {
-            buffer.data = null;
-            allocator.free(data);
-        }
-        buffer.* = .{};
+        buffer.deallocate(allocator);
     }
 
     for (&context.texture_map) |*texture| {
@@ -254,10 +260,7 @@ pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator
 
                     if ((buffer_idx - 1) < context.buffer_map.len) {
                         const buffer = &context.buffer_map[buffer_idx - 1];
-                        if (buffer.gl_object != 0) {
-                            GL.DeleteBuffer(buffer.gl_object);
-                            buffer.* = .{};
-                        }
+                        buffer.deallocate(allocator);
                     }
                 },
 
@@ -295,16 +298,12 @@ pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator
                                 return error.ProtocolViolation;
                             },
                         };
+                        errdefer buffer.deallocate(allocator);
+                        buffer.data = if (buffer.data) |data|
+                            try allocator.realloc(data, size)
+                        else
+                            try allocator.alloc(u8, size);
                         buffer.size = size;
-                        if (buffer.data) |data| {
-                            buffer.data = null;
-                            allocator.free(data);
-                        }
-                        buffer.data = try allocator.alloc(u8, buffer.size);
-                        errdefer ({
-                            allocator.free(buffer.data.?);
-                            buffer.data = null;
-                        });
                         GL.BindBuffer(buffer.gl_buffer_type, buffer.gl_object);
                         GL.BufferData(buffer.gl_buffer_type, size, null, buffer.gl_access_hint);
                         GL.BindBuffer(buffer.gl_buffer_type, 0);

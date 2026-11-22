@@ -9,6 +9,8 @@ var sdlwnd: ?*C.SDL_Window = null;
 var glctx: C.SDL_GLContext = null;
 pub const screen_w = 1024;
 pub const screen_h = 768;
+//pub const screen_w = 3840;
+//pub const screen_h = 2160;
 
 pub fn init() !void {
     _ = try helpers.ensure_nonzero(log, C.SDL_Init(C.SDL_INIT_VIDEO | C.SDL_INIT_EVENTS), error.Failed, "could not initialise SDL", .{});

@@ -233,10 +233,7 @@ pub fn main(init: std.process.Init) !void {
     const input_data_fname = "/dev/stdin";
     //log.info("cwd \"{s}\"", .{try Io.Dir.cwd().realPathFileAlloc(io, ".", init.arena.allocator())});
     log.info("Loading \"{s}\"", .{input_data_fname});
-    const input_file = try Io.Dir.cwd().openFile(io, input_data_fname, .{
-        .mode = .read_only,
-        .allow_directory = false,
-    });
+    const input_file = Io.File.stdin();
     defer input_file.close(io);
 
     // Set up input reader
@@ -311,7 +308,7 @@ pub fn main(init: std.process.Init) !void {
         _ = &mat_model;
 
         // Update scene
-        try context.process_frame_input(allocator, proto_reader);
+        try context.process_frame_input(allocator, io, proto_reader);
 
         const realtime: f32 = @floatCast(context.realtime_base + @as(f64, @floatFromInt(context.frame_ref_now_usec -% context.realtime_ref_usec)) * context.realtime_delta1 / 1_000_000.0);
         //log.debug("realtime {d:9.4}", .{realtime});
@@ -348,7 +345,7 @@ pub fn main(init: std.process.Init) !void {
             }
             GL.Finish();
 
-            for (0..100) |attempt_idx| {
+            for (0..10) |attempt_idx| {
                 _ = &attempt_idx;
 
                 //

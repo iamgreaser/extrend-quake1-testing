@@ -27,6 +27,9 @@ texture_map: [4]xtr_texture_t = @splat(.{}),
 
 proto_reader_alive: bool = true,
 
+last_synced_realtime_usec: i64 = 0,
+last_synced_realtime_local: Io.Timestamp = .zero,
+
 realtime_ref_usec: i64 = 0,
 realtime_base: f64 = 0.0,
 realtime_delta1: f64 = 0.0,
@@ -184,7 +187,9 @@ pub fn deallocate_and_reset(context: *xtr_context_t, allocator: std.mem.Allocato
     }
 }
 
-pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator, proto_reader: *std.Io.Reader) !void {
+pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io, proto_reader: *std.Io.Reader) !void {
+    var frame_drops: u32 = 0;
+
     each_msg: while (context.proto_reader_alive) {
         const msglen = proto_reader.takeInt(u32, .little) catch |e| switch (e) {
             error.EndOfStream => {
@@ -198,13 +203,14 @@ pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator
         var reader = std.Io.Reader.fixed(msgbuf);
         {
             // DO NOT TOUCH proto_reader WHILE WE LOOK AT THE BUFFER, IT WILL BREAK THINGS
-            switch (@as(msgtype_t, @fromBackingInt(@intCast(try reader.takeInt(u16, .little))))) {
+            const msgtype: msgtype_t = @fromBackingInt(@intCast(try reader.takeInt(u16, .little)));
+            //log.debug("msgtype {d} {}", .{ msglen, msgtype });
+            switch (msgtype) {
                 .frame_control_current_time => {
-                    const proto_now = try reader.takeInt(i64, .little);
-                    _ = &proto_now;
-                    // TODO!
+                    context.last_synced_realtime_usec = try reader.takeInt(i64, .little);
+                    context.last_synced_realtime_local = .now(io, .awake);
                     // ...9 digits of seconds will be enough for now
-                    //log.debug("@{d:0>9}.{d:0>6} current time", .{ @divFloor(proto_now, 1000 * 1000), @as(u32, @intCast(@mod(proto_now, 1000 * 1000))) });
+                    log.debug("@{d:0>9}.{d:0>6} current time", .{ @divFloor(context.last_synced_realtime_usec, 1000 * 1000), @as(u32, @intCast(@mod(context.last_synced_realtime_usec, 1000 * 1000))) });
                 },
 
                 .frame_control_frame_start => {
@@ -216,9 +222,19 @@ pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator
                 .frame_control_frame_end => {
                     context.frame_ref_now_usec = try reader.takeInt(i64, .little);
                     //log.debug("@{d:0>9}.{d:0>6} frame end", .{ @divFloor(context.frame_ref_now_usec, 1000 * 1000), @as(u32, @intCast(@mod(context.frame_ref_now_usec, 1000 * 1000))) });
-                    // Present it!
-                    try proto_reader.discardAll(msglen);
-                    break :each_msg;
+                    if (context.last_synced_realtime_local.compare(.eq, .zero)) {
+                        log.err("attempted to present a frame without syncing time first", .{});
+                        return error.ProtocolViolation;
+                    }
+                    // Present it if we can!
+                    const delta_usec = context.frame_ref_now_usec - context.last_synced_realtime_usec;
+                    const delta_local = context.last_synced_realtime_local.durationTo(.now(io, .awake)).toMicroseconds();
+                    if (delta_local <= delta_usec) {
+                        try proto_reader.discardAll(msglen);
+                        break :each_msg;
+                    } else {
+                        frame_drops += 1;
+                    }
                 },
 
                 .frame_control_engine_time => {
@@ -457,13 +473,18 @@ pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator
                     }
                 },
 
-                else => |msgtype| {
-                    log.err("unhandled input message type {X:0>4} ({})", .{ @backingInt(msgtype), msgtype });
+                else => |else_msgtype| {
+                    log.err("unhandled input message type {X:0>4} ({})", .{ @backingInt(else_msgtype), else_msgtype });
                     return error.UnhandledInputMessage;
                 },
             }
         }
         try proto_reader.discardAll(msglen);
+    }
+
+    // Deal to frame drops
+    if (frame_drops >= 1) {
+        log.warn("@{d:0>9}.{d:0>6} Frame drops: {d}", .{ @divFloor(context.frame_ref_now_usec, 1000 * 1000), @as(u32, @intCast(@mod(context.frame_ref_now_usec, 1000 * 1000))), frame_drops });
     }
 
     // Update mipmap levels

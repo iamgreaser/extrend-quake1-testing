@@ -100,6 +100,8 @@ void R_BuildLightMap (msurface_t *surf, byte *dest, int smax, int tmax)
 R_TextureAnimation
 
 Returns the proper texture for a given time and base texture
+
+FIXME: Needs to be recreated in a shader and use lookup tables in a uniform block. --GM
 ===============
 */
 texture_t *R_TextureAnimation (texture_t *base)
@@ -180,11 +182,13 @@ void R_DrawSequentialPoly (msurface_t *s)
 		glBindTexture(GL_TEXTURE_2D, lightmap_atlas.gltex);
 		// Binds world to texture env 0
 		glActiveTexture(GL_TEXTURE0 + 0);
-		glBindTexture(GL_TEXTURE_2D, t->gl_texturenum->texnum);
+		//glBindTexture(GL_TEXTURE_2D, t->gl_texturenum->texnum);
+		glBindTexture(GL_TEXTURE_2D, main_atlas.gltex);
 
 		GLSL_UseShader(sprog_dlight);
 
-		glUniform1f(sprog_dlight_uniforms.distortion_strength, s->flags & SURF_UNDERWATER ? 8.0f : 0.0f);
+		// ...do we really want to handle distortion here, or would that be better for a separate triangle chain?
+		//glUniform1f(sprog_dlight_uniforms.distortion_strength, s->flags & SURF_UNDERWATER ? 8.0f : 0.0f);
 
 		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, vbo_dlight_indices);
 		glDrawElements(GL_TRIANGLES, p->numtris*3, GL_UNSIGNED_SHORT, &(((unsigned short *)0)[p->firsttri*3]));
@@ -203,9 +207,10 @@ void R_DrawSequentialPoly (msurface_t *s)
 
 	if (s->flags & SURF_DRAWTURB)
 	{
-		glBindTexture(GL_TEXTURE_2D, s->texinfo->texture->gl_texturenum->texnum);
-		Sys_Error("This shouldn't reach here, probably? (water)");
+		//glBindTexture(GL_TEXTURE_2D, s->texinfo->texture->gl_texturenum->texnum);
+		//Sys_Error("This shouldn't reach here, probably? (water)");
 		//EmitWaterPolys (s);
+		//glBindTexture(GL_TEXTURE_2D, 0);
 		return;
 	}
 
@@ -214,13 +219,18 @@ void R_DrawSequentialPoly (msurface_t *s)
 	//
 	if (s->flags & SURF_DRAWSKY)
 	{
-		glActiveTexture(GL_TEXTURE0 + 1);
-		glBindTexture(GL_TEXTURE_2D, alphaskytexture);
-		glActiveTexture(GL_TEXTURE0 + 0);
-		glBindTexture(GL_TEXTURE_2D, solidskytexture);
+		//glActiveTexture(GL_TEXTURE0 + 1);
+		//glBindTexture(GL_TEXTURE_2D, alphaskytexture);
+		//glActiveTexture(GL_TEXTURE0 + 0);
+		//glBindTexture(GL_TEXTURE_2D, solidskytexture);
 
-		Sys_Error("This shouldn't reach here, probably? (sky)");
+		//Sys_Error("This shouldn't reach here, probably? (sky)");
 		//EmitSkyPolys (s);
+
+		//glActiveTexture(GL_TEXTURE0 + 1);
+		//glBindTexture(GL_TEXTURE_2D, 0);
+		//glActiveTexture(GL_TEXTURE0 + 0);
+		//glBindTexture(GL_TEXTURE_2D, 0);
 		return;
 	}
 }
@@ -293,10 +303,36 @@ static void DrawBrushModel_Inner (const float *mat_model, model_t *clmodel)
 	//
 	// draw texture
 	//
-	for (i=0 ; i<clmodel->nummodelsurfaces ; i++, psurf++)
-	{
-		R_DrawSequentialPoly (psurf);
+	glBindVertexArray(vao_dlight);
+
+	// Binds lightmap to texenv 1
+	glActiveTexture(GL_TEXTURE0 + 1);
+	glBindTexture(GL_TEXTURE_2D, lightmap_atlas.gltex);
+	// Binds world to texture env 0
+	glActiveTexture(GL_TEXTURE0 + 0);
+	//glBindTexture(GL_TEXTURE_2D, t->gl_texturenum->texnum);
+	glBindTexture(GL_TEXTURE_2D, main_atlas.gltex);
+
+	GLSL_UseShader(sprog_dlight);
+
+	// FIXME: Underwater distortion is broken! --GM
+	// ...do we really want to handle distortion here, or would that be better for a separate triangle chain?
+	// ...or should we Do The Right Thing(tm) and put it in a fragment shader, possibly post-processing?
+	// I do need to stress-test post-processing ideas at some point.
+	//glUniform1f(sprog_dlight_uniforms.distortion_strength, s->flags & SURF_UNDERWATER ? 8.0f : 0.0f);
+
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, vbo_dlight_indices);
+
+	for (i=0 ; i<clmodel->nummodelsurfaces ; i++, psurf++) {
+		//R_DrawSequentialPoly (psurf);
+		glDrawElements(GL_TRIANGLES, psurf->polys->numtris*3, GL_UNSIGNED_SHORT, &(((unsigned short *)0)[psurf->polys->firsttri*3]));
 	}
+
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+
+	GLSL_DefaultShader();
+
+	glBindVertexArray(0);
 
 	glBindBufferBase(GL_UNIFORM_BUFFER, sprog_dlight_uniform_bindings.u_common, 0);
 }
@@ -410,13 +446,14 @@ void R_RecursiveWorldNode (mnode_t *node)
 	{
 		pleaf = (mleaf_t *)node;
 	// deal with model fragments in this leaf
+		// TODO: Understand how this actually works, I might be able to rip it out! --GM
 		if (pleaf->efrags)
 			R_StoreEfrags (&pleaf->efrags);
 
 		return;
 	}
 
-// recurse down the children
+// recurse through the children
 	R_RecursiveWorldNode (node->children[0]);
 	R_RecursiveWorldNode (node->children[1]);
 
@@ -441,13 +478,12 @@ void R_RecursiveWorldNode (mnode_t *node)
 			} else if (surf->flags & SURF_DRAWTURB) {
 				surf->texturechain = waterchain;
 				waterchain = surf;
-			} else
-				R_DrawSequentialPoly (surf);
+			} else {
+				//R_DrawSequentialPoly (surf);
+			}
 		}
 
 	}
-
-// recurse down the back side
 }
 
 
@@ -482,8 +518,10 @@ void R_DrawWorld (void)
 	GLSL_DefaultShader();
 
 	glBindBufferBase(GL_UNIFORM_BUFFER, sprog_dlight_uniform_bindings.u_common, ubo_dlight_common);
+	// handle non-water/non-sky polygons
 	R_RecursiveWorldNode (cl.worldmodel->nodes);
-	//DrawBrushModel_Inner (mat_model, cl.worldmodel);
+	// draw world model
+	DrawBrushModel_Inner (mat_model, cl.worldmodel);
 
 	DrawTextureChains ();
 	glBindBufferBase(GL_UNIFORM_BUFFER, sprog_dlight_uniform_bindings.u_common, 0);

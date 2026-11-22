@@ -302,7 +302,7 @@ pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator
                         }
                         buffer.data = try allocator.alloc(u8, buffer.size);
                         errdefer ({
-                            buffer.data.free();
+                            allocator.free(buffer.data.?);
                             buffer.data = null;
                         });
                         GL.BindBuffer(buffer.gl_buffer_type, buffer.gl_object);

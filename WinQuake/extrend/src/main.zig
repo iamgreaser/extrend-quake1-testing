@@ -179,8 +179,9 @@ pub fn main(init: std.process.Init) !void {
         \\  // o_color = t_main * vec4(vec3(t_light), 1.0);
         \\  mediump vec3 c = t_main.rgb * vec3(t_light);
         \\  for (mediump int i = 0; i < 32; i++) {
-        \\    mediump float dist = distance(v_wpos, dlights[i].pos_and_radius.xyz);
         \\    mediump float rad = dlights[i].pos_and_radius.w;
+        \\    if (rad <= 0.0) { break; }
+        \\    mediump float dist = distance(v_wpos, dlights[i].pos_and_radius.xyz);
         \\    if (dist < rad) { c += vec3(0.2, 0.1, 0.0)*pow((rad-dist)/rad, 2.0)*2.0; }
         \\  }
         \\  o_color = vec4(c, t_main.a);

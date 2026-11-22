@@ -131,6 +131,7 @@ void R_RenderDlights (void)
 {
 	int		i;
 	dlight_t	*l;
+	int		light_count;
 
 	if (!gl_flashblend.value)
 		return;
@@ -142,18 +143,20 @@ void R_RenderDlights (void)
 	glBlendFunc (GL_ONE, GL_ONE);
 
 	l = cl_dlights;
+	light_count = 0;
 	for (i=0 ; i<MAX_DLIGHTS ; i++, l++)
 	{
 		if (l->die < cl.time || !l->radius) {
-			sprog_dlight_ubo_common.dlights[i].radius = 0.0f;
 			continue;
 		}
-		sprog_dlight_ubo_common.dlights[i].pos[0] = l->origin[0];
-		sprog_dlight_ubo_common.dlights[i].pos[1] = l->origin[1];
-		sprog_dlight_ubo_common.dlights[i].pos[2] = l->origin[2];
-		sprog_dlight_ubo_common.dlights[i].radius = l->radius;
+		sprog_dlight_ubo_common.dlights[light_count].pos[0] = l->origin[0];
+		sprog_dlight_ubo_common.dlights[light_count].pos[1] = l->origin[1];
+		sprog_dlight_ubo_common.dlights[light_count].pos[2] = l->origin[2];
+		sprog_dlight_ubo_common.dlights[light_count].radius = l->radius;
+		light_count += 1;
 		R_RenderDlight (l);
 	}
+	sprog_dlight_ubo_common.dlights[light_count].radius = 0.0f;
 
 	glDisable (GL_BLEND);
 	glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);

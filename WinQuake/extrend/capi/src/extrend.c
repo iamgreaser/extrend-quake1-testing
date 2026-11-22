@@ -60,16 +60,35 @@ static void xtrint_packet_end(xtr_handle_t *xtr) {
 	xtrint_packet_write_u32le(xtr, (uint32_t)(saved_offs - 4));
 	xtr->packet_buf_used = saved_offs;
 
-	while (offs < xtr->packet_buf_used) {
-		write_result = write(xtr->fd, &xtr->packet_buf[offs], xtr->packet_buf_used - offs);
-		if (write_result < 0) {
-			perror("write(xtrint_write_all)");
-			xtrint_assert(false, "failed to write data block to output");
-			return;
-		} else if (write_result == 0) {
-			xtrint_assert(false, "end-of-stream when attempting to write data block to output");
-		} else {
-			offs += (size_t)write_result;
+	if (xtr->fd_out_real >= 0) {
+		offs = 0;
+		while (offs < xtr->packet_buf_used) {
+			write_result = write(xtr->fd_out_real, &xtr->packet_buf[offs], xtr->packet_buf_used - offs);
+			if (write_result < 0) {
+				perror("write(xtrint_write_all)");
+				xtrint_assert(false, "failed to write data block to output (real)");
+				return;
+			} else if (write_result == 0) {
+				xtrint_assert(false, "end-of-stream when attempting to write data block to output (real)");
+			} else {
+				offs += (size_t)write_result;
+			}
+		}
+	}
+
+	if (xtr->fd_out_file >= 0) {
+		offs = 0;
+		while (offs < xtr->packet_buf_used) {
+			write_result = write(xtr->fd_out_file, &xtr->packet_buf[offs], xtr->packet_buf_used - offs);
+			if (write_result < 0) {
+				perror("write(xtrint_write_all)");
+				xtrint_assert(false, "failed to write data block to output (file)");
+				return;
+			} else if (write_result == 0) {
+				xtrint_assert(false, "end-of-stream when attempting to write data block to output (file)");
+			} else {
+				offs += (size_t)write_result;
+			}
 		}
 	}
 
@@ -102,16 +121,29 @@ xtr_result_t xtr_connection_open(xtr_handle_t *xtr) {
 
 	// Initialise the structure
 	memset(xtr, 0, sizeof(*xtr));
-	xtr->fd = -1;
+	xtr->fd_out_file = -1;
+	xtr->fd_out_real = -1;
+	xtr->fd_in_real = -1;
 
+#if 0
 	// Dump into a file
-	xtr->fd = open("protodump.binlog", O_WRONLY|O_CREAT|O_TRUNC, 0600);
-	if (xtr->fd < 0) {
+	xtr->fd_out_file = open("protodump.binlog", O_WRONLY|O_CREAT|O_TRUNC, 0600);
+	if (xtr->fd_out_file < 0) {
 		perror("open(xtr_connection_open)");
-		xtr->fd = -1;
+		xtr->fd_out_file = -1;
 		xtr_connection_close(xtr);
 		return XTR_ERROR_MISC_FAILURE;
 	}
+#endif
+
+	// Run the actual renderer
+	xtr->fp_real = popen("./extrend/zig-out/bin/extrend", "w");
+	if (xtr->fp_real == NULL) {
+		perror("popen(xtr_connection_open)");
+		xtr_connection_close(xtr);
+		return XTR_ERROR_MISC_FAILURE;
+	}
+	xtr->fd_out_real = fileno(xtr->fp_real);
 
 	// Set initial time
 	xtr->init_time_usec = 0;
@@ -130,9 +162,23 @@ xtr_result_t xtr_connection_open(xtr_handle_t *xtr) {
 }
 
 void xtr_connection_close(xtr_handle_t *xtr) {
-	if (xtr->fd >= 0) {
-		(void)close(xtr->fd);
-		xtr->fd = -1;
+	if (xtr->fd_out_file >= 0) {
+		(void)close(xtr->fd_out_file);
+		xtr->fd_out_file = -1;
+	}
+	if (xtr->fp_real != NULL) {
+		(void)fclose(xtr->fp_real);
+		xtr->fp_real = NULL;
+		xtr->fd_out_real = -1;
+		xtr->fd_in_real = -1;
+	}
+	if (xtr->fd_out_real >= 0) {
+		(void)close(xtr->fd_out_real);
+		xtr->fd_out_real = -1;
+	}
+	if (xtr->fd_in_real >= 0) {
+		(void)close(xtr->fd_in_real);
+		xtr->fd_in_real = -1;
 	}
 }
 

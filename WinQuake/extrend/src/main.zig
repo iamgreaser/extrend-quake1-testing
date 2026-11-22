@@ -155,7 +155,8 @@ pub fn main(init: std.process.Init) !void {
     }
 
     // Load input data filename
-    const input_data_fname = "../protodump.binlog";
+    //const input_data_fname = "../protodump.binlog";
+    const input_data_fname = "/dev/stdin";
     //log.info("cwd \"{s}\"", .{try Io.Dir.cwd().realPathFileAlloc(io, ".", init.arena.allocator())});
     log.info("Loading \"{s}\"", .{input_data_fname});
     const input_file = try Io.Dir.cwd().openFile(io, input_data_fname, .{

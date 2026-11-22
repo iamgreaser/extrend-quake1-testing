@@ -225,7 +225,7 @@ pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator
                     context.realtime_ref_usec = try reader.takeInt(i64, .little);
                     context.realtime_base = @bitCast(try reader.takeInt(u64, .little));
                     context.realtime_delta1 = @bitCast(try reader.takeInt(u64, .little));
-                    log.debug("@{d:0>9}.{d:0>6} engine time {d:9.4} + {d:9.4}x", .{ @divFloor(context.realtime_ref_usec, 1000 * 1000), @as(u32, @intCast(@mod(context.realtime_ref_usec, 1000 * 1000))), context.realtime_base, context.realtime_delta1 });
+                    //log.debug("@{d:0>9}.{d:0>6} engine time {d:9.4} + {d:9.4}x", .{ @divFloor(context.realtime_ref_usec, 1000 * 1000), @as(u32, @intCast(@mod(context.realtime_ref_usec, 1000 * 1000))), context.realtime_base, context.realtime_delta1 });
                 },
 
                 .camera_control_camera_set => {

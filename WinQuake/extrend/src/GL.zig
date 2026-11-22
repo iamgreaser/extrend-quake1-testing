@@ -1053,12 +1053,46 @@ pub var StencilFuncSeparate: *const fn (GLenum, GLenum, GLint, GLuint) callconv(
 pub var StencilOp: *const fn (GLenum, GLenum, GLenum) callconv(.c) void = undefined;
 pub var StencilOpSeparate: *const fn (GLenum, GLenum, GLenum, GLenum) callconv(.c) void = undefined;
 
-pub var DepthFunc: *const fn (GLenum) callconv(.c) void = undefined;
+pub const depth_func_t = enum(GLenum) {
+    LEQUAL = C.GL_LEQUAL,
+    GEQUAL = C.GL_GEQUAL,
+    LESS = C.GL_LESS,
+    GREATER = C.GL_GREATER,
+    EQUAL = C.GL_EQUAL,
+    NOTEQUAL = C.GL_NOTEQUAL,
+    ALWAYS = C.GL_ALWAYS,
+    NEVER = C.GL_NEVER,
+};
+pub var DepthFunc: *const fn (depth_func_t) callconv(.c) void = undefined;
 
-pub var BlendEquation: *const fn (GLenum) callconv(.c) void = undefined;
-pub var BlendEquationSeparate: *const fn (GLenum, GLenum) callconv(.c) void = undefined;
-pub var BlendFunc: *const fn (GLenum, GLenum) callconv(.c) void = undefined;
-pub var BlendFuncSeparate: *const fn (GLenum, GLenum, GLenum, GLenum) callconv(.c) void = undefined;
+pub const blend_equation_t = enum(GLenum) {
+    FUNC_ADD = C.GL_FUNC_ADD,
+    FUNC_SUBTRACT = C.GL_FUNC_SUBTRACT,
+    FUNC_REVERSE_SUBTRACT = C.GL_FUNC_REVERSE_SUBTRACT,
+    MIN = C.GL_MIN,
+    MAX = C.GL_MAX,
+};
+pub const blend_func_t = enum(GLenum) {
+    ZERO = C.GL_ZERO,
+    ONE = C.GL_ONE,
+    SRC_COLOR = C.GL_SRC_COLOR,
+    ONE_MINUS_SRC_COLOR = C.GL_ONE_MINUS_SRC_COLOR,
+    DST_COLOR = C.GL_DST_COLOR,
+    ONE_MINUS_DST_COLOR = C.GL_ONE_MINUS_DST_COLOR,
+    SRC_ALPHA = C.GL_SRC_ALPHA,
+    ONE_MINUS_SRC_ALPHA = C.GL_ONE_MINUS_SRC_ALPHA,
+    DST_ALPHA = C.GL_DST_ALPHA,
+    ONE_MINUS_DST_ALPHA = C.GL_ONE_MINUS_DST_ALPHA,
+    CONSTANT_COLOR = C.GL_CONSTANT_COLOR,
+    ONE_MINUS_CONSTANT_COLOR = C.GL_ONE_MINUS_CONSTANT_COLOR,
+    CONSTANT_ALPHA = C.GL_CONSTANT_ALPHA,
+    ONE_MINUS_CONSTANT_ALPHA = C.GL_ONE_MINUS_CONSTANT_ALPHA,
+    SRC_ALPHA_SATURATE = C.GL_SRC_ALPHA_SATURATE,
+};
+pub var BlendEquation: *const fn (blend_equation_t) callconv(.c) void = undefined;
+pub var BlendEquationSeparate: *const fn (blend_equation_t, blend_equation_t) callconv(.c) void = undefined;
+pub var BlendFunc: *const fn (blend_func_t, blend_func_t) callconv(.c) void = undefined;
+pub var BlendFuncSeparate: *const fn (blend_func_t, blend_func_t, blend_func_t, blend_func_t) callconv(.c) void = undefined;
 pub var BlendColor: *const fn (GLclampf, GLclampf, GLclampf, GLclampf) callconv(.c) void = undefined;
 
 //
@@ -1109,20 +1143,28 @@ pub var BlitFramebuffer: *const fn (GLint, GLint, GLint, GLint, GLint, GLint, GL
 // GLES30: 4.4 Framebuffer Objects
 //
 
+pub const framebuffer_target_t = enum(GLenum) {
+    DRAW_FRAMEBUFFER = C.GL_DRAW_FRAMEBUFFER,
+    READ_FRAMEBUFFER = C.GL_READ_FRAMEBUFFER,
+    FRAMEBUFFER = C.GL_FRAMEBUFFER, // either both, or DRAW_FRAMEBUFFER if that makes no sense
+};
 pub var GenFramebuffers: *const fn (GLsizei, [*]GLuint) callconv(.c) void = undefined;
 pub var DeleteFramebuffers: *const fn (GLsizei, [*]const GLuint) callconv(.c) void = undefined;
-pub var BindFramebuffer: *const fn (GLenum, GLuint) callconv(.c) void = undefined;
+pub var BindFramebuffer: *const fn (framebuffer_target_t, GLuint) callconv(.c) void = undefined;
 
+pub const renderbuffer_target_t = enum(GLenum) {
+    RENDERBUFFER = C.GL_RENDERBUFFER,
+};
 pub var GenRenderbuffers: *const fn (GLsizei, [*]GLuint) callconv(.c) void = undefined;
 pub var DeleteRenderbuffers: *const fn (GLsizei, [*]const GLuint) callconv(.c) void = undefined;
-pub var BindRenderbuffer: *const fn (GLenum, GLuint) callconv(.c) void = undefined;
+pub var BindRenderbuffer: *const fn (renderbuffer_target_t, GLuint) callconv(.c) void = undefined;
 
-pub var RenderbufferStorageMultisample: *const fn (GLenum, GLsizei, GLenum, GLsizei, GLsizei) callconv(.c) void = undefined;
-pub var RenderbufferStorage: *const fn (GLenum, GLenum, GLsizei, GLsizei) callconv(.c) void = undefined;
-pub var FramebufferRenderbuffer: *const fn (GLenum, GLenum, GLenum, GLuint) callconv(.c) void = undefined;
+pub var RenderbufferStorageMultisample: *const fn (renderbuffer_target_t, GLsizei, GLenum, GLsizei, GLsizei) callconv(.c) void = undefined;
+pub var RenderbufferStorage: *const fn (renderbuffer_target_t, GLenum, GLsizei, GLsizei) callconv(.c) void = undefined;
+pub var FramebufferRenderbuffer: *const fn (framebuffer_target_t, GLenum, renderbuffer_target_t, GLuint) callconv(.c) void = undefined;
 
-pub var FramebufferTexture2D: *const fn (GLenum, GLenum, GLenum, GLuint, GLint) callconv(.c) void = undefined;
-pub var FramebufferTextureLayer: *const fn (GLenum, GLenum, GLuint, GLint, GLint) callconv(.c) void = undefined;
+pub var FramebufferTexture2D: *const fn (framebuffer_target_t, GLenum, texture_partial_type_2d_t, GLuint, GLint) callconv(.c) void = undefined;
+pub var FramebufferTextureLayer: *const fn (framebuffer_target_t, GLenum, GLuint, GLint, GLint) callconv(.c) void = undefined;
 
 pub var CheckFramebufferStatus: *const fn (GLenum) callconv(.c) GLenum = undefined;
 
@@ -1185,9 +1227,16 @@ pub var GetSamplerParameterfv: *const fn (GLuint, GLenum, [*]GLfloat) callconv(.
 pub var GetString: *const fn (GLenum) callconv(.c) ?[*:0]GLubyte = undefined;
 pub var GetStringi: *const fn (GLenum, GLuint) callconv(.c) ?[*:0]GLubyte = undefined;
 
+pub const query_get_pname_iv_t = enum(GLenum) {
+    CURRENT_QUERY = C.GL_CURRENT_QUERY,
+};
+pub const query_get_pname_object_iv_t = enum(GLenum) {
+    QUERY_RESULT = C.GL_QUERY_RESULT,
+    QUERY_RESULT_AVAILABLE = C.GL_QUERY_RESULT_AVAILABLE,
+};
 pub var IsQuery: *const fn (GLuint) callconv(.c) GLboolean = undefined;
-pub var GetQueryiv: *const fn (GLenum, GLenum, [*]GLint) callconv(.c) void = undefined;
-pub var GetQueryObjectuiv: *const fn (GLuint, GLenum, [*]GLuint) callconv(.c) void = undefined;
+pub var GetQueryiv: *const fn (query_type_t, query_get_pname_iv_t, [*]GLint) callconv(.c) void = undefined;
+pub var GetQueryObjectuiv: *const fn (GLuint, query_get_pname_object_iv_t, [*]GLuint) callconv(.c) void = undefined;
 
 pub var GetSynciv: *const fn (GLsync, GLenum, GLsizei, ?*GLsizei, [*]GLint) callconv(.c) void = undefined;
 pub var IsSync: *const fn (GLsync) callconv(.c) GLboolean = undefined;

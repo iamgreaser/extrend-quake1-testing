@@ -12,7 +12,7 @@ GLuint vao_dlight = 0;
 GLuint vbo_dlight = 0;
 GLuint vbo_dlight_indices = 0;
 GLuint ubo_dlight_model = 0;
-struct sprog_dlight_ubo_model_s *sprog_dlight_ubo_model_list = NULL;
+struct sprog_dlight_ubo_model_s sprog_dlight_ubo_model_list[MAX_MODELS];
 size_t sprog_dlight_ubo_model_count = 0;
 GLuint ubo_dlight_common = 0;
 struct sprog_dlight_ubo_common_s sprog_dlight_ubo_common;
@@ -86,13 +86,18 @@ void GLSL_Init(void) {
 	// Vertex
 		"uniform mat4 mat_proj;\n"
 		"uniform mat4 mat_view;\n"
-		"uniform mat4 mat_model;\n"
-		"// uniform u_model {\n"
-		"// };\n"
+		"uniform highp uint model_idx;\n"
 		"uniform float realtime;\n"
 		"uniform float distortion_strength;\n"
 		"uniform u_common {\n"
 		"  float light_style_table[256];\n"
+		"};\n"
+		"struct model_t {\n"
+		"  int geom_offs, geom_len, _pad008, _pad00C;\n"
+		"  mat4 mat_model;\n"
+		"};\n"
+		"uniform u_model {\n"
+		"  model_t per_model[256];\n"
 		"};\n"
 		"in vec3 i_vertex;\n"
 		"in vec2 i_tc_main;\n"
@@ -108,7 +113,7 @@ void GLSL_Init(void) {
 		"  v.xy += vec2(\n"
 		"    distortion_strength*sin(v.y*0.05+realtime)*sin(v.z*0.05+realtime),\n"
 		"    distortion_strength*sin(v.x*0.05+realtime)*sin(v.z*0.05+realtime));\n"
-		"  gl_Position = mat_proj * mat_view * mat_model * v;\n"
+		"  gl_Position = mat_proj * mat_view * per_model[model_idx].mat_model * v;\n"
 		"  v_light_scale = vec4(\n"
 		"    light_style_table[i_light_style[0]],\n"
 		"    light_style_table[i_light_style[1]],\n"
@@ -139,9 +144,9 @@ void GLSL_Init(void) {
 	sprog_dlight_attribs.i_light_style = glGetAttribLocation(sprog_dlight, "i_light_style");
 	sprog_dlight_attribs.i_tc_main_bounds = glGetAttribLocation(sprog_dlight, "i_tc_main_bounds");
 
+	sprog_dlight_uniforms.model_idx = glGetUniformLocation(sprog_dlight, "model_idx");
 	sprog_dlight_uniforms.mat_proj = glGetUniformLocation(sprog_dlight, "mat_proj");
 	sprog_dlight_uniforms.mat_view = glGetUniformLocation(sprog_dlight, "mat_view");
-	sprog_dlight_uniforms.mat_model = glGetUniformLocation(sprog_dlight, "mat_model");
 	sprog_dlight_uniforms.realtime = glGetUniformLocation(sprog_dlight, "realtime");
 	sprog_dlight_uniforms.distortion_strength = glGetUniformLocation(sprog_dlight, "distortion_strength");
 	sprog_dlight_uniforms.tex_main = glGetUniformLocation(sprog_dlight, "tex_main");
@@ -149,6 +154,8 @@ void GLSL_Init(void) {
 
 	sprog_dlight_uniform_bindings.u_common = glGetUniformBlockIndex(sprog_dlight, "u_common");
 	sprog_dlight_uniform_bindings.u_model = glGetUniformBlockIndex(sprog_dlight, "u_model");
+	glUniformBlockBinding(sprog_dlight, sprog_dlight_uniform_bindings.u_common, sprog_dlight_uniform_bindings.u_common);
+	glUniformBlockBinding(sprog_dlight, sprog_dlight_uniform_bindings.u_model, sprog_dlight_uniform_bindings.u_model);
 
 	GLSL_UseShader(sprog_dlight);
 	glGenVertexArrays(1, &vao_dlight);
@@ -163,10 +170,12 @@ void GLSL_Init(void) {
 	glVertexAttribIPointer(sprog_dlight_attribs.i_light_style, 4, GL_UNSIGNED_INT, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->style));
 	glVertexAttribPointer(sprog_dlight_attribs.i_tc_main_bounds, 4, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc_main_bounds));
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
+
 	glBindBuffer(GL_UNIFORM_BUFFER, ubo_dlight_common);
 	xtr_buffer_allocate(&base_xtr, 5, sizeof(sprog_dlight_ubo_common), XTR_BUFFER_TYPE_UNIFORM_BLOCK_INPUTS, XTR_ACCESS_HINT_DRAW_DYNAMIC);
 	glBufferData(GL_UNIFORM_BUFFER, sizeof(sprog_dlight_ubo_common), NULL, GL_DYNAMIC_DRAW);
 	glBindBuffer(GL_UNIFORM_BUFFER, 0);
+
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_vertex);
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_main);
 	glEnableVertexAttribArray(sprog_dlight_attribs.i_tc_lightmap);

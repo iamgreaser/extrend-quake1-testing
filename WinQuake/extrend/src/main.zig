@@ -88,6 +88,12 @@ pub fn main(init: std.process.Init) !void {
         i_light_style: GL.uvec4,
         i_tc_main_bounds: GL.vec4,
     };
+    const modelspec_t = extern struct {
+        geom_offs: GL.GLuint,
+        geom_len: GL.GLuint,
+        _pad008: [2]GL.GLuint,
+        mat_model: GL.mat4,
+    };
     var sprog_dlight = try shader_program_t(glpolyvert_t).create(.{
         .common =
         \\varying mediump vec2 v_tc_main;
@@ -98,7 +104,14 @@ pub fn main(init: std.process.Init) !void {
         .vertex =
         \\uniform highp mat4 mat_proj;
         \\uniform highp mat4 mat_view;
-        \\uniform highp mat4 mat_model;
+        \\struct model_t {
+        \\  highp int geom_offs, geom_len, _pad008, _pad00C;
+        \\  highp mat4 mat_model;
+        \\};
+        \\uniform highp uint model_idx;
+        \\uniform u_model {
+        \\  model_t per_model[256];
+        \\};
         \\// uniform float realtime;
         \\// uniform float distortion_strength;
         \\uniform u_common {
@@ -109,7 +122,7 @@ pub fn main(init: std.process.Init) !void {
         \\  // v.xy += vec2(
         \\  //   distortion_strength*sin(v.y*0.05+realtime)*sin(v.z*0.05+realtime),
         \\  //   distortion_strength*sin(v.x*0.05+realtime)*sin(v.z*0.05+realtime));
-        \\  gl_Position = mat_proj * mat_view * mat_model * v;
+        \\  gl_Position = mat_proj * mat_view * per_model[model_idx].mat_model * v;
         \\  v_light_scale = vec4(
         \\    light_style_table[i_light_style[0]],
         \\    light_style_table[i_light_style[1]],
@@ -135,6 +148,11 @@ pub fn main(init: std.process.Init) !void {
         ,
     });
     defer sprog_dlight.delete();
+    // There is an extra layer of indirection for UBOs, so identity-map it here.
+    inline for (&[_][:0]const u8{ "u_common", "u_model" }) |name| {
+        const bind = GL.GetUniformBlockIndex(@intCast(sprog_dlight.program), name);
+        GL.UniformBlockBinding(sprog_dlight.program, bind, bind);
+    }
 
     // Load input data filename
     const input_data_fname = "../protodump.binlog";
@@ -209,12 +227,13 @@ pub fn main(init: std.process.Init) !void {
             GL.DrawArrays(.TRIANGLES, 0, points_to_render);
         }
 
-        if (context.buffer_map[2 - 1].gl_object != 0 and context.buffer_map[3 - 1].gl_object != 0 and context.buffer_map[5 - 1].gl_object != 0) {
+        if (context.buffer_map[2 - 1].gl_object != 0 and context.buffer_map[3 - 1].gl_object != 0 and context.buffer_map[4 - 1].gl_object != 0 and context.buffer_map[5 - 1].gl_object != 0) {
             // Face windings are reversed from usual in Quake
             GL.FrontFace(.CW);
             defer GL.FrontFace(.CCW);
             const buf = &context.buffer_map[2 - 1];
             const ibuf = &context.buffer_map[3 - 1];
+            const u_model = &context.buffer_map[4 - 1];
             const u_common = &context.buffer_map[5 - 1];
             // log.debug("lights {any}", .{@as(*align(1) [5]f32, @ptrCast(u_common.data.?[0 .. 5 * 4])).*});
             sprog_dlight.begin(buf.gl_object);
@@ -226,6 +245,8 @@ pub fn main(init: std.process.Init) !void {
             GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_dlight.program), "tex_lightmap"), 1);
             GL.BindBufferBase(.UNIFORM_BUFFER, GL.GetUniformBlockIndex(@intCast(sprog_dlight.program), "u_common"), u_common.gl_object);
             defer GL.BindBufferBase(.UNIFORM_BUFFER, GL.GetUniformBlockIndex(@intCast(sprog_dlight.program), "u_common"), 0);
+            GL.BindBufferBase(.UNIFORM_BUFFER, GL.GetUniformBlockIndex(@intCast(sprog_dlight.program), "u_model"), u_model.gl_object);
+            defer GL.BindBufferBase(.UNIFORM_BUFFER, GL.GetUniformBlockIndex(@intCast(sprog_dlight.program), "u_model"), 0);
             GL.ActiveTexture(C.GL_TEXTURE0 + 0);
             if (context.texture_map[2 - 1].gl_object != 0) {
                 GL.BindTexture(.TEXTURE_2D, context.texture_map[2 - 1].gl_object);
@@ -245,12 +266,13 @@ pub fn main(init: std.process.Init) !void {
                 GL.ActiveTexture(C.GL_TEXTURE0 + 0);
                 GL.BindTexture(.TEXTURE_2D, 0);
             });
-            const tris_to_render: c_int = @intCast(@divExact(@as(usize, ibuf.size), 3 * @sizeOf(u16)));
-            {
-                GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, ibuf.gl_object);
-                defer GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, 0);
+            GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, ibuf.gl_object);
+            defer GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, 0);
+            for (@as([*]const modelspec_t, @ptrCast(@alignCast(u_model.data.?.ptr)))[0..@divExact(u_model.size, @sizeOf(modelspec_t))], 0..) |*mu, i| {
+                GL.Uniform1ui(GL.GetUniformLocation(@intCast(sprog_dlight.program), "model_idx"), @intCast(i));
                 //log.debug("render {d} tris", .{tris_to_render});
-                GL.DrawElements(.TRIANGLES, tris_to_render * 3, .UNSIGNED_SHORT, @ptrFromInt(0));
+                //log.debug("render {any} {any} {X}", .{ mu.*, mu.mat_model, mu.geom_len });
+                GL.DrawElements(.TRIANGLES, @intCast(mu.geom_len), .UNSIGNED_SHORT, @ptrFromInt(@as(usize, @intCast(mu.geom_offs))));
             }
         }
 

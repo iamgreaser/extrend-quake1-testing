@@ -12,9 +12,9 @@ extern struct sprog_dlight_attribs_s {
 	GLint i_tc_main_bounds;
 } sprog_dlight_attribs;
 extern struct sprog_dlight_uniforms_s {
+	GLint model_idx;
 	GLint mat_proj;
 	GLint mat_view;
-	GLint mat_model;
 	GLint realtime;
 	GLint distortion_strength;
 	GLint tex_main;
@@ -28,18 +28,22 @@ extern GLuint vao_dlight;
 extern GLuint vbo_dlight;
 extern GLuint vbo_dlight_indices;
 extern GLuint ubo_dlight_model;
+#define MAX_UBO_MODELS 256
 extern struct sprog_dlight_ubo_model_s {
 	// these two are currently a hint to extrend prototype behaviour
 	GLuint geom_offs;
 	GLuint geom_len;
 	GLuint _pad008[2];
+	// and now we're aligned as per std140 layout
 	GLfloat mat_model[4*4];
-} *sprog_dlight_ubo_model_list;
+	// and we're still aligned as per std140 layout
+} sprog_dlight_ubo_model_list[MAX_UBO_MODELS];
 extern size_t sprog_dlight_ubo_model_count;
 extern GLuint ubo_dlight_common;
 extern struct sprog_dlight_ubo_common_s {
 	GLfloat light_style_table[256][4];
 } sprog_dlight_ubo_common;
+extern GLuint ubo_dlight_model;
 
 extern GLenum sprog_aliasmodel;
 extern struct sprog_aliasmodel_attribs_s {

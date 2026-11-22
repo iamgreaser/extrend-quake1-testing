@@ -296,6 +296,10 @@ pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator
                             },
                         };
                         buffer.size = size;
+                        if (buffer.data) |data| {
+                            buffer.data = null;
+                            allocator.free(data);
+                        }
                         buffer.data = try allocator.alloc(u8, buffer.size);
                         errdefer ({
                             buffer.data.free();

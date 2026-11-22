@@ -286,23 +286,27 @@ void DrawTextureChains (void)
 	}
 }
 
-static void DrawBrushModel_Inner (const float *mat_model, model_t *clmodel)
+void R_DispatchModelDraw(void)
 {
-	int i;
-	msurface_t	*psurf;
+	int	i;
 
-	psurf = &clmodel->surfaces[clmodel->firstmodelsurface];
+	if (sprog_dlight_ubo_model_count == 0) {
+		return;
+	}
 
-	if (clmodel->gl_numtris == 0) { return; }
+	// Upload model array UBO
+	glBindBuffer(GL_UNIFORM_BUFFER, ubo_dlight_model);
+	xtr_buffer_allocate(&base_xtr, 4, sizeof(sprog_dlight_ubo_model_list[0])*sprog_dlight_ubo_model_count, XTR_BUFFER_TYPE_UNIFORM_BLOCK_INPUTS, XTR_ACCESS_HINT_DRAW_STREAMING);
+	xtr_buffer_load(&base_xtr, 4, 0, sizeof(sprog_dlight_ubo_model_list[0])*sprog_dlight_ubo_model_count, sprog_dlight_ubo_model_list);
+	glBufferData(GL_UNIFORM_BUFFER, sizeof(sprog_dlight_ubo_model_list[0])*sprog_dlight_ubo_model_count, sprog_dlight_ubo_model_list, GL_STREAM_DRAW);
+	glBindBuffer(GL_UNIFORM_BUFFER, 0);
 
+	// Set global matrices
 	GLSL_UseShader(sprog_dlight);
-	glUniformMatrix4fv(sprog_dlight_uniforms.mat_model, 1, GL_FALSE, mat_model);
-	glBindBufferBase(GL_UNIFORM_BUFFER, sprog_dlight_uniform_bindings.u_common, ubo_dlight_common);
+	glUniformMatrix4fv(sprog_dlight_uniforms.mat_proj, 1, GL_FALSE, r_proj_3d_matrix);
+	glUniformMatrix4fv(sprog_dlight_uniforms.mat_view, 1, GL_FALSE, r_world_matrix);
 	GLSL_DefaultShader();
 
-	//
-	// draw texture
-	//
 	glBindVertexArray(vao_dlight);
 
 	// Binds lightmap to texenv 1
@@ -321,16 +325,46 @@ static void DrawBrushModel_Inner (const float *mat_model, model_t *clmodel)
 	// I do need to stress-test post-processing ideas at some point.
 	//glUniform1f(sprog_dlight_uniforms.distortion_strength, s->flags & SURF_UNDERWATER ? 8.0f : 0.0f);
 
+	glBindBufferBase(GL_UNIFORM_BUFFER, sprog_dlight_uniform_bindings.u_common, ubo_dlight_common);
+	glBindBufferBase(GL_UNIFORM_BUFFER, sprog_dlight_uniform_bindings.u_model, ubo_dlight_model);
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, vbo_dlight_indices);
-	//for (i=0 ; i<clmodel->nummodelsurfaces ; i++, psurf++) { R_DrawSequentialPoly (psurf); }
-	glDrawElements(GL_TRIANGLES, clmodel->gl_numtris*3, GL_UNSIGNED_SHORT, &(((unsigned short *)0)[clmodel->gl_firsttri*3]));
+	for (i = 0; i < sprog_dlight_ubo_model_count; i++) {
+		struct sprog_dlight_ubo_model_s *mu = &sprog_dlight_ubo_model_list[i];
+
+		// Dealing with alignment while rebinding the UBO is a pain, so let's do it this way instead!
+		glUniform1ui(sprog_dlight_uniforms.model_idx, (unsigned int)i);
+		glDrawElements(GL_TRIANGLES, mu->geom_len, GL_UNSIGNED_SHORT, &(((char *)0)[mu->geom_offs]));
+	}
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+	glBindBufferBase(GL_UNIFORM_BUFFER, sprog_dlight_uniform_bindings.u_model, 0);
+	glBindBufferBase(GL_UNIFORM_BUFFER, sprog_dlight_uniform_bindings.u_common, 0);
 
 	GLSL_DefaultShader();
 
+	// Unbind textures
+	glActiveTexture(GL_TEXTURE0 + 1);
+	glBindTexture(GL_TEXTURE_2D, 0);
+	glActiveTexture(GL_TEXTURE0 + 0);
+	glBindTexture(GL_TEXTURE_2D, 0);
+
 	glBindVertexArray(0);
 
-	glBindBufferBase(GL_UNIFORM_BUFFER, sprog_dlight_uniform_bindings.u_common, 0);
+	// And that's all we need to draw!
+	sprog_dlight_ubo_model_count = 0;
+}
+
+static void DrawBrushModel_Inner (const float *mat_model, model_t *clmodel)
+{
+	if (clmodel->gl_numtris == 0) { return; }
+
+	if (sprog_dlight_ubo_model_count > MAX_UBO_MODELS) {
+		Sys_Error("attempted to send too many UBO models");
+	}
+	struct sprog_dlight_ubo_model_s *mu = &sprog_dlight_ubo_model_list[sprog_dlight_ubo_model_count];
+	sprog_dlight_ubo_model_count++;
+	mu->geom_offs = clmodel->gl_firsttri*3*sizeof(unsigned short);
+	mu->geom_len = clmodel->gl_numtris*3;
+	Q_memcpy(mu->mat_model, mat_model, sizeof(mu->mat_model));
 }
 
 /*
@@ -507,19 +541,12 @@ void R_DrawWorld (void)
 
 	currententity = &ent;
 
-	GLSL_UseShader(sprog_dlight);
-	glUniformMatrix4fv(sprog_dlight_uniforms.mat_proj, 1, GL_FALSE, r_proj_3d_matrix);
-	glUniformMatrix4fv(sprog_dlight_uniforms.mat_view, 1, GL_FALSE, r_world_matrix);
-	GLSL_DefaultShader();
-
-	glBindBufferBase(GL_UNIFORM_BUFFER, sprog_dlight_uniform_bindings.u_common, ubo_dlight_common);
 	// handle non-water/non-sky polygons
 	R_RecursiveWorldNode (cl.worldmodel->nodes);
 	// draw world model
 	DrawBrushModel_Inner (mat_model, cl.worldmodel);
 
 	DrawTextureChains ();
-	glBindBufferBase(GL_UNIFORM_BUFFER, sprog_dlight_uniform_bindings.u_common, 0);
 }
 
 

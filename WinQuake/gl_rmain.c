@@ -27,6 +27,7 @@ extern void R_DrawWaterSurfaces (void);
 extern void R_DrawWorld (void);
 extern void R_RenderBrushPoly (msurface_t *fa);
 extern void R_RenderDlights (void);
+extern void R_DispatchModelDraw(void);
 
 extern void V_CalcBlend (void);
 
@@ -1034,6 +1035,8 @@ void R_RenderScene (void)
 	S_ExtraUpdate ();	// don't let sound get messed up if going slow
 
 	R_DrawEntitiesOnList ();
+
+	R_DispatchModelDraw ();
 
 	R_RenderDlights ();
 

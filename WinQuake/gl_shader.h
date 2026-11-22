@@ -40,8 +40,13 @@ extern struct sprog_dlight_ubo_model_s {
 } sprog_dlight_ubo_model_list[MAX_UBO_MODELS];
 extern size_t sprog_dlight_ubo_model_count;
 extern GLuint ubo_dlight_common;
+struct dlight_in_ubo_s {
+	GLfloat pos[3];
+	GLfloat radius;
+};
 extern struct sprog_dlight_ubo_common_s {
 	GLfloat light_style_table[256][4];
+	struct dlight_in_ubo_s dlights[MAX_DLIGHTS];
 } sprog_dlight_ubo_common;
 extern GLuint ubo_dlight_model;
 

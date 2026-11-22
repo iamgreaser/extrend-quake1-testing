@@ -144,8 +144,14 @@ void R_RenderDlights (void)
 	l = cl_dlights;
 	for (i=0 ; i<MAX_DLIGHTS ; i++, l++)
 	{
-		if (l->die < cl.time || !l->radius)
+		if (l->die < cl.time || !l->radius) {
+			sprog_dlight_ubo_common.dlights[i].radius = 0.0f;
 			continue;
+		}
+		sprog_dlight_ubo_common.dlights[i].pos[0] = l->origin[0];
+		sprog_dlight_ubo_common.dlights[i].pos[1] = l->origin[1];
+		sprog_dlight_ubo_common.dlights[i].pos[2] = l->origin[2];
+		sprog_dlight_ubo_common.dlights[i].radius = l->radius;
 		R_RenderDlight (l);
 	}
 

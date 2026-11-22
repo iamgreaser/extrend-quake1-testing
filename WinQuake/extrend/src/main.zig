@@ -130,6 +130,14 @@ pub fn main(init: std.process.Init) !void {
         \\varying mediump vec2 v_tc_lightmap;
         \\varying mediump vec4 v_light_scale;
         \\varying mediump vec4 v_tc_main_bounds;
+        \\varying mediump vec3 v_wpos;
+        \\struct dlight_t {
+        \\  highp vec4 pos_and_radius;
+        \\};
+        \\uniform u_common {
+        \\  highp float light_style_table[256];
+        \\  highp dlight_t dlights[32];
+        \\};
         ,
         .vertex =
         \\uniform highp mat4 mat_proj;
@@ -144,15 +152,13 @@ pub fn main(init: std.process.Init) !void {
         \\};
         \\// uniform float realtime;
         \\// uniform float distortion_strength;
-        \\uniform u_common {
-        \\  highp float light_style_table[256];
-        \\};
         \\void main() {
         \\  highp vec4 v = vec4(i_vertex, 1.0);
         \\  // v.xy += vec2(
         \\  //   distortion_strength*sin(v.y*0.05+realtime)*sin(v.z*0.05+realtime),
         \\  //   distortion_strength*sin(v.x*0.05+realtime)*sin(v.z*0.05+realtime));
         \\  gl_Position = mat_proj * mat_view * per_model[model_idx].mat_model * v;
+        \\  v_wpos = (per_model[model_idx].mat_model * v).xyz;
         \\  v_light_scale = vec4(
         \\    light_style_table[i_light_style[0]],
         \\    light_style_table[i_light_style[1]],
@@ -170,7 +176,14 @@ pub fn main(init: std.process.Init) !void {
         \\void main() {
         \\  mediump vec4 t_main = texture2D(tex_main, mod(v_tc_main, 1.0) * v_tc_main_bounds.zw + v_tc_main_bounds.xy);
         \\  mediump float t_light = min(1.0, dot(texture2D(tex_lightmap, v_tc_lightmap), v_light_scale));
-        \\  o_color = t_main * vec4(vec3(t_light), 0.7);
+        \\  // o_color = t_main * vec4(vec3(t_light), 1.0);
+        \\  mediump vec3 c = t_main.rgb * vec3(t_light);
+        \\  for (mediump int i = 0; i < 32; i++) {
+        \\    mediump float dist = distance(v_wpos, dlights[i].pos_and_radius.xyz);
+        \\    mediump float rad = dlights[i].pos_and_radius.w;
+        \\    if (dist < rad) { c += vec3(0.2, 0.1, 0.0)*pow((rad-dist)/rad, 2.0)*2.0; }
+        \\  }
+        \\  o_color = vec4(c, t_main.a);
         \\}
         ,
     });

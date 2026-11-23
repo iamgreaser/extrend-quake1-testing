@@ -81,10 +81,13 @@ pub const xtr_camera_t = struct {
 
 pub const xtr_buffer_t = struct {
     gl_object: GL.GLuint = 0,
+    size: u32 = 0,
+    buffer_type: buffer_type_t = .vertex_attributes,
+    access_hint: access_hint_t = .draw_dynamic,
+    data: ?[]u8 = null,
+
     gl_buffer_type: GL.buffer_type_t = .ARRAY_BUFFER,
     gl_access_hint: GL.buffer_usage_t = .DYNAMIC_DRAW,
-    size: u32 = 0,
-    data: ?[]u8 = null,
 
     pub fn deallocate(buffer: *xtr_buffer_t, allocator: std.mem.Allocator) void {
         if (buffer.gl_object != 0) {
@@ -207,9 +210,9 @@ pub const msg_t = union(msgtype_t) {
         used_time_usec: i64,
 
         pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
-            _ = .{ context, allocator, io };
-            const proto_now = msg.used_time_usec;
-            _ = &proto_now;
+            _ = .{ allocator, io };
+            context.last_synced_realtime_usec = msg.used_time_usec;
+            context.last_synced_realtime_local = .now(io, .awake);
             //log.debug("@{d:0>9}.{d:0>6} frame start", .{ @divFloor(proto_now, 1000 * 1000), @as(u32, @intCast(@mod(proto_now, 1000 * 1000))) });
         }
     },
@@ -325,6 +328,8 @@ pub const msg_t = union(msgtype_t) {
                         return error.ProtocolViolation;
                     },
                 };
+                buffer.buffer_type = msg.buffer_type;
+                buffer.access_hint = msg.access_hint;
                 errdefer buffer.deallocate(allocator);
                 buffer.data = if (buffer.data) |data|
                     try allocator.realloc(data, msg.size)
@@ -530,6 +535,103 @@ pub fn deallocate_and_reset(context: *xtr_context_t, allocator: std.mem.Allocato
     for (&context.texture_map) |*texture| {
         texture.deallocate(allocator);
     }
+}
+
+fn write_msg(proto_writer: *std.Io.Writer, io: std.Io, msg: msg_t) !void {
+    var writer_buffer: [0x10000]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&writer_buffer);
+    try helpers.write_any(msg_t, log, io, &writer, msg);
+    const data = writer.buffered();
+    try proto_writer.writeInt(u32, @intCast(data.len), .little);
+    try proto_writer.writeAll(data);
+}
+
+pub fn dump_state(context: *xtr_context_t, io: std.Io, proto_writer: *std.Io.Writer) !void {
+    // Time state
+    try write_msg(proto_writer, io, .{ .frame_control_current_time = .{
+        .time_usec = context.last_synced_realtime_usec,
+    } });
+    try write_msg(proto_writer, io, .{ .frame_control_engine_time = .{
+        .base_time_usec = context.realtime_ref_usec,
+        .base_time_engine = context.realtime_base,
+        .delta1_sec = context.realtime_delta1,
+    } });
+
+    // Cameras
+    for (&context.camera_map, 1..) |*cam, camera_idx| {
+        try write_msg(proto_writer, io, .{ .camera_control_camera_set = .{
+            .camera_idx = @intCast(camera_idx),
+            .view_matrix = cam.mat_view.a,
+            .projection_matrix = cam.mat_proj.a,
+        } });
+    }
+
+    // Textures
+    for (&context.texture_map, 1..) |*texture, texture_idx| {
+        if (texture.gl_object != 0) {
+            try write_msg(proto_writer, io, .{ .texture_control_texture_allocate_2d = .{
+                .texture_idx = @intCast(texture_idx),
+                .data_type = texture.data_type,
+                .interpolation = texture.interpolation,
+                .x_len = texture.x_len,
+                .y_len = texture.y_len,
+            } });
+
+            // TODO: Do larger Y spans
+            const data = texture.data.?;
+            const pixel_size: usize = texture.gl_data_type.external_size_per_pixel();
+            const span_size = pixel_size * @as(usize, texture.x_len);
+            var offset: usize = 0;
+            for (0..texture.y_len) |y| {
+                const slice_len = span_size;
+                const slice = data[offset..][0..slice_len];
+                try write_msg(proto_writer, io, msg_t{ .texture_control_texture_load_2d = .{
+                    .texture_idx = @intCast(texture_idx),
+                    .x_offset = 0,
+                    .y_offset = @intCast(y),
+                    .x_len = @intCast(texture.x_len),
+                    .y_len = 1,
+                    .data = slice,
+                } });
+                offset += slice_len;
+            }
+        }
+    }
+
+    // Buffers
+    for (&context.buffer_map, 1..) |*buffer, buffer_idx| {
+        if (buffer.gl_object != 0) {
+            try write_msg(proto_writer, io, .{ .buffer_control_buffer_allocate = .{
+                .buffer_idx = @intCast(buffer_idx),
+                .size = buffer.size,
+                .buffer_type = buffer.buffer_type,
+                .access_hint = buffer.access_hint,
+            } });
+
+            var offset: usize = 0;
+            const data = buffer.data.?;
+            const max_slice_len: usize = 0x10000 - 2 - (2 + 4);
+            while (offset < data.len) {
+                const slice_len = @min(max_slice_len, data.len - offset);
+                const slice = data[offset..][0..slice_len];
+                try write_msg(proto_writer, io, msg_t{ .buffer_control_buffer_load = .{
+                    .buffer_idx = @intCast(buffer_idx),
+                    .offset = @intCast(offset),
+                    .data = slice,
+                } });
+                offset += slice_len;
+            }
+        }
+    }
+
+    // Emit this frame
+    try write_msg(proto_writer, io, .{ .frame_control_frame_start = .{
+        .used_time_usec = context.last_synced_realtime_usec,
+    } });
+    // add 0.001000 sec
+    try write_msg(proto_writer, io, .{ .frame_control_frame_end = .{
+        .present_time_usec = context.last_synced_realtime_usec + 1000,
+    } });
 }
 
 pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io, proto_reader: *std.Io.Reader) !void {

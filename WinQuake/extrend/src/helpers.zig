@@ -71,3 +71,37 @@ pub fn read_any(comptime T: type, log: anytype, io: Io, reader: *Io.Reader) !T {
         else => |ct_ti| @compileError("unhandled typeinfo " ++ @tagName(ct_ti) ++ " for type " ++ @typeName(T)),
     };
 }
+
+pub fn write_any(comptime T: type, log: anytype, io: Io, writer: *Io.Writer, v: T) !void {
+    switch (@typeInfo(T)) {
+        .int => try writer.writeInt(T, v, .little),
+        .float => |ti_float| try writer.writeInt(@Int(.unsigned, ti_float.bits), @bitCast(v), .little),
+        .@"enum" => try write_any(@TypeOf(@backingInt(v)), log, io, writer, @backingInt(v)),
+        .array => {
+            for (&v) |s| {
+                try write_any(@TypeOf(s), log, io, writer, s);
+            }
+        },
+        .@"union" => {
+            // Read tag
+            switch (v) {
+                inline else => |body, ct_tag| {
+                    try write_any(@TypeOf(ct_tag), log, io, writer, ct_tag);
+                    try write_any(@TypeOf(body), log, io, writer, body);
+                },
+            }
+        },
+        .@"struct" => |ti_struct| {
+            inline for (ti_struct.field_names, ti_struct.field_types) |fi_name, fi_type| {
+                try write_any(fi_type, log, io, writer, @field(v, fi_name));
+            }
+        },
+        else => |ct_ti| {
+            if (T == []const u8) {
+                try writer.writeAll(v);
+            } else {
+                @compileError("unhandled typeinfo " ++ @tagName(ct_ti) ++ " for type " ++ @typeName(T));
+            }
+        },
+    }
+}

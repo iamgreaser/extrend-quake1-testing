@@ -488,6 +488,19 @@ pub fn main(init: std.process.Init) !void {
         // Next frame!
     }
 
+    {
+        const out_file_name = "lastsupper.binlog";
+        log.info("Dumping state to \"{s}\"", .{out_file_name});
+        const out_file = try std.Io.Dir.cwd().createFile(io, out_file_name, .{});
+        defer out_file.close(io);
+        var proto_writer_buffer: [0x10000 + 4]u8 = undefined;
+        var proto_writer = out_file.writer(io, &proto_writer_buffer);
+        {
+            try context.dump_state(io, &proto_writer.interface);
+        }
+        try proto_writer.flush();
+    }
+
     log.info("Final GL error status: {d}", .{GL.GetError()});
 }
 

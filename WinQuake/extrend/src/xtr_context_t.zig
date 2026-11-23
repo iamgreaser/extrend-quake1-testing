@@ -35,6 +35,9 @@ realtime_base: f64 = 0.0,
 realtime_delta1: f64 = 0.0,
 frame_ref_now_usec: i64 = 0,
 
+// Diagnostic
+frame_drops: u32 = 0,
+
 pub const msgtype_t = enum(u16) {
     frame_control_current_time = 0x0101,
     frame_control_frame_start = 0x0102,
@@ -173,6 +176,317 @@ pub const texture_interpolation_t = enum(u8) {
     _,
 };
 
+pub const msg_t = union(msgtype_t) {
+    frame_control_current_time: struct {
+        time_usec: i64,
+
+        pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
+            _ = allocator;
+            context.last_synced_realtime_usec = msg.time_usec;
+            context.last_synced_realtime_local = .now(io, .awake);
+            // ...9 digits of seconds will be enough for now
+            log.debug("@{d:0>9}.{d:0>6} current time", .{ @divFloor(context.last_synced_realtime_usec, 1000 * 1000), @as(u32, @intCast(@mod(context.last_synced_realtime_usec, 1000 * 1000))) });
+        }
+    },
+
+    frame_control_frame_start: struct {
+        used_time_usec: i64,
+
+        pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
+            _ = .{ context, allocator, io };
+            const proto_now = msg.used_time_usec;
+            _ = &proto_now;
+            //log.debug("@{d:0>9}.{d:0>6} frame start", .{ @divFloor(proto_now, 1000 * 1000), @as(u32, @intCast(@mod(proto_now, 1000 * 1000))) });
+        }
+    },
+
+    frame_control_frame_end: struct {
+        present_time_usec: i64,
+
+        pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
+            _ = allocator;
+            context.frame_ref_now_usec = msg.present_time_usec;
+            //log.debug("@{d:0>9}.{d:0>6} frame end", .{ @divFloor(context.frame_ref_now_usec, 1000 * 1000), @as(u32, @intCast(@mod(context.frame_ref_now_usec, 1000 * 1000))) });
+            if (context.last_synced_realtime_local.compare(.eq, .zero)) {
+                log.err("attempted to present a frame without syncing time first", .{});
+                return error.ProtocolViolation;
+            }
+            // Present it if we can!
+            const delta_usec = context.frame_ref_now_usec - context.last_synced_realtime_usec;
+            const delta_local = context.last_synced_realtime_local.durationTo(.now(io, .awake)).toMicroseconds();
+            if (delta_local <= delta_usec) {
+                return error.EndOfFrame;
+            } else {
+                context.frame_drops += 1;
+            }
+        }
+    },
+
+    frame_control_engine_time: struct {
+        base_time_usec: i64,
+        base_time_engine: f64,
+        delta1_sec: f64,
+
+        pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
+            _ = .{ allocator, io };
+            context.realtime_ref_usec = msg.base_time_usec;
+            context.realtime_base = msg.base_time_engine;
+            context.realtime_delta1 = msg.delta1_sec;
+            //log.debug("@{d:0>9}.{d:0>6} engine time {d:9.4} + {d:9.4}x", .{ @divFloor(context.realtime_ref_usec, 1000 * 1000), @as(u32, @intCast(@mod(context.realtime_ref_usec, 1000 * 1000))), context.realtime_base, context.realtime_delta1 });
+        }
+    },
+
+    camera_control_camera_set: struct {
+        camera_idx: u16,
+        view_matrix: [4][4]f32,
+        projection_matrix: [4][4]f32,
+
+        pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
+            _ = .{ allocator, io };
+
+            if (msg.camera_idx < 1) {
+                log.err("invalid camera index {d}", .{msg.camera_idx});
+                return error.ProtocolViolation;
+            }
+            if (msg.camera_idx - 1 < context.camera_map.len) {
+                const cam = &context.camera_map[msg.camera_idx - 1];
+                cam.mat_view = .A(msg.view_matrix);
+                cam.mat_proj = .A(msg.projection_matrix);
+            }
+        }
+    },
+
+    buffer_control_buffer_deallocate: struct {
+        buffer_idx: u16,
+
+        pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
+            _ = io;
+
+            if (msg.buffer_idx < 1) {
+                log.err("invalid buffer index {d}", .{msg.buffer_idx});
+                return error.ProtocolViolation;
+            }
+
+            if ((msg.buffer_idx - 1) < context.buffer_map.len) {
+                const buffer = &context.buffer_map[msg.buffer_idx - 1];
+                buffer.deallocate(allocator);
+            }
+        }
+    },
+
+    buffer_control_buffer_allocate: struct {
+        buffer_idx: u16,
+        size: u32,
+        buffer_type: buffer_type_t,
+        access_hint: access_hint_t,
+
+        pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
+            _ = .{ msg, context, allocator, io };
+
+            if (msg.buffer_idx < 1) {
+                log.err("invalid buffer index {d}", .{msg.buffer_idx});
+                return error.ProtocolViolation;
+            }
+
+            if ((msg.buffer_idx - 1) < context.buffer_map.len) {
+                const buffer = &context.buffer_map[msg.buffer_idx - 1];
+                if (buffer.gl_object == 0) {
+                    buffer.gl_object = (try helpers.ensure_nonzero(log, GL.GenBuffer(), error.Failed, "could not create buffer object", .{}));
+                }
+                buffer.gl_buffer_type = switch (msg.buffer_type) {
+                    .vertex_attributes => .ARRAY_BUFFER,
+                    .vertex_indices => .ELEMENT_ARRAY_BUFFER,
+                    .uniform_block_inputs => .UNIFORM_BUFFER,
+                    else => |v| {
+                        log.err("unhandled buffer type {X:0>2} ({})", .{ @backingInt(v), v });
+                        return error.ProtocolViolation;
+                    },
+                };
+                buffer.gl_access_hint = switch (msg.access_hint) {
+                    .draw_streaming => .STREAM_DRAW,
+                    .draw_static => .STATIC_DRAW,
+                    .no_hint, .draw_dynamic => .DYNAMIC_DRAW,
+                    else => |v| {
+                        log.err("unhandled access hint {X:0>2} ({})", .{ @backingInt(v), v });
+                        return error.ProtocolViolation;
+                    },
+                };
+                errdefer buffer.deallocate(allocator);
+                buffer.data = if (buffer.data) |data|
+                    try allocator.realloc(data, msg.size)
+                else
+                    try allocator.alloc(u8, msg.size);
+                buffer.size = msg.size;
+                GL.BindBuffer(buffer.gl_buffer_type, buffer.gl_object);
+                GL.BufferData(buffer.gl_buffer_type, msg.size, null, buffer.gl_access_hint);
+                GL.BindBuffer(buffer.gl_buffer_type, 0);
+            }
+        }
+    },
+
+    buffer_control_buffer_load: struct {
+        buffer_idx: u16,
+        offset: u32,
+        data: []const u8,
+        pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
+            _ = .{ msg, context, allocator, io };
+
+            if (msg.buffer_idx < 1) {
+                log.err("invalid buffer index {d}", .{msg.buffer_idx});
+                return error.ProtocolViolation;
+            }
+
+            if ((msg.buffer_idx - 1) < context.buffer_map.len) {
+                const buffer = &context.buffer_map[msg.buffer_idx - 1];
+                if (msg.offset +| msg.data.len > buffer.size) {
+                    log.err("buffer chunk upload {d} + {d} overflows buffer size {d}", .{ msg.offset, msg.data.len, buffer.size });
+                    return error.ProtocolViolation;
+                }
+
+                //log.debug("loading chunk {d} offs {d} size {d}", .{ msg.buffer_idx, msg.offset, msg.data.len });
+                GL.BindBuffer(buffer.gl_buffer_type, buffer.gl_object);
+                GL.BufferSubData(buffer.gl_buffer_type, msg.offset, @intCast(msg.data.len), msg.data.ptr);
+                @memcpy(buffer.data.?[msg.offset..][0..msg.data.len], msg.data);
+                GL.BindBuffer(buffer.gl_buffer_type, 0);
+            }
+        }
+    },
+
+    texture_control_texture_deallocate: struct {
+        texture_idx: u16,
+
+        pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
+            _ = .{ allocator, io };
+
+            if (msg.texture_idx < 1) {
+                log.err("invalid texture index {d}", .{msg.texture_idx});
+                return error.ProtocolViolation;
+            }
+
+            if ((msg.texture_idx - 1) < context.texture_map.len) {
+                const texture = &context.texture_map[msg.texture_idx - 1];
+                if (texture.gl_object != 0) {
+                    GL.DeleteTexture(texture.gl_object);
+                    texture.* = .{};
+                }
+            }
+        }
+    },
+
+    texture_control_texture_allocate_2d: struct {
+        texture_idx: u16,
+        data_type: texture_data_type_t,
+        interpolation: texture_interpolation_t,
+        x_len: u16,
+        y_len: u16,
+
+        pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
+            _ = .{ allocator, io };
+
+            if (msg.texture_idx < 1) {
+                log.err("invalid texture index {d}", .{msg.texture_idx});
+                return error.ProtocolViolation;
+            }
+
+            if ((msg.texture_idx - 1) < context.texture_map.len) {
+                const texture = &context.texture_map[msg.texture_idx - 1];
+                if (texture.gl_object != 0) {
+                    // Delete it first, glTexStorage*() has already made the image specs immutable
+                    GL.DeleteTexture(texture.gl_object);
+                    texture.* = .{};
+                }
+                if (texture.gl_object == 0) {
+                    texture.gl_object = (try helpers.ensure_nonzero(log, GL.GenTexture(), error.Failed, "could not create texture object", .{}));
+                }
+                texture.data_type = msg.data_type;
+                texture.interpolation = msg.interpolation;
+                texture.gl_data_type, texture.gl_unsized_format, texture.gl_unsized_type = switch (msg.data_type) {
+                    .RGBA8 => .{ .RGBA8, .RGBA, .UNSIGNED_BYTE },
+                    .RGB32F => .{ .RGB32F, .RGB, .FLOAT },
+                    .RGBA32F => .{ .RGBA32F, .RGBA, .FLOAT },
+                    else => |v| {
+                        log.err("unhandled texture type {X:0>2} ({})", .{ @backingInt(v), v });
+                        return error.ProtocolViolation;
+                    },
+                };
+                texture.gl_mag_filter = switch (msg.interpolation) {
+                    .nearest => .NEAREST,
+                    .linear => .LINEAR,
+                    else => |v| {
+                        log.err("unhandled interpolation type {X:0>2} ({})", .{ @backingInt(v), v });
+                        return error.ProtocolViolation;
+                    },
+                };
+                texture.x_len = msg.x_len;
+                texture.y_len = msg.y_len;
+                texture.mip_levels = 1;
+                // Ensure valid before attempting to mipmap
+                // Must be color-renderable and texture-filterable
+                if (texture.gl_data_type.can_be_mipmapped()) {
+                    // Ensure power-of-2 before attempting to mipmap
+                    if ((msg.x_len & (msg.x_len - 1)) == 0 and (msg.y_len & (msg.y_len - 1)) == 0) {
+                        var xl = msg.x_len;
+                        var yl = msg.y_len;
+                        while (xl > 1 or yl > 1) {
+                            xl = (xl + 1) >> 1;
+                            yl = (yl + 1) >> 1;
+                            texture.mip_levels += 1;
+                        }
+                    }
+                }
+                GL.BindTexture(.TEXTURE_2D, texture.gl_object);
+                GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MAG_FILTER, texture.gl_mag_filter);
+                GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MIN_FILTER, if (texture.mip_levels == 1) .LINEAR else .LINEAR_MIPMAP_LINEAR);
+                GL.TexStorage2D(.TEXTURE_2D, texture.mip_levels, texture.gl_data_type, texture.x_len, texture.y_len);
+                GL.BindTexture(.TEXTURE_2D, 0);
+            }
+        }
+    },
+
+    texture_control_texture_load_2d: struct {
+        texture_idx: u16,
+        x_offset: u16,
+        y_offset: u16,
+        x_len: u16,
+        y_len: u16,
+        data: []const u8,
+
+        pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
+            _ = .{ allocator, io };
+
+            if (msg.texture_idx < 1) {
+                log.err("invalid texture index {d}", .{msg.texture_idx});
+                return error.ProtocolViolation;
+            }
+
+            if ((msg.texture_idx - 1) < context.texture_map.len) {
+                const texture = &context.texture_map[msg.texture_idx - 1];
+                if (msg.x_offset +| msg.x_len > texture.x_len) {
+                    log.err("texture chunk upload x {d} + {d} overflows texture len {d}", .{ msg.x_offset, msg.x_len, texture.x_len });
+                    return error.ProtocolViolation;
+                }
+                if (msg.y_offset +| msg.y_len > texture.y_len) {
+                    log.err("texture chunk upload y {d} + {d} overflows texture len {d}", .{ msg.y_offset, msg.y_len, texture.y_len });
+                    return error.ProtocolViolation;
+                }
+
+                const pixel_size: u32 = texture.gl_data_type.external_size_per_pixel();
+                const needed_size: u64 = (@as(u64, pixel_size) * msg.x_len) * msg.y_len;
+                if (@as(u64, @intCast(msg.data.len)) != needed_size) {
+                    log.err("texture chunk upload buffer of {d} bytes is != {d} bytes needed ({d} bytes per pixel)", .{ msg.data.len, needed_size, pixel_size });
+                    return error.ProtocolViolation;
+                }
+                // if (msg.texture_idx == 3) { log.debug("data {d} {d} {d} {d} {X}", .{ msg.x_offset, msg.y_offset, msg.x_len, msg.y_len, reader.buffered() }); }
+                GL.BindTexture(.TEXTURE_2D, texture.gl_object);
+                GL.TexSubImage2D(.TEXTURE_2D, 0, msg.x_offset, msg.y_offset, msg.x_len, msg.y_len, texture.gl_unsized_format, texture.gl_unsized_type, msg.data.ptr);
+                GL.BindTexture(.TEXTURE_2D, 0);
+
+                texture.pending_mip_recalc = true;
+            }
+        }
+    },
+};
+
 pub fn deallocate_and_reset(context: *xtr_context_t, allocator: std.mem.Allocator) void {
     for (&context.camera_map) |*camera| {
         camera.* = .{};
@@ -188,8 +502,6 @@ pub fn deallocate_and_reset(context: *xtr_context_t, allocator: std.mem.Allocato
 }
 
 pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io, proto_reader: *std.Io.Reader) !void {
-    var frame_drops: u32 = 0;
-
     each_msg: while (context.proto_reader_alive) {
         const msglen = proto_reader.takeInt(u32, .little) catch |e| switch (e) {
             error.EndOfStream => {
@@ -203,279 +515,14 @@ pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator
         var reader = std.Io.Reader.fixed(msgbuf);
         {
             // DO NOT TOUCH proto_reader WHILE WE LOOK AT THE BUFFER, IT WILL BREAK THINGS
-            const msgtype: msgtype_t = @fromBackingInt(@intCast(try reader.takeInt(u16, .little)));
-            //log.debug("msgtype {d} {}", .{ msglen, msgtype });
-            switch (msgtype) {
-                .frame_control_current_time => {
-                    context.last_synced_realtime_usec = try reader.takeInt(i64, .little);
-                    context.last_synced_realtime_local = .now(io, .awake);
-                    // ...9 digits of seconds will be enough for now
-                    log.debug("@{d:0>9}.{d:0>6} current time", .{ @divFloor(context.last_synced_realtime_usec, 1000 * 1000), @as(u32, @intCast(@mod(context.last_synced_realtime_usec, 1000 * 1000))) });
-                },
-
-                .frame_control_frame_start => {
-                    const proto_now = try reader.takeInt(i64, .little);
-                    _ = &proto_now;
-                    //log.debug("@{d:0>9}.{d:0>6} frame start", .{ @divFloor(proto_now, 1000 * 1000), @as(u32, @intCast(@mod(proto_now, 1000 * 1000))) });
-                },
-
-                .frame_control_frame_end => {
-                    context.frame_ref_now_usec = try reader.takeInt(i64, .little);
-                    //log.debug("@{d:0>9}.{d:0>6} frame end", .{ @divFloor(context.frame_ref_now_usec, 1000 * 1000), @as(u32, @intCast(@mod(context.frame_ref_now_usec, 1000 * 1000))) });
-                    if (context.last_synced_realtime_local.compare(.eq, .zero)) {
-                        log.err("attempted to present a frame without syncing time first", .{});
-                        return error.ProtocolViolation;
-                    }
-                    // Present it if we can!
-                    const delta_usec = context.frame_ref_now_usec - context.last_synced_realtime_usec;
-                    const delta_local = context.last_synced_realtime_local.durationTo(.now(io, .awake)).toMicroseconds();
-                    if (delta_local <= delta_usec) {
+            const msg = try helpers.read_any(msg_t, log, io, &reader);
+            switch (msg) {
+                inline else => |submsg| submsg.apply(context, allocator, io) catch |e| switch (@as(@TypeOf(e) || error{EndOfFrame}, e)) {
+                    error.EndOfFrame => {
                         try proto_reader.discardAll(msglen);
                         break :each_msg;
-                    } else {
-                        frame_drops += 1;
-                    }
-                },
-
-                .frame_control_engine_time => {
-                    context.realtime_ref_usec = try reader.takeInt(i64, .little);
-                    context.realtime_base = @bitCast(try reader.takeInt(u64, .little));
-                    context.realtime_delta1 = @bitCast(try reader.takeInt(u64, .little));
-                    //log.debug("@{d:0>9}.{d:0>6} engine time {d:9.4} + {d:9.4}x", .{ @divFloor(context.realtime_ref_usec, 1000 * 1000), @as(u32, @intCast(@mod(context.realtime_ref_usec, 1000 * 1000))), context.realtime_base, context.realtime_delta1 });
-                },
-
-                .camera_control_camera_set => {
-                    const camera_idx = try reader.takeInt(u16, .little);
-
-                    if (camera_idx < 1) {
-                        log.err("invalid camera index {d}", .{camera_idx});
-                        return error.ProtocolViolation;
-                    }
-                    if (camera_idx - 1 < context.camera_map.len) {
-                        const cam = &context.camera_map[camera_idx - 1];
-                        for (&cam.mat_view.a) |*col| {
-                            for (col) |*d| {
-                                d.* = @bitCast(try reader.takeInt(u32, .little));
-                            }
-                        }
-                        for (&cam.mat_proj.a) |*col| {
-                            for (col) |*d| {
-                                d.* = @bitCast(try reader.takeInt(u32, .little));
-                            }
-                        }
-                    }
-                },
-
-                .buffer_control_buffer_deallocate => {
-                    const buffer_idx = try reader.takeInt(u16, .little);
-
-                    if (buffer_idx < 1) {
-                        log.err("invalid buffer index {d}", .{buffer_idx});
-                        return error.ProtocolViolation;
-                    }
-
-                    if ((buffer_idx - 1) < context.buffer_map.len) {
-                        const buffer = &context.buffer_map[buffer_idx - 1];
-                        buffer.deallocate(allocator);
-                    }
-                },
-
-                .buffer_control_buffer_allocate => {
-                    const buffer_idx = try reader.takeInt(u16, .little);
-                    const size = try reader.takeInt(u32, .little);
-                    const buffer_type: buffer_type_t = @fromBackingInt(try reader.takeInt(u8, .little));
-                    const access_hint: access_hint_t = @fromBackingInt(try reader.takeInt(u8, .little));
-
-                    if (buffer_idx < 1) {
-                        log.err("invalid buffer index {d}", .{buffer_idx});
-                        return error.ProtocolViolation;
-                    }
-
-                    if ((buffer_idx - 1) < context.buffer_map.len) {
-                        const buffer = &context.buffer_map[buffer_idx - 1];
-                        if (buffer.gl_object == 0) {
-                            buffer.gl_object = (try helpers.ensure_nonzero(log, GL.GenBuffer(), error.Failed, "could not create buffer object", .{}));
-                        }
-                        buffer.gl_buffer_type = switch (buffer_type) {
-                            .vertex_attributes => .ARRAY_BUFFER,
-                            .vertex_indices => .ELEMENT_ARRAY_BUFFER,
-                            .uniform_block_inputs => .UNIFORM_BUFFER,
-                            else => |v| {
-                                log.err("unhandled buffer type {X:0>2} ({})", .{ @backingInt(v), v });
-                                return error.ProtocolViolation;
-                            },
-                        };
-                        buffer.gl_access_hint = switch (access_hint) {
-                            .draw_streaming => .STREAM_DRAW,
-                            .draw_static => .STATIC_DRAW,
-                            .no_hint, .draw_dynamic => .DYNAMIC_DRAW,
-                            else => |v| {
-                                log.err("unhandled access hint {X:0>2} ({})", .{ @backingInt(v), v });
-                                return error.ProtocolViolation;
-                            },
-                        };
-                        errdefer buffer.deallocate(allocator);
-                        buffer.data = if (buffer.data) |data|
-                            try allocator.realloc(data, size)
-                        else
-                            try allocator.alloc(u8, size);
-                        buffer.size = size;
-                        GL.BindBuffer(buffer.gl_buffer_type, buffer.gl_object);
-                        GL.BufferData(buffer.gl_buffer_type, size, null, buffer.gl_access_hint);
-                        GL.BindBuffer(buffer.gl_buffer_type, 0);
-                    }
-                },
-
-                .buffer_control_buffer_load => {
-                    const buffer_idx = try reader.takeInt(u16, .little);
-                    const offset = try reader.takeInt(u32, .little);
-                    const size: u32 = @intCast(reader.bufferedLen());
-
-                    if (buffer_idx < 1) {
-                        log.err("invalid buffer index {d}", .{buffer_idx});
-                        return error.ProtocolViolation;
-                    }
-
-                    if ((buffer_idx - 1) < context.buffer_map.len) {
-                        const buffer = &context.buffer_map[buffer_idx - 1];
-                        if (offset +| size > buffer.size) {
-                            log.err("buffer chunk upload {d} + {d} overflows buffer size {d}", .{ offset, size, buffer.size });
-                            return error.ProtocolViolation;
-                        }
-
-                        //log.debug("loading chunk {d} offs {d} size {d}", .{ buffer_idx, offset, size });
-                        GL.BindBuffer(buffer.gl_buffer_type, buffer.gl_object);
-                        GL.BufferSubData(buffer.gl_buffer_type, offset, size, reader.buffered().ptr);
-                        @memcpy(buffer.data.?[offset..][0..size], reader.buffered()[0..size]);
-                        GL.BindBuffer(buffer.gl_buffer_type, 0);
-                    }
-                },
-
-                .texture_control_texture_deallocate => {
-                    const texture_idx = try reader.takeInt(u16, .little);
-
-                    if (texture_idx < 1) {
-                        log.err("invalid texture index {d}", .{texture_idx});
-                        return error.ProtocolViolation;
-                    }
-
-                    if ((texture_idx - 1) < context.texture_map.len) {
-                        const texture = &context.texture_map[texture_idx - 1];
-                        if (texture.gl_object != 0) {
-                            GL.DeleteTexture(texture.gl_object);
-                            texture.* = .{};
-                        }
-                    }
-                },
-
-                .texture_control_texture_allocate_2d => {
-                    const texture_idx = try reader.takeInt(u16, .little);
-                    const data_type: texture_data_type_t = @fromBackingInt(try reader.takeInt(u16, .little));
-                    const interpolation: texture_interpolation_t = @fromBackingInt(try reader.takeInt(u8, .little));
-                    const x_len = try reader.takeInt(u16, .little);
-                    const y_len = try reader.takeInt(u16, .little);
-
-                    if (texture_idx < 1) {
-                        log.err("invalid texture index {d}", .{texture_idx});
-                        return error.ProtocolViolation;
-                    }
-
-                    if ((texture_idx - 1) < context.texture_map.len) {
-                        const texture = &context.texture_map[texture_idx - 1];
-                        if (texture.gl_object != 0) {
-                            // Delete it first, glTexStorage*() has already made the image specs immutable
-                            GL.DeleteTexture(texture.gl_object);
-                            texture.* = .{};
-                        }
-                        if (texture.gl_object == 0) {
-                            texture.gl_object = (try helpers.ensure_nonzero(log, GL.GenTexture(), error.Failed, "could not create texture object", .{}));
-                        }
-                        texture.data_type = data_type;
-                        texture.interpolation = interpolation;
-                        texture.gl_data_type, texture.gl_unsized_format, texture.gl_unsized_type = switch (data_type) {
-                            .RGBA8 => .{ .RGBA8, .RGBA, .UNSIGNED_BYTE },
-                            .RGB32F => .{ .RGB32F, .RGB, .FLOAT },
-                            .RGBA32F => .{ .RGBA32F, .RGBA, .FLOAT },
-                            else => |v| {
-                                log.err("unhandled texture type {X:0>2} ({})", .{ @backingInt(v), v });
-                                return error.ProtocolViolation;
-                            },
-                        };
-                        texture.gl_mag_filter = switch (interpolation) {
-                            .nearest => .NEAREST,
-                            .linear => .LINEAR,
-                            else => |v| {
-                                log.err("unhandled interpolation type {X:0>2} ({})", .{ @backingInt(v), v });
-                                return error.ProtocolViolation;
-                            },
-                        };
-                        texture.x_len = x_len;
-                        texture.y_len = y_len;
-                        texture.mip_levels = 1;
-                        // Ensure valid before attempting to mipmap
-                        // Must be color-renderable and texture-filterable
-                        if (texture.gl_data_type.can_be_mipmapped()) {
-                            // Ensure power-of-2 before attempting to mipmap
-                            if ((x_len & (x_len - 1)) == 0 and (y_len & (y_len - 1)) == 0) {
-                                var xl = x_len;
-                                var yl = y_len;
-                                while (xl > 1 or yl > 1) {
-                                    xl = (xl + 1) >> 1;
-                                    yl = (yl + 1) >> 1;
-                                    texture.mip_levels += 1;
-                                }
-                            }
-                        }
-                        GL.BindTexture(.TEXTURE_2D, texture.gl_object);
-                        GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MAG_FILTER, texture.gl_mag_filter);
-                        GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MIN_FILTER, if (texture.mip_levels == 1) .LINEAR else .LINEAR_MIPMAP_LINEAR);
-                        GL.TexStorage2D(.TEXTURE_2D, texture.mip_levels, texture.gl_data_type, texture.x_len, texture.y_len);
-                        GL.BindTexture(.TEXTURE_2D, 0);
-                    }
-                },
-
-                .texture_control_texture_load_2d => {
-                    const texture_idx = try reader.takeInt(u16, .little);
-                    const x_offset = try reader.takeInt(u16, .little);
-                    const y_offset = try reader.takeInt(u16, .little);
-                    const x_len = try reader.takeInt(u16, .little);
-                    const y_len = try reader.takeInt(u16, .little);
-                    const size: u32 = @intCast(reader.bufferedLen());
-
-                    if (texture_idx < 1) {
-                        log.err("invalid texture index {d}", .{texture_idx});
-                        return error.ProtocolViolation;
-                    }
-
-                    if ((texture_idx - 1) < context.texture_map.len) {
-                        const texture = &context.texture_map[texture_idx - 1];
-                        if (x_offset +| x_len > texture.x_len) {
-                            log.err("texture chunk upload x {d} + {d} overflows texture len {d}", .{ x_offset, x_len, texture.x_len });
-                            return error.ProtocolViolation;
-                        }
-                        if (y_offset +| y_len > texture.y_len) {
-                            log.err("texture chunk upload y {d} + {d} overflows texture len {d}", .{ y_offset, y_len, texture.y_len });
-                            return error.ProtocolViolation;
-                        }
-
-                        const pixel_size: u32 = texture.gl_data_type.external_size_per_pixel();
-                        const needed_size: u64 = (@as(u64, pixel_size) * x_len) * y_len;
-                        if (size != needed_size) {
-                            log.err("texture chunk upload buffer of {d} bytes is != {d} bytes needed ({d} bytes per pixel)", .{ size, needed_size, pixel_size });
-                            return error.ProtocolViolation;
-                        }
-                        // if (texture_idx == 3) { log.debug("data {d} {d} {d} {d} {X}", .{ x_offset, y_offset, x_len, y_len, reader.buffered() }); }
-                        GL.BindTexture(.TEXTURE_2D, texture.gl_object);
-                        GL.TexSubImage2D(.TEXTURE_2D, 0, x_offset, y_offset, x_len, y_len, texture.gl_unsized_format, texture.gl_unsized_type, reader.buffered().ptr);
-                        GL.BindTexture(.TEXTURE_2D, 0);
-
-                        texture.pending_mip_recalc = true;
-                    }
-                },
-
-                else => |else_msgtype| {
-                    log.err("unhandled input message type {X:0>4} ({})", .{ @backingInt(else_msgtype), else_msgtype });
-                    return error.UnhandledInputMessage;
+                    },
+                    else => |ct_e| return ct_e,
                 },
             }
         }
@@ -483,8 +530,9 @@ pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator
     }
 
     // Deal to frame drops
-    if (frame_drops >= 1) {
-        log.warn("@{d:0>9}.{d:0>6} Frame drops: {d}", .{ @divFloor(context.frame_ref_now_usec, 1000 * 1000), @as(u32, @intCast(@mod(context.frame_ref_now_usec, 1000 * 1000))), frame_drops });
+    if (context.frame_drops >= 1) {
+        log.warn("@{d:0>9}.{d:0>6} Frame drops: {d}", .{ @divFloor(context.frame_ref_now_usec, 1000 * 1000), @as(u32, @intCast(@mod(context.frame_ref_now_usec, 1000 * 1000))), context.frame_drops });
+        context.frame_drops = 0;
     }
 
     // Update mipmap levels

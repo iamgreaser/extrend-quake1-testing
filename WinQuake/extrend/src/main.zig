@@ -60,7 +60,7 @@ pub fn main(init: std.process.Init) !void {
         \\  } else {
         \\    vec3 pos = i_org0 + exp(dt*i_explode)*dt*(i_vel0 + vec3(0.0, 0.0, i_grav)*dt/2.0);
         \\    vec4 spos = mat_view * vec4(pos, 1.0);
-        \\    spos.xy += vec2(i_tc.x, -i_tc.y) * 3.0;
+        \\    spos.xy += vec2(i_tc.x, -i_tc.y) * 3.0 * 2.0;
         \\    gl_Position = mat_proj * spos;
         \\  }
         \\  v_color = (i_rampspeed == 0.0 ? i_color : texture(tex_ramptable, vec2(floor(i_rampoffs + i_rampspeed*dt)/float(8+1+8+1+6+1))).rgb);
@@ -174,8 +174,12 @@ pub fn main(init: std.process.Init) !void {
         \\uniform sampler2D tex_main;
         \\uniform sampler2D tex_lightmap;
         \\void main() {
-        \\  mediump vec4 t_main = texture2D(tex_main, mod(v_tc_main, 1.0) * v_tc_main_bounds.zw + v_tc_main_bounds.xy);
-        \\  mediump float t_light = min(1.0, dot(texture2D(tex_lightmap, v_tc_lightmap), v_light_scale));
+        \\  mediump vec4 t_main = texture(tex_main, mod(v_tc_main, 1.0) * v_tc_main_bounds.zw + v_tc_main_bounds.xy);
+        \\  mediump float t_light = min(1.0, dot(texture(tex_lightmap, v_tc_lightmap), v_light_scale));
+        \\  t_light = pow(t_light, 0.5);
+        \\  mediump vec2 fc = gl_FragCoord.xy*3.141593*2.0/32.0;
+        \\  t_light += sin(fc.x)*sin(fc.y)*0.35/5.0;
+        \\  t_light = floor(t_light*5.0+0.5)/6.0;
         \\  // o_color = t_main * vec4(vec3(t_light), 1.0);
         \\  mediump vec3 c = t_main.rgb * vec3(t_light);
         \\  for (mediump int i = 0; i < 32; i++) {
@@ -192,7 +196,7 @@ pub fn main(init: std.process.Init) !void {
 
     var sprog_postproc_test_novbo = try shader_program_t(struct {}).create(.{
         .common =
-        \\varying mediump vec2 v_spos;
+        \\varying highp vec2 v_spos;
         ,
         .vertex =
         \\void main() {
@@ -203,12 +207,76 @@ pub fn main(init: std.process.Init) !void {
         ,
         .fragment =
         \\out mediump vec4 o_color;
+        \\uniform mediump sampler2D tex_color;
+        \\uniform highp sampler2D tex_depth;
+        \\uniform highp mat4 mat_proj;
+        \\uniform highp mat4 mat_view;
+        \\//uniform highp mat4 imat_view;
         \\void main() {
-        \\  o_color = vec4(v_spos, 0.5, 1.0);
+        \\  //highp mat4 imat_proj = inverse(mat_proj);
+        \\  highp mat4 imat_view = inverse(mat_view);
+        \\  highp float d = texture(tex_depth, v_spos).r;
+        \\  // r_proj_3d_matrix[(2*4)+2] = -((zFar+zNear)/(zFar-zNear));
+        \\  // r_proj_3d_matrix[(3*4)+2] = -((2.0f*zFar*zNear)/(zFar-zNear));
+        \\  // r_proj_3d_matrix[(2*4)+3] = -1.0f; <-- [2][3]
+        \\  // r_proj_3d_matrix[(3*4)+3] = 0.0f;
+        \\  highp float pA = mat_proj[2][2];
+        \\  highp float pB = mat_proj[3][2];
+        \\  highp float zdist = -pB/(d+pA);
+        \\  highp vec4 eff_pos = vec4(vec2(v_spos*2.0 - 1.0)*vec2(1.0/mat_proj[0][0], 1.0/mat_proj[1][1])*-zdist, zdist, 1.0);
+        \\  //highp vec4 eff_pos = vec4(vec2(v_spos*2.0 - 1.0)*-zdist, (pA*zdist + pB), -zdist);
+        \\  //eff_pos = imat_proj * eff_pos;
+        \\  eff_pos.w = 0.0;
+        \\  eff_pos = imat_view * eff_pos;
+        \\  eff_pos += mod(imat_view * vec4(0.0, 0.0, 0.0, 1.0), 64.0);
+        \\  //eff_pos += imat_view * vec4(0.0, 0.0, 0.0, 1.0);
+        \\  eff_pos.xyz = mod(eff_pos.xyz, 64.0);
+        \\  eff_pos.xyz /= 64.0;
+        \\  mediump vec3 c = texture(tex_color, v_spos).rgb;
+        \\  //highp vec3 c = mod(eff_pos.xyz, vec3(1.0));
+        \\  mediump float dnx = textureOffset(tex_depth, v_spos, ivec2(-2, 0)).r-d;
+        \\  mediump float dny = textureOffset(tex_depth, v_spos, ivec2( 0,-2)).r-d;
+        \\  mediump float dpx = d-textureOffset(tex_depth, v_spos, ivec2( 2, 0)).r;
+        \\  mediump float dpy = d-textureOffset(tex_depth, v_spos, ivec2( 0, 2)).r;
+        \\  mediump float ddx = (dpx-dnx)*d;
+        \\  mediump float ddy = (dpy-dny)*d;
+        \\  mediump float ddlarge = max(abs(ddx), abs(ddy));
+        \\  //if (ddlarge >= 0.000002) { c = vec3(1.0, 0.5, 0.0); }
+        \\  if (ddlarge >= 0.000002) { c = vec3(0.0, 0.0, 0.0); }
+        \\  o_color = vec4(c, 1.0);
         \\}
         ,
     });
     defer sprog_postproc_test_novbo.delete();
+
+    // Create postproc FBO and textures
+    var fbo_postproc: GL.GLuint = 0;
+    GL.GenFramebuffers(1, @ptrCast(&fbo_postproc));
+    defer GL.DeleteFramebuffers(1, @ptrCast(&fbo_postproc));
+    const tex_postproc_color = GL.GenTexture();
+    defer GL.DeleteTexture(tex_postproc_color);
+    const tex_postproc_depth = GL.GenTexture();
+    defer GL.DeleteTexture(tex_postproc_depth);
+    {
+        GL.BindTexture(.TEXTURE_2D, tex_postproc_color);
+        defer GL.BindTexture(.TEXTURE_2D, 0);
+        GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MAG_FILTER, .LINEAR);
+        GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MIN_FILTER, .LINEAR);
+        GL.TexStorage2D(.TEXTURE_2D, 1, .RGBA8, sdl_host.screen_w, sdl_host.screen_h);
+    }
+    {
+        GL.BindTexture(.TEXTURE_2D, tex_postproc_depth);
+        defer GL.BindTexture(.TEXTURE_2D, 0);
+        GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MAG_FILTER, .LINEAR);
+        GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MIN_FILTER, .LINEAR);
+        GL.TexStorage2D(.TEXTURE_2D, 1, .DEPTH24_STENCIL8, sdl_host.screen_w, sdl_host.screen_h);
+    }
+    {
+        GL.BindFramebuffer(.FRAMEBUFFER, fbo_postproc);
+        defer GL.BindFramebuffer(.FRAMEBUFFER, 0);
+        GL.FramebufferTexture2D(.FRAMEBUFFER, C.GL_COLOR_ATTACHMENT0 + 0, .TEXTURE_2D, tex_postproc_color, 0);
+        GL.FramebufferTexture2D(.FRAMEBUFFER, C.GL_DEPTH_STENCIL_ATTACHMENT, .TEXTURE_2D, tex_postproc_depth, 0);
+    }
 
     // Load input data filename
     //const input_data_fname = "../protodump.binlog";
@@ -253,6 +321,7 @@ pub fn main(init: std.process.Init) !void {
         const cam = &context.camera_map[0];
 
         // Render
+
         // GLES 2.0 doesn't have VAOs, so we need to do this every time. - TODO: Not do the binds every time, because we're using GLES 3.0 now and that does have VAOs
         if (context.buffer_map[2 - 1].gl_object != 0 and context.buffer_map[3 - 1].gl_object != 0 and context.buffer_map[4 - 1].gl_object != 0 and context.buffer_map[5 - 1].gl_object != 0) {
             // Face windings are reversed from usual in Quake
@@ -261,6 +330,13 @@ pub fn main(init: std.process.Init) !void {
             const u_model = &context.buffer_map[4 - 1];
             const u_common = &context.buffer_map[5 - 1];
             // log.debug("lights {any}", .{@as(*align(1) [5]f32, @ptrCast(u_common.data.?[0 .. 5 * 4])).*});
+
+            // Clear FBO textures
+            {
+                GL.BindFramebuffer(.FRAMEBUFFER, fbo_postproc);
+                defer GL.BindFramebuffer(.FRAMEBUFFER, 0);
+                GL.Clear(.{ .COLOR_BUFFER_BIT = true, .DEPTH_BUFFER_BIT = true });
+            }
 
             // Depth-only pass, nearest point (less)
             {
@@ -272,6 +348,9 @@ pub fn main(init: std.process.Init) !void {
                 GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_dlight_depthonly.program), "mat_proj"), 1, .FALSE, &cam.mat_proj);
                 GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_dlight_depthonly.program), "mat_view"), 1, .FALSE, &cam.mat_view);
 
+                GL.BindFramebuffer(.FRAMEBUFFER, fbo_postproc);
+                defer GL.BindFramebuffer(.FRAMEBUFFER, 0);
+
                 GL.BindBufferBase(.UNIFORM_BUFFER, GL.GetUniformBlockIndex(@intCast(sprog_dlight_depthonly.program), "u_model"), u_model.gl_object);
                 defer GL.BindBufferBase(.UNIFORM_BUFFER, GL.GetUniformBlockIndex(@intCast(sprog_dlight_depthonly.program), "u_model"), 0);
                 GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, ibuf.gl_object);
@@ -281,7 +360,6 @@ pub fn main(init: std.process.Init) !void {
                     GL.DrawElements(.TRIANGLES, @intCast(mu.geom_len), .UNSIGNED_SHORT, @ptrFromInt(@as(usize, @intCast(mu.geom_offs))));
                 }
             }
-            GL.Finish();
 
             // Main pass
             {
@@ -298,7 +376,6 @@ pub fn main(init: std.process.Init) !void {
                 GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_dlight.program), "mat_view"), 1, .FALSE, &cam.mat_view);
                 GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_dlight.program), "tex_main"), 0);
                 GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_dlight.program), "tex_lightmap"), 1);
-                GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_dlight.program), "tex_depth"), 2);
                 GL.BindBufferBase(.UNIFORM_BUFFER, GL.GetUniformBlockIndex(@intCast(sprog_dlight.program), "u_common"), u_common.gl_object);
                 defer GL.BindBufferBase(.UNIFORM_BUFFER, GL.GetUniformBlockIndex(@intCast(sprog_dlight.program), "u_common"), 0);
                 GL.BindBufferBase(.UNIFORM_BUFFER, GL.GetUniformBlockIndex(@intCast(sprog_dlight.program), "u_model"), u_model.gl_object);
@@ -318,6 +395,10 @@ pub fn main(init: std.process.Init) !void {
                     GL.ActiveTexture(C.GL_TEXTURE0 + 0);
                     GL.BindTexture(.TEXTURE_2D, 0);
                 });
+
+                GL.BindFramebuffer(.FRAMEBUFFER, fbo_postproc);
+                defer GL.BindFramebuffer(.FRAMEBUFFER, 0);
+
                 GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, ibuf.gl_object);
                 defer GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, 0);
                 for (@as([*]const modelspec_t, @ptrCast(@alignCast(u_model.data.?.ptr)))[0..@divExact(u_model.size, @sizeOf(modelspec_t))], 0..) |*mu, i| {
@@ -325,14 +406,6 @@ pub fn main(init: std.process.Init) !void {
                     GL.DrawElements(.TRIANGLES, @intCast(mu.geom_len), .UNSIGNED_SHORT, @ptrFromInt(@as(usize, @intCast(mu.geom_offs))));
                 }
             }
-        }
-
-        if (false) {
-            GL.Disable(.DEPTH_TEST);
-            defer GL.Enable(.DEPTH_TEST);
-            sprog_postproc_test_novbo.begin(0);
-            defer sprog_postproc_test_novbo.end();
-            GL.DrawArrays(.TRIANGLES, 0, 3);
         }
 
         if (context.buffer_map[1 - 1].gl_object != 0 and context.texture_map[3 - 1].gl_object != 0 and context.texture_map[4 - 1].gl_object != 0) {
@@ -360,9 +433,48 @@ pub fn main(init: std.process.Init) !void {
                 GL.ActiveTexture(C.GL_TEXTURE0 + 0);
                 GL.BindTexture(.TEXTURE_2D, 0);
             });
+
+            GL.BindFramebuffer(.FRAMEBUFFER, fbo_postproc);
+            defer GL.BindFramebuffer(.FRAMEBUFFER, 0);
+
             const points_to_render: c_int = @intCast(@divExact(@as(usize, buf.size), @sizeOf(glparticlevert_t)));
             //log.debug("render {d} points", .{points_to_render});
             GL.DrawArrays(.TRIANGLES, 0, points_to_render);
+        }
+
+        // Final postproc pass
+        GL.Finish();
+        {
+            GL.Disable(.DEPTH_TEST);
+            defer GL.Enable(.DEPTH_TEST);
+            sprog_postproc_test_novbo.begin(0);
+            defer sprog_postproc_test_novbo.end();
+            GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_postproc_test_novbo.program), "mat_proj"), 1, .FALSE, &cam.mat_proj);
+            // Invert here
+            var imat_view = cam.mat_view.transpose();
+            for (0..3) |i| {
+                // TODO!
+                for (0..3) |j| {
+                    imat_view.a[i][3] -= imat_view.a[3][j] * imat_view.a[i][j];
+                }
+                imat_view.a[3][i] = 0.0;
+            }
+            GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_postproc_test_novbo.program), "imat_view"), 1, .FALSE, &imat_view);
+            GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_postproc_test_novbo.program), "mat_view"), 1, .FALSE, &cam.mat_view);
+            GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_postproc_test_novbo.program), "tex_color"), 0);
+            GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_postproc_test_novbo.program), "tex_depth"), 1);
+            GL.ActiveTexture(C.GL_TEXTURE0 + 0);
+            GL.BindTexture(.TEXTURE_2D, tex_postproc_color);
+            GL.ActiveTexture(C.GL_TEXTURE0 + 1);
+            GL.BindTexture(.TEXTURE_2D, tex_postproc_depth);
+            GL.ActiveTexture(C.GL_TEXTURE0 + 0);
+            defer ({
+                GL.ActiveTexture(C.GL_TEXTURE0 + 1);
+                GL.BindTexture(.TEXTURE_2D, 0);
+                GL.ActiveTexture(C.GL_TEXTURE0 + 0);
+                GL.BindTexture(.TEXTURE_2D, 0);
+            });
+            GL.DrawArrays(.TRIANGLES, 0, 3);
         }
 
         // Flip

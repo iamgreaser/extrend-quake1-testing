@@ -7,6 +7,9 @@ const GL = @import("GL.zig");
 
 const xtr_context_t = @This();
 
+// Enable this if you want to test if the locally-stored textures are correct.
+const DEBUG_FULL_IMAGE_UPLOAD: bool = false;
+
 // TODO: Dynamically-sized arrays
 
 // camera   1 = main
@@ -100,6 +103,7 @@ pub const xtr_texture_t = struct {
     interpolation: texture_interpolation_t = .nearest,
     x_len: u16 = 0,
     y_len: u16 = 0,
+    data: ?[]u8 = null,
 
     gl_data_type: GL.sized_internal_format_t = .R8,
     gl_unsized_format: GL.base_internal_format_t = .RED,
@@ -108,6 +112,16 @@ pub const xtr_texture_t = struct {
 
     mip_levels: u16 = 1,
     pending_mip_recalc: bool = false,
+
+    pub fn deallocate(texture: *xtr_texture_t, allocator: std.mem.Allocator) void {
+        if (texture.gl_object != 0) {
+            GL.DeleteBuffer(texture.gl_object);
+        }
+        if (texture.data) |data| {
+            allocator.free(data);
+        }
+        texture.* = .{};
+    }
 };
 
 pub const texture_data_type_t = enum(u16) {
@@ -356,7 +370,7 @@ pub const msg_t = union(msgtype_t) {
         texture_idx: u16,
 
         pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
-            _ = .{ allocator, io };
+            _ = io;
 
             if (msg.texture_idx < 1) {
                 log.err("invalid texture index {d}", .{msg.texture_idx});
@@ -365,10 +379,7 @@ pub const msg_t = union(msgtype_t) {
 
             if ((msg.texture_idx - 1) < context.texture_map.len) {
                 const texture = &context.texture_map[msg.texture_idx - 1];
-                if (texture.gl_object != 0) {
-                    GL.DeleteTexture(texture.gl_object);
-                    texture.* = .{};
-                }
+                texture.deallocate(allocator);
             }
         }
     },
@@ -434,6 +445,13 @@ pub const msg_t = union(msgtype_t) {
                         }
                     }
                 }
+                const pixel_size: u32 = texture.gl_data_type.external_size_per_pixel();
+                const needed_size: u64 = (@as(u64, pixel_size) * msg.x_len) * msg.y_len;
+                errdefer texture.deallocate(allocator);
+                texture.data = if (texture.data) |data|
+                    try allocator.realloc(data, @intCast(needed_size))
+                else
+                    try allocator.alloc(u8, @intCast(needed_size));
                 GL.BindTexture(.TEXTURE_2D, texture.gl_object);
                 GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MAG_FILTER, texture.gl_mag_filter);
                 GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MIN_FILTER, if (texture.mip_levels == 1) .LINEAR else .LINEAR_MIPMAP_LINEAR);
@@ -470,15 +488,28 @@ pub const msg_t = union(msgtype_t) {
                     return error.ProtocolViolation;
                 }
 
-                const pixel_size: u32 = texture.gl_data_type.external_size_per_pixel();
-                const needed_size: u64 = (@as(u64, pixel_size) * msg.x_len) * msg.y_len;
+                const pixel_size: usize = texture.gl_data_type.external_size_per_pixel();
+                const needed_size: usize = (@as(usize, pixel_size) * msg.x_len) * msg.y_len;
                 if (@as(u64, @intCast(msg.data.len)) != needed_size) {
                     log.err("texture chunk upload buffer of {d} bytes is != {d} bytes needed ({d} bytes per pixel)", .{ msg.data.len, needed_size, pixel_size });
                     return error.ProtocolViolation;
                 }
                 // if (msg.texture_idx == 3) { log.debug("data {d} {d} {d} {d} {X}", .{ msg.x_offset, msg.y_offset, msg.x_len, msg.y_len, reader.buffered() }); }
+                // Upload local copy
+                {
+                    const out_stride: usize = pixel_size * texture.x_len;
+                    const out_byte_offset: usize = (pixel_size * msg.x_offset) + (out_stride * msg.y_offset);
+                    const span_size: usize = pixel_size * msg.x_len;
+                    for (0..msg.y_len) |y| {
+                        @memcpy(texture.data.?[out_byte_offset + (out_stride * y) ..][0..span_size], msg.data[span_size * y ..][0..span_size]);
+                    }
+                }
+
                 GL.BindTexture(.TEXTURE_2D, texture.gl_object);
-                GL.TexSubImage2D(.TEXTURE_2D, 0, msg.x_offset, msg.y_offset, msg.x_len, msg.y_len, texture.gl_unsized_format, texture.gl_unsized_type, msg.data.ptr);
+                if (!DEBUG_FULL_IMAGE_UPLOAD) {
+                    // NOTE: If doing full image upload testing, the upload happens as a part of mipmap recalculation.
+                    GL.TexSubImage2D(.TEXTURE_2D, 0, msg.x_offset, msg.y_offset, msg.x_len, msg.y_len, texture.gl_unsized_format, texture.gl_unsized_type, msg.data.ptr);
+                }
                 GL.BindTexture(.TEXTURE_2D, 0);
 
                 texture.pending_mip_recalc = true;
@@ -497,7 +528,7 @@ pub fn deallocate_and_reset(context: *xtr_context_t, allocator: std.mem.Allocato
     }
 
     for (&context.texture_map) |*texture| {
-        texture.* = .{};
+        texture.deallocate(allocator);
     }
 }
 
@@ -540,6 +571,10 @@ pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator
         if (texture.pending_mip_recalc) {
             if (texture.mip_levels > 1) {
                 GL.BindTexture(.TEXTURE_2D, texture.gl_object);
+                // TEST: Full image upload, less painfully slow edition
+                if (DEBUG_FULL_IMAGE_UPLOAD) {
+                    GL.TexSubImage2D(.TEXTURE_2D, 0, 0, 0, texture.x_len, texture.y_len, texture.gl_unsized_format, texture.gl_unsized_type, texture.data.?.ptr);
+                }
                 GL.GenerateMipmap(.TEXTURE_2D);
                 GL.BindTexture(.TEXTURE_2D, 0);
             }

@@ -66,6 +66,14 @@ pub fn objmap_t(comptime T: type, comptime N: usize) type {
             return &opt_ptr.*.?;
         }
 
+        pub fn existing_mutable_ptr(om: *@This(), idx1: u16) error{ProtocolViolation}!?*T {
+            const opt_ptr = ((try om.find_opt_ptr_reference(idx1)) orelse return null);
+            return &(opt_ptr.* orelse {
+                log.err("attempted to use unallocated {s} index {d}", .{ @typeName(T), idx1 });
+                return error.ProtocolViolation;
+            });
+        }
+
         pub fn deallocate_idx(om: *@This(), idx1: u16) void {
             if (om.find_opt_ptr_reference(idx1) catch |e| {
                 log.err("invalid {s} index {d} ({})", .{ @typeName(T), idx1, e });
@@ -473,7 +481,7 @@ pub const msg_t = union(msgtype_t) {
         pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
             _ = .{ msg, context, allocator, io };
 
-            if (try context.buffer_map.mutable_ptr(msg.buffer_idx)) |buffer| {
+            if (try context.buffer_map.existing_mutable_ptr(msg.buffer_idx)) |buffer| {
                 if (msg.offset +| msg.data.len > buffer.size) {
                     log.err("buffer chunk upload {d} + {d} overflows buffer size {d}", .{ msg.offset, msg.data.len, buffer.size });
                     return error.ProtocolViolation;
@@ -589,7 +597,7 @@ pub const msg_t = union(msgtype_t) {
         pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
             _ = .{ allocator, io };
 
-            if (try context.texture_map.mutable_ptr(msg.texture_idx)) |texture| {
+            if (try context.texture_map.existing_mutable_ptr(msg.texture_idx)) |texture| {
                 if (msg.x_offset +| msg.x_len > texture.x_len) {
                     log.err("texture chunk upload x {d} + {d} overflows texture len {d}", .{ msg.x_offset, msg.x_len, texture.x_len });
                     return error.ProtocolViolation;

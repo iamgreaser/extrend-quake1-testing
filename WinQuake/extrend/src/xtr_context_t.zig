@@ -13,20 +13,20 @@ const DEBUG_FULL_IMAGE_UPLOAD: bool = false;
 // TODO: Dynamically-sized arrays
 
 // camera   1 = main
-camera_map: [1]xtr_camera_t = @splat(.{}),
+camera_map: objmap_t(xtr_camera_t, 1) = .{},
 
 // buffer   1 = particle data
 // buffer   2 = world triangles
 // buffer   3 = world indices
 // buffer   4 = separate world geometry + uniform blocks
 // buffer   5 = common world uniform block
-buffer_map: [5]xtr_buffer_t = @splat(.{}),
+buffer_map: objmap_t(xtr_buffer_t, 5) = .{},
 
 // texture   1 = world lightmap
 // texture   2 = world main texture
 // texture   3 = particle image
 // texture   4 = particle ramp lookup table
-texture_map: [4]xtr_texture_t = @splat(.{}),
+texture_map: objmap_t(xtr_texture_t, 4) = .{},
 
 proto_reader_alive: bool = true,
 
@@ -40,6 +40,91 @@ frame_ref_now_usec: i64 = 0,
 
 // Diagnostic
 frame_drops: u32 = 0,
+
+pub fn objmap_t(comptime T: type, comptime N: usize) type {
+    return struct {
+        pub const len = N;
+        a: [N]?T = @splat(null),
+
+        pub fn ensure_mutable_ptr(om: *@This(), idx1: u16) !?*T {
+            if (idx1 < 1) {
+                log.err("invalid {s} index {d}", .{ @typeName(T), idx1 });
+                return error.ProtocolViolation;
+            } else {
+                const idx0 = idx1 - 1;
+                if (idx0 < om.a.len) {
+                    if (om.a[idx0]) |*obj| {
+                        return obj;
+                    } else {
+                        om.a[idx0] = .{};
+                        return &om.a[idx0].?;
+                    }
+                } else {
+                    return null;
+                }
+            }
+        }
+
+        pub fn deallocate_idx(om: *@This(), idx1: u16) void {
+            if (idx1 < 1) {
+                log.err("invalid {s} index {d}", .{ @typeName(T), idx1 });
+                // can't do an error here, shouldn't happen here, panic instead
+                @panic("invalid index to deallocate");
+                //return error.ProtocolViolation;
+            } else {
+                const idx0 = idx1 - 1;
+                if (idx0 < om.a.len) {
+                    om.a[idx0] = null;
+                }
+            }
+        }
+
+        pub fn mutable_ptr(om: *@This(), idx1: u16) !?*T {
+            if (idx1 < 1) {
+                log.err("invalid {s} index {d}", .{ @typeName(T), idx1 });
+                return error.ProtocolViolation;
+            } else {
+                const idx0 = idx1 - 1;
+                if (idx0 < om.a.len) {
+                    if (om.a[idx0]) |*obj| {
+                        return obj;
+                    } else {
+                        return null;
+                    }
+                } else {
+                    return null;
+                }
+            }
+        }
+
+        pub fn const_ptr(om: *@This(), idx1: u16) !?*const T {
+            if (idx1 < 1) {
+                log.err("invalid {s} index {d}", .{ @typeName(T), idx1 });
+                return error.ProtocolViolation;
+            } else {
+                const idx0 = idx1 - 1;
+                if (idx0 < om.a.len) {
+                    if (om.a[idx0]) |*obj| {
+                        return obj;
+                    } else {
+                        return null;
+                    }
+                } else {
+                    return null;
+                }
+            }
+        }
+
+        pub fn deallocate_and_reset(om: *@This(), allocator: std.mem.Allocator) void {
+            for (&om.a) |*opt_obj| {
+                if (opt_obj.*) |*obj| {
+                    obj.deallocate_and_reset(allocator);
+                    opt_obj.* = null;
+                }
+            }
+        }
+    };
+}
 
 pub const msgtype_t = enum(u16) {
     frame_control_current_time = 0x0101,
@@ -77,6 +162,11 @@ pub const access_hint_t = enum(u8) {
 pub const xtr_camera_t = struct {
     mat_proj: GL.mat4 = GL.mat4.identity(),
     mat_view: GL.mat4 = GL.mat4.identity(),
+
+    pub fn deallocate_and_reset(cam: *xtr_camera_t, allocator: std.mem.Allocator) void {
+        _ = allocator;
+        cam.* = .{};
+    }
 };
 
 pub const xtr_buffer_t = struct {
@@ -89,7 +179,7 @@ pub const xtr_buffer_t = struct {
     gl_buffer_type: GL.buffer_type_t = .ARRAY_BUFFER,
     gl_access_hint: GL.buffer_usage_t = .DYNAMIC_DRAW,
 
-    pub fn deallocate(buffer: *xtr_buffer_t, allocator: std.mem.Allocator) void {
+    pub fn deallocate_and_reset(buffer: *xtr_buffer_t, allocator: std.mem.Allocator) void {
         if (buffer.gl_object != 0) {
             GL.DeleteBuffer(buffer.gl_object);
         }
@@ -116,7 +206,7 @@ pub const xtr_texture_t = struct {
     mip_levels: u16 = 1,
     pending_mip_recalc: bool = false,
 
-    pub fn deallocate(texture: *xtr_texture_t, allocator: std.mem.Allocator) void {
+    pub fn deallocate_and_reset(texture: *xtr_texture_t, allocator: std.mem.Allocator) void {
         if (texture.gl_object != 0) {
             GL.DeleteBuffer(texture.gl_object);
         }
@@ -263,12 +353,7 @@ pub const msg_t = union(msgtype_t) {
         pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
             _ = .{ allocator, io };
 
-            if (msg.camera_idx < 1) {
-                log.err("invalid camera index {d}", .{msg.camera_idx});
-                return error.ProtocolViolation;
-            }
-            if (msg.camera_idx - 1 < context.camera_map.len) {
-                const cam = &context.camera_map[msg.camera_idx - 1];
+            if (try context.camera_map.ensure_mutable_ptr(msg.camera_idx)) |cam| {
                 cam.mat_view = .A(msg.view_matrix);
                 cam.mat_proj = .A(msg.projection_matrix);
             }
@@ -281,14 +366,9 @@ pub const msg_t = union(msgtype_t) {
         pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
             _ = io;
 
-            if (msg.buffer_idx < 1) {
-                log.err("invalid buffer index {d}", .{msg.buffer_idx});
-                return error.ProtocolViolation;
-            }
-
-            if ((msg.buffer_idx - 1) < context.buffer_map.len) {
-                const buffer = &context.buffer_map[msg.buffer_idx - 1];
-                buffer.deallocate(allocator);
+            if (try context.buffer_map.mutable_ptr(msg.buffer_idx)) |buffer| {
+                buffer.deallocate_and_reset(allocator);
+                context.buffer_map.deallocate_idx(msg.buffer_idx);
             }
         }
     },
@@ -302,13 +382,7 @@ pub const msg_t = union(msgtype_t) {
         pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
             _ = .{ msg, context, allocator, io };
 
-            if (msg.buffer_idx < 1) {
-                log.err("invalid buffer index {d}", .{msg.buffer_idx});
-                return error.ProtocolViolation;
-            }
-
-            if ((msg.buffer_idx - 1) < context.buffer_map.len) {
-                const buffer = &context.buffer_map[msg.buffer_idx - 1];
+            if (try context.buffer_map.ensure_mutable_ptr(msg.buffer_idx)) |buffer| {
                 if (buffer.gl_object == 0) {
                     buffer.gl_object = (try helpers.ensure_nonzero(log, GL.GenBuffer(), error.Failed, "could not create buffer object", .{}));
                 }
@@ -332,7 +406,7 @@ pub const msg_t = union(msgtype_t) {
                 };
                 buffer.buffer_type = msg.buffer_type;
                 buffer.access_hint = msg.access_hint;
-                errdefer buffer.deallocate(allocator);
+                errdefer buffer.deallocate_and_reset(allocator);
                 if (buffer.size != msg.size) {
                     log.debug("buffer {d} realloc {d} -> {d}", .{ msg.buffer_idx, buffer.size, msg.size });
                     buffer.data = if (buffer.data) |data|
@@ -358,13 +432,7 @@ pub const msg_t = union(msgtype_t) {
         pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
             _ = .{ msg, context, allocator, io };
 
-            if (msg.buffer_idx < 1) {
-                log.err("invalid buffer index {d}", .{msg.buffer_idx});
-                return error.ProtocolViolation;
-            }
-
-            if ((msg.buffer_idx - 1) < context.buffer_map.len) {
-                const buffer = &context.buffer_map[msg.buffer_idx - 1];
+            if (try context.buffer_map.mutable_ptr(msg.buffer_idx)) |buffer| {
                 if (msg.offset +| msg.data.len > buffer.size) {
                     log.err("buffer chunk upload {d} + {d} overflows buffer size {d}", .{ msg.offset, msg.data.len, buffer.size });
                     return error.ProtocolViolation;
@@ -385,14 +453,9 @@ pub const msg_t = union(msgtype_t) {
         pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
             _ = io;
 
-            if (msg.texture_idx < 1) {
-                log.err("invalid texture index {d}", .{msg.texture_idx});
-                return error.ProtocolViolation;
-            }
-
-            if ((msg.texture_idx - 1) < context.texture_map.len) {
-                const texture = &context.texture_map[msg.texture_idx - 1];
-                texture.deallocate(allocator);
+            if (try context.texture_map.mutable_ptr(msg.texture_idx)) |texture| {
+                texture.deallocate_and_reset(allocator);
+                context.texture_map.deallocate_idx(msg.texture_idx);
             }
         }
     },
@@ -407,13 +470,7 @@ pub const msg_t = union(msgtype_t) {
         pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
             _ = .{ allocator, io };
 
-            if (msg.texture_idx < 1) {
-                log.err("invalid texture index {d}", .{msg.texture_idx});
-                return error.ProtocolViolation;
-            }
-
-            if ((msg.texture_idx - 1) < context.texture_map.len) {
-                const texture = &context.texture_map[msg.texture_idx - 1];
+            if (try context.texture_map.ensure_mutable_ptr(msg.texture_idx)) |texture| {
                 if (texture.gl_object != 0) {
                     // Delete it first, glTexStorage*() has already made the image specs immutable
                     GL.DeleteTexture(texture.gl_object);
@@ -460,7 +517,7 @@ pub const msg_t = union(msgtype_t) {
                 }
                 const pixel_size: u32 = texture.gl_data_type.external_size_per_pixel();
                 const needed_size: usize = (@as(usize, pixel_size) * msg.x_len) * msg.y_len;
-                errdefer texture.deallocate(allocator);
+                errdefer texture.deallocate_and_reset(allocator);
                 if (texture.data == null or needed_size != texture.data.?.len) {
                     log.debug("texture realloc {d} -> {d}", .{ if (texture.data) |data| data.len else 0, needed_size });
                     texture.data = if (texture.data) |data|
@@ -491,13 +548,7 @@ pub const msg_t = union(msgtype_t) {
         pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
             _ = .{ allocator, io };
 
-            if (msg.texture_idx < 1) {
-                log.err("invalid texture index {d}", .{msg.texture_idx});
-                return error.ProtocolViolation;
-            }
-
-            if ((msg.texture_idx - 1) < context.texture_map.len) {
-                const texture = &context.texture_map[msg.texture_idx - 1];
+            if (try context.texture_map.mutable_ptr(msg.texture_idx)) |texture| {
                 if (msg.x_offset +| msg.x_len > texture.x_len) {
                     log.err("texture chunk upload x {d} + {d} overflows texture len {d}", .{ msg.x_offset, msg.x_len, texture.x_len });
                     return error.ProtocolViolation;
@@ -538,17 +589,9 @@ pub const msg_t = union(msgtype_t) {
 };
 
 pub fn deallocate_and_reset(context: *xtr_context_t, allocator: std.mem.Allocator) void {
-    for (&context.camera_map) |*camera| {
-        camera.* = .{};
-    }
-
-    for (&context.buffer_map) |*buffer| {
-        buffer.deallocate(allocator);
-    }
-
-    for (&context.texture_map) |*texture| {
-        texture.deallocate(allocator);
-    }
+    context.camera_map.deallocate_and_reset(allocator);
+    context.buffer_map.deallocate_and_reset(allocator);
+    context.texture_map.deallocate_and_reset(allocator);
 }
 
 fn write_msg(proto_writer: *std.Io.Writer, io: std.Io, msg: msg_t) !void {
@@ -572,69 +615,75 @@ pub fn dump_state(context: *xtr_context_t, io: std.Io, proto_writer: *std.Io.Wri
     } });
 
     // Cameras
-    for (&context.camera_map, 1..) |*cam, camera_idx| {
-        try write_msg(proto_writer, io, .{ .camera_control_camera_set = .{
-            .camera_idx = @intCast(camera_idx),
-            .view_matrix = cam.mat_view.a,
-            .projection_matrix = cam.mat_proj.a,
-        } });
+    for (&context.camera_map.a, 1..) |*opt_cam, camera_idx| {
+        if (opt_cam.*) |*cam| {
+            try write_msg(proto_writer, io, .{ .camera_control_camera_set = .{
+                .camera_idx = @intCast(camera_idx),
+                .view_matrix = cam.mat_view.a,
+                .projection_matrix = cam.mat_proj.a,
+            } });
+        }
     }
 
     // Textures
-    for (&context.texture_map, 1..) |*texture, texture_idx| {
-        if (texture.gl_object != 0) {
-            try write_msg(proto_writer, io, .{ .texture_control_texture_allocate_2d = .{
-                .texture_idx = @intCast(texture_idx),
-                .data_type = texture.data_type,
-                .interpolation = texture.interpolation,
-                .x_len = texture.x_len,
-                .y_len = texture.y_len,
-            } });
+    for (&context.texture_map.a, 1..) |*opt_texture, texture_idx| {
+        if (opt_texture.*) |*texture| {
+            if (texture.gl_object != 0) {
+                try write_msg(proto_writer, io, .{ .texture_control_texture_allocate_2d = .{
+                    .texture_idx = @intCast(texture_idx),
+                    .data_type = texture.data_type,
+                    .interpolation = texture.interpolation,
+                    .x_len = texture.x_len,
+                    .y_len = texture.y_len,
+                } });
 
-            if (texture.data) |data| {
-                // TODO: Do larger Y spans
-                const pixel_size: usize = texture.gl_data_type.external_size_per_pixel();
-                const span_size = pixel_size * @as(usize, texture.x_len);
-                var offset: usize = 0;
-                for (0..texture.y_len) |y| {
-                    const slice_len = span_size;
-                    const slice = data[offset..][0..slice_len];
-                    try write_msg(proto_writer, io, msg_t{ .texture_control_texture_load_2d = .{
-                        .texture_idx = @intCast(texture_idx),
-                        .x_offset = 0,
-                        .y_offset = @intCast(y),
-                        .x_len = @intCast(texture.x_len),
-                        .y_len = 1,
-                        .data = slice,
-                    } });
-                    offset += slice_len;
+                if (texture.data) |data| {
+                    // TODO: Do larger Y spans
+                    const pixel_size: usize = texture.gl_data_type.external_size_per_pixel();
+                    const span_size = pixel_size * @as(usize, texture.x_len);
+                    var offset: usize = 0;
+                    for (0..texture.y_len) |y| {
+                        const slice_len = span_size;
+                        const slice = data[offset..][0..slice_len];
+                        try write_msg(proto_writer, io, msg_t{ .texture_control_texture_load_2d = .{
+                            .texture_idx = @intCast(texture_idx),
+                            .x_offset = 0,
+                            .y_offset = @intCast(y),
+                            .x_len = @intCast(texture.x_len),
+                            .y_len = 1,
+                            .data = slice,
+                        } });
+                        offset += slice_len;
+                    }
                 }
             }
         }
     }
 
     // Buffers
-    for (&context.buffer_map, 1..) |*buffer, buffer_idx| {
-        if (buffer.gl_object != 0) {
-            try write_msg(proto_writer, io, .{ .buffer_control_buffer_allocate = .{
-                .buffer_idx = @intCast(buffer_idx),
-                .size = buffer.size,
-                .buffer_type = buffer.buffer_type,
-                .access_hint = buffer.access_hint,
-            } });
+    for (&context.buffer_map.a, 1..) |*opt_buffer, buffer_idx| {
+        if (opt_buffer.*) |*buffer| {
+            if (buffer.gl_object != 0) {
+                try write_msg(proto_writer, io, .{ .buffer_control_buffer_allocate = .{
+                    .buffer_idx = @intCast(buffer_idx),
+                    .size = buffer.size,
+                    .buffer_type = buffer.buffer_type,
+                    .access_hint = buffer.access_hint,
+                } });
 
-            if (buffer.data) |data| {
-                var offset: usize = 0;
-                const max_slice_len: usize = 0x10000 - 2 - (2 + 4);
-                while (offset < data.len) {
-                    const slice_len = @min(max_slice_len, data.len - offset);
-                    const slice = data[offset..][0..slice_len];
-                    try write_msg(proto_writer, io, msg_t{ .buffer_control_buffer_load = .{
-                        .buffer_idx = @intCast(buffer_idx),
-                        .offset = @intCast(offset),
-                        .data = slice,
-                    } });
-                    offset += slice_len;
+                if (buffer.data) |data| {
+                    var offset: usize = 0;
+                    const max_slice_len: usize = 0x10000 - 2 - (2 + 4);
+                    while (offset < data.len) {
+                        const slice_len = @min(max_slice_len, data.len - offset);
+                        const slice = data[offset..][0..slice_len];
+                        try write_msg(proto_writer, io, msg_t{ .buffer_control_buffer_load = .{
+                            .buffer_idx = @intCast(buffer_idx),
+                            .offset = @intCast(offset),
+                            .data = slice,
+                        } });
+                        offset += slice_len;
+                    }
                 }
             }
         }
@@ -686,18 +735,20 @@ pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator
     }
 
     // Update mipmap levels
-    for (&context.texture_map) |*texture| {
-        if (texture.pending_mip_recalc) {
-            if (texture.mip_levels > 1) {
-                GL.BindTexture(.TEXTURE_2D, texture.gl_object);
-                // TEST: Full image upload, less painfully slow edition
-                if (DEBUG_FULL_IMAGE_UPLOAD) {
-                    GL.TexSubImage2D(.TEXTURE_2D, 0, 0, 0, texture.x_len, texture.y_len, texture.gl_unsized_format, texture.gl_unsized_type, texture.data.?.ptr);
+    for (&context.texture_map.a) |*opt_texture| {
+        if (opt_texture.*) |*texture| {
+            if (texture.pending_mip_recalc) {
+                if (texture.mip_levels > 1) {
+                    GL.BindTexture(.TEXTURE_2D, texture.gl_object);
+                    // TEST: Full image upload, less painfully slow edition
+                    if (DEBUG_FULL_IMAGE_UPLOAD) {
+                        GL.TexSubImage2D(.TEXTURE_2D, 0, 0, 0, texture.x_len, texture.y_len, texture.gl_unsized_format, texture.gl_unsized_type, texture.data.?.ptr);
+                    }
+                    GL.GenerateMipmap(.TEXTURE_2D);
+                    GL.BindTexture(.TEXTURE_2D, 0);
                 }
-                GL.GenerateMipmap(.TEXTURE_2D);
-                GL.BindTexture(.TEXTURE_2D, 0);
+                texture.pending_mip_recalc = false;
             }
-            texture.pending_mip_recalc = false;
         }
     }
 }

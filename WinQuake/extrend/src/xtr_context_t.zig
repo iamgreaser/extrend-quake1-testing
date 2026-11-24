@@ -695,12 +695,17 @@ pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator
             var msg: msg_t = undefined;
             try helpers.read_any(msg_t, log, &reader, &msg);
             switch (msg) {
-                inline else => |submsg| submsg.apply(context, allocator, io) catch |e| switch (@as(@TypeOf(e) || error{EndOfFrame}, e)) {
-                    error.EndOfFrame => {
-                        try proto_reader.discardAll(msglen);
-                        break :each_msg;
-                    },
-                    else => |ct_e| return ct_e,
+                inline else => |submsg, ct_tag| {
+                    if (false) {
+                        log.debug("msg {s}", .{@tagName(ct_tag)});
+                    }
+                    submsg.apply(context, allocator, io) catch |e| switch (@as(@TypeOf(e) || error{EndOfFrame}, e)) {
+                        error.EndOfFrame => {
+                            try proto_reader.discardAll(msglen);
+                            break :each_msg;
+                        },
+                        else => |ct_e| return ct_e,
+                    };
                 },
             }
         }

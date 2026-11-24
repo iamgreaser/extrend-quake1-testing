@@ -501,7 +501,7 @@ pub fn main(init: std.process.Init) !void {
         var proto_writer_buffer: [0x10000 + 4]u8 = undefined;
         var proto_writer = out_file.writer(io, &proto_writer_buffer);
         {
-            try context.dump_state(io, &proto_writer.interface);
+            try context.dump_state(&proto_writer.interface);
         }
         try proto_writer.flush();
     }

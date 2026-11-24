@@ -565,21 +565,21 @@ pub fn deallocate_and_reset(context: *xtr_context_t, allocator: std.mem.Allocato
     context.texture_map.deallocate_and_reset(allocator);
 }
 
-fn write_msg(proto_writer: *std.Io.Writer, io: std.Io, msg: msg_t) !void {
+fn write_msg(proto_writer: *std.Io.Writer, msg: msg_t) !void {
     var writer_buffer: [0x10000]u8 = undefined;
     var writer = std.Io.Writer.fixed(&writer_buffer);
-    try helpers.write_any(msg_t, log, io, &writer, msg);
+    try helpers.write_any(msg_t, log, &writer, msg);
     const data = writer.buffered();
     try proto_writer.writeInt(u32, @intCast(data.len), .little);
     try proto_writer.writeAll(data);
 }
 
-pub fn dump_state(context: *xtr_context_t, io: std.Io, proto_writer: *std.Io.Writer) !void {
+pub fn dump_state(context: *xtr_context_t, proto_writer: *std.Io.Writer) !void {
     // Time state
-    try write_msg(proto_writer, io, .{ .frame_control_current_time = .{
+    try write_msg(proto_writer, .{ .frame_control_current_time = .{
         .time_usec = context.last_synced_realtime_usec,
     } });
-    try write_msg(proto_writer, io, .{ .frame_control_engine_time = .{
+    try write_msg(proto_writer, .{ .frame_control_engine_time = .{
         .base_time_usec = context.realtime_ref_usec,
         .base_time_engine = context.realtime_base,
         .delta1_sec = context.realtime_delta1,
@@ -588,7 +588,7 @@ pub fn dump_state(context: *xtr_context_t, io: std.Io, proto_writer: *std.Io.Wri
     // Cameras
     for (&context.camera_map.a, 1..) |*opt_cam, camera_idx| {
         if (opt_cam.*) |*cam| {
-            try write_msg(proto_writer, io, .{ .camera_control_camera_set = .{
+            try write_msg(proto_writer, .{ .camera_control_camera_set = .{
                 .camera_idx = @intCast(camera_idx),
                 .view_matrix = cam.mat_view.a,
                 .projection_matrix = cam.mat_proj.a,
@@ -600,7 +600,7 @@ pub fn dump_state(context: *xtr_context_t, io: std.Io, proto_writer: *std.Io.Wri
     for (&context.texture_map.a, 1..) |*opt_texture, texture_idx| {
         if (opt_texture.*) |*texture| {
             if (texture.gl_object != 0) {
-                try write_msg(proto_writer, io, .{ .texture_control_texture_allocate_2d = .{
+                try write_msg(proto_writer, .{ .texture_control_texture_allocate_2d = .{
                     .texture_idx = @intCast(texture_idx),
                     .data_type = texture.data_type,
                     .interpolation = texture.interpolation,
@@ -616,7 +616,7 @@ pub fn dump_state(context: *xtr_context_t, io: std.Io, proto_writer: *std.Io.Wri
                     for (0..texture.y_len) |y| {
                         const slice_len = span_size;
                         const slice = data[offset..][0..slice_len];
-                        try write_msg(proto_writer, io, msg_t{ .texture_control_texture_load_2d = .{
+                        try write_msg(proto_writer, msg_t{ .texture_control_texture_load_2d = .{
                             .texture_idx = @intCast(texture_idx),
                             .x_offset = 0,
                             .y_offset = @intCast(y),
@@ -635,7 +635,7 @@ pub fn dump_state(context: *xtr_context_t, io: std.Io, proto_writer: *std.Io.Wri
     for (&context.buffer_map.a, 1..) |*opt_buffer, buffer_idx| {
         if (opt_buffer.*) |*buffer| {
             if (buffer.gl_object != 0) {
-                try write_msg(proto_writer, io, .{ .buffer_control_buffer_allocate = .{
+                try write_msg(proto_writer, .{ .buffer_control_buffer_allocate = .{
                     .buffer_idx = @intCast(buffer_idx),
                     .size = buffer.size,
                     .buffer_type = buffer.buffer_type,
@@ -648,7 +648,7 @@ pub fn dump_state(context: *xtr_context_t, io: std.Io, proto_writer: *std.Io.Wri
                     while (offset < data.len) {
                         const slice_len = @min(max_slice_len, data.len - offset);
                         const slice = data[offset..][0..slice_len];
-                        try write_msg(proto_writer, io, msg_t{ .buffer_control_buffer_load = .{
+                        try write_msg(proto_writer, msg_t{ .buffer_control_buffer_load = .{
                             .buffer_idx = @intCast(buffer_idx),
                             .offset = @intCast(offset),
                             .data = slice,
@@ -661,11 +661,11 @@ pub fn dump_state(context: *xtr_context_t, io: std.Io, proto_writer: *std.Io.Wri
     }
 
     // Emit this frame
-    try write_msg(proto_writer, io, .{ .frame_control_frame_start = .{
+    try write_msg(proto_writer, .{ .frame_control_frame_start = .{
         .used_time_usec = context.last_synced_realtime_usec,
     } });
     // add 0.001000 sec
-    try write_msg(proto_writer, io, .{ .frame_control_frame_end = .{
+    try write_msg(proto_writer, .{ .frame_control_frame_end = .{
         .present_time_usec = context.last_synced_realtime_usec + 1000,
     } });
 }
@@ -685,7 +685,7 @@ pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator
         {
             // DO NOT TOUCH proto_reader WHILE WE LOOK AT THE BUFFER, IT WILL BREAK THINGS
             var msg: msg_t = undefined;
-            try helpers.read_any(msg_t, log, io, &reader, &msg);
+            try helpers.read_any(msg_t, log, &reader, &msg);
             switch (msg) {
                 inline else => |submsg| submsg.apply(context, allocator, io) catch |e| switch (@as(@TypeOf(e) || error{EndOfFrame}, e)) {
                     error.EndOfFrame => {

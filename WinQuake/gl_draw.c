@@ -246,11 +246,9 @@ void Draw_Init (void)
 	Cmd_AddCommand ("gl_texturemode", &Draw_TextureMode_f);
 
 	// Set up the main texture atlas
-	//Atlas_Init(&main_atlas, 1024, 1024, 3);
-	//xtr_texture_allocate_2d(&base_xtr, 2, XTR_TEXTURE_DATA_TYPE_RGBA8, XTR_TEXTURE_INTERPOLATION_NEAREST, 1024, 1024);
+	//Atlas_Init(&main_atlas, 1024, 1024, 3, 2);
 	// sorry, being super lazy here and not freeing anything from the cache
-	Atlas_Init(&main_atlas, 2048, 1024, 3);
-	xtr_texture_allocate_2d(&base_xtr, 2, XTR_TEXTURE_DATA_TYPE_RGBA8, XTR_TEXTURE_INTERPOLATION_NEAREST, 2048, 1024);
+	Atlas_Init(&main_atlas, 2048, 2048, 3, 2);
 
 	// load the console background and the charset
 	// by hand, because we need to write the version
@@ -843,12 +841,15 @@ void GL_MipMap (byte *in, int width, int height)
 GL_Upload32_Partial
 ===============
 */
-void GL_Upload32_Partial (unsigned *data, int xoffs, int yoffs, int width, int height)
+void GL_Upload32_Partial (unsigned *data, int xoffs, int yoffs, int width, int height, unsigned short xtr_tex)
 {
 
 texels += width * height;
 
 	glTexSubImage2D (GL_TEXTURE_2D, 0, xoffs, yoffs, width, height, GL_RGBA, GL_UNSIGNED_BYTE, data);
+	if (xtr_tex != 0) {
+		xtr_texture_load_2d(&base_xtr, xtr_tex, xoffs, yoffs, width, height, 4, width*height*4, data);
+	}
 }
 
 /*
@@ -856,7 +857,7 @@ texels += width * height;
 GL_Upload8_Partial
 ===============
 */
-void GL_Upload8_Partial (byte *data, int xoffs, int yoffs, int width, int height)
+void GL_Upload8_Partial (byte *data, int xoffs, int yoffs, int width, int height, unsigned short xtr_tex)
 {
 static	unsigned	trans[640*480];		// FIXME, temporary
 	int			i, s;
@@ -879,7 +880,7 @@ static	unsigned	trans[640*480];		// FIXME, temporary
 		trans[i] = d_8to24table[data[i]];
 	}
 
-	GL_Upload32_Partial (trans, xoffs, yoffs, width, height);
+	GL_Upload32_Partial (trans, xoffs, yoffs, width, height, xtr_tex);
 }
 
 /*
@@ -899,7 +900,7 @@ void GL_Upload8 (byte *data, int width, int height, qboolean mipmap)
 	}
 
 	glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
-	GL_Upload8_Partial(data, 0, 0, width, height);
+	GL_Upload8_Partial(data, 0, 0, width, height, 0);
 
 	if (mipmap) {
 		glGenerateMipmap(GL_TEXTURE_2D);
@@ -947,7 +948,8 @@ const gltexture_t *GL_LoadTexture (const char *identifier, int width, int height
 		glt->mipmap = mipmap;
 		glt->atlas = atlas;
 		glBindTexture(GL_TEXTURE_2D, glt->texnum);
-		GL_Upload8_Partial (data, glt->x0, glt->y0, width, height);
+		GL_Upload8_Partial (data, glt->x0, glt->y0, width, height, atlas->xtr_tex);
+		glBindTexture(GL_TEXTURE_2D, 0);
 
 	} else {
 		glGenTextures(1, &(glt->texnum));
@@ -960,6 +962,7 @@ const gltexture_t *GL_LoadTexture (const char *identifier, int width, int height
 
 		glBindTexture(GL_TEXTURE_2D, glt->texnum);
 		GL_Upload8 (data, width, height, mipmap);
+		glBindTexture(GL_TEXTURE_2D, 0);
 	}
 
 	return glt;

@@ -269,7 +269,9 @@ void R_DrawSpriteModel (entity_t *e)
 	mspriteframe_t	*frame;
 	float		*up, *right;
 	vec3_t		v_forward, v_right, v_up;
-	msprite_t		*psprite;
+	msprite_t	*psprite;
+	int		i;
+	const gltexture_t *gltex;
 
 	// don't even bother culling, because it's just a single
 	// polygon without a surface cache
@@ -294,7 +296,22 @@ void R_DrawSpriteModel (entity_t *e)
 
 	GLSL_UseShader(sprog_3dtex);
 
-	glBindTexture(GL_TEXTURE_2D, frame->gl_texturenum->texnum);
+	gltex = frame->gl_texturenum;
+	glBindTexture(GL_TEXTURE_2D, gltex->texnum);
+
+	for (i = 0; i < 4; i++) {
+		if (gltex == NULL) {
+			va_3dtex[i][5] = 0.0f;
+			va_3dtex[i][6] = 0.0f;
+			va_3dtex[i][7] = 1.0f;
+			va_3dtex[i][8] = 1.0f;
+		} else {
+			va_3dtex[i][5] = ((float)(gltex->x0))/(float)(gltex->atlas->width);
+			va_3dtex[i][6] = ((float)(gltex->y0))/(float)(gltex->atlas->height);
+			va_3dtex[i][7] = ((float)(gltex->width))/(float)(gltex->atlas->width);
+			va_3dtex[i][8] = ((float)(gltex->height))/(float)(gltex->atlas->height);
+		}
+	}
 
 	va_3dtex[0][3] = 0.0f; va_3dtex[0][4] = 1.0f;
 	VectorMA (e->origin, frame->down, up, &va_3dtex[0][0]);
@@ -355,7 +372,7 @@ int aliasbuf_len = 0;
 GL_DrawAliasFrame
 =============
 */
-void GL_DrawAliasFrame (aliashdr_t *paliashdr, int posenum)
+void GL_DrawAliasFrame (aliashdr_t *paliashdr, int posenum, const gltexture_t *gltex)
 {
 	float	s, t;
 	float 	l;
@@ -409,6 +426,17 @@ lastposenum = posenum;
 			aliasbuf[i].c = shadedots[verts[i].lightnormalindex] * shadelight;
 			aliasbuf[i].tc[0] = *(float *)&order[(i*2)+0];
 			aliasbuf[i].tc[1] = *(float *)&order[(i*2)+1];
+			if (gltex == NULL) {
+				aliasbuf[i].tc_main_bounds[0] = 0.0f;
+				aliasbuf[i].tc_main_bounds[1] = 0.0f;
+				aliasbuf[i].tc_main_bounds[2] = 1.0f;
+				aliasbuf[i].tc_main_bounds[3] = 1.0f;
+			} else {
+				aliasbuf[i].tc_main_bounds[0] = ((float)(gltex->x0))/(float)(gltex->atlas->width);
+				aliasbuf[i].tc_main_bounds[1] = ((float)(gltex->y0))/(float)(gltex->atlas->height);
+				aliasbuf[i].tc_main_bounds[2] = ((float)(gltex->width))/(float)(gltex->atlas->width);
+				aliasbuf[i].tc_main_bounds[3] = ((float)(gltex->height))/(float)(gltex->atlas->height);
+			}
 		}
 		glBindBuffer(GL_ARRAY_BUFFER, vbo_aliasmodel);
 		glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(aliasbuf[0])*count, aliasbuf);
@@ -430,7 +458,7 @@ R_SetupAliasFrame
 
 =================
 */
-void R_SetupAliasFrame (int frame, aliashdr_t *paliashdr)
+void R_SetupAliasFrame (int frame, aliashdr_t *paliashdr, const gltexture_t *gltex)
 {
 	int				pose, numposes;
 	float			interval;
@@ -450,7 +478,7 @@ void R_SetupAliasFrame (int frame, aliashdr_t *paliashdr)
 		pose += (int)(cl.time / interval) % numposes;
 	}
 
-	GL_DrawAliasFrame (paliashdr, pose);
+	GL_DrawAliasFrame (paliashdr, pose, gltex);
 }
 
 
@@ -595,7 +623,7 @@ void R_DrawAliasModel (entity_t *e)
 	}
 	GLSL_DefaultShader();
 
-	R_SetupAliasFrame (currententity->frame, paliashdr);
+	R_SetupAliasFrame (currententity->frame, paliashdr, paliashdr->gl_texturenum[currententity->skinnum][anim]);
 }
 
 //==================================================================================

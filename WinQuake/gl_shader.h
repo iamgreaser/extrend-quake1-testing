@@ -55,6 +55,7 @@ extern struct sprog_aliasmodel_attribs_s {
 	GLint i_vertex;
 	GLint i_color;
 	GLint i_tc_main;
+	GLint i_tc_main_bounds;
 } sprog_aliasmodel_attribs;
 extern struct sprog_aliasmodel_uniforms_s {
 	GLint mat_proj;
@@ -68,6 +69,7 @@ struct sprog_aliasmodel_va_s {
 	float v[3];
 	float c;
 	float tc[2];
+	float tc_main_bounds[4];
 };
 
 extern GLenum sprog_corona;
@@ -136,6 +138,7 @@ extern GLenum sprog_3dtex;
 extern struct sprog_3dtex_attribs_s {
 	GLint i_vertex;
 	GLint i_tc;
+	GLint i_tc_main_bounds;
 } sprog_3dtex_attribs;
 extern struct sprog_3dtex_uniforms_s {
 	GLint mat_proj;
@@ -144,7 +147,7 @@ extern struct sprog_3dtex_uniforms_s {
 } sprog_3dtex_uniforms;
 extern GLuint vao_3dtex;
 extern GLuint vbo_3dtex;
-extern float va_3dtex[4][5];
+extern float va_3dtex[4][9];
 
 extern GLenum sprog_2dflat;
 extern struct sprog_2dflat_attribs_s {

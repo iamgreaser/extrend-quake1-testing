@@ -9,12 +9,18 @@ Atlas_Init
 Creates a texture atlas to fill with subtextures.
 ===============
 */
-void Atlas_Init(texatlas_t *atlas, unsigned int width, unsigned int height, unsigned int extramips) {
+void Atlas_Init(texatlas_t *atlas, unsigned int width, unsigned int height, unsigned int extramips, unsigned short xtr_tex) {
 	GLint savedtex;
 
 	if (atlas->gltex != 0) {
 		glDeleteTextures(1, &(atlas->gltex));
 		atlas->gltex = 0;
+	}
+	if (atlas->xtr_tex != 0) {
+		xtr_texture_deallocate(&base_xtr, atlas->xtr_tex);
+		atlas->xtr_tex = 0;
+	}
+	if (atlas->allocated != NULL) {
 		free(atlas->allocated);
 		atlas->allocated = NULL;
 	}
@@ -33,6 +39,11 @@ void Atlas_Init(texatlas_t *atlas, unsigned int width, unsigned int height, unsi
 	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, atlas->extramips);
 	glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA, atlas->width, atlas->height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
 	glBindTexture(GL_TEXTURE_2D, savedtex);
+
+	atlas->xtr_tex = xtr_tex;
+	if (atlas->xtr_tex != 0) {
+		xtr_texture_allocate_2d(&base_xtr, atlas->xtr_tex, XTR_TEXTURE_DATA_TYPE_RGBA8, XTR_TEXTURE_INTERPOLATION_LINEAR, atlas->width, atlas->height);
+	}
 }
 
 /*
@@ -100,7 +111,10 @@ Regenerates mipmaps if needed.
 */
 void Atlas_Remip(texatlas_t *atlas)
 {
-	glBindTexture(GL_TEXTURE_2D, atlas->gltex);
-	glGenerateMipmap(GL_TEXTURE_2D);
-	glBindTexture(GL_TEXTURE_2D, 0);
+	if (atlas->needs_remip) {
+		atlas->needs_remip = false;
+		glBindTexture(GL_TEXTURE_2D, atlas->gltex);
+		glGenerateMipmap(GL_TEXTURE_2D);
+		glBindTexture(GL_TEXTURE_2D, 0);
+	}
 }

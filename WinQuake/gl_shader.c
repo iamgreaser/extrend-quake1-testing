@@ -54,7 +54,7 @@ struct sprog_3dtex_attribs_s sprog_3dtex_attribs;
 struct sprog_3dtex_uniforms_s sprog_3dtex_uniforms;
 GLuint vao_3dtex = 0;
 GLuint vbo_3dtex = 0;
-float va_3dtex[4][5];
+float va_3dtex[4][9];
 
 GLenum sprog_2dflat;
 struct sprog_2dflat_attribs_s sprog_2dflat_attribs;
@@ -213,20 +213,24 @@ void GLSL_Init(void) {
 		"in vec4 i_vertex;\n"
 		"in float i_color;\n"
 		"in vec2 i_tc_main;\n"
+		"in vec4 i_tc_main_bounds;\n"
 		"out float v_color;\n"
 		"out vec2 v_tc_main;\n"
+		"flat out vec4 v_tc_main_bounds;\n"
 		"void main() {\n"
 		"  gl_Position = mat_proj * mat_view * mat_model * i_vertex;\n"
 		"  v_color = i_color;\n"
 		"  v_tc_main = i_tc_main;\n"
+		"  v_tc_main_bounds = i_tc_main_bounds;\n"
 		"}\n"
 		,
 	// Fragment
 		"uniform sampler2D tex_main;\n"
 		"in vec2 v_tc_main;\n"
 		"in float v_color;\n"
+		"flat in vec4 v_tc_main_bounds;\n"
 		"void main() {\n"
-		"  vec4 t_main = texture(tex_main, v_tc_main);\n"
+		"  vec4 t_main = texture(tex_main, mod(v_tc_main, vec2(1.0)) * v_tc_main_bounds.zw + v_tc_main_bounds.xy);\n"
 		"  gl_FragColor = t_main * vec4(vec3(v_color), 1.0);\n"
 		"}\n"
 		);
@@ -234,6 +238,7 @@ void GLSL_Init(void) {
 	sprog_aliasmodel_attribs.i_vertex = glGetAttribLocation(sprog_aliasmodel, "i_vertex");
 	sprog_aliasmodel_attribs.i_color = glGetAttribLocation(sprog_aliasmodel, "i_color");
 	sprog_aliasmodel_attribs.i_tc_main = glGetAttribLocation(sprog_aliasmodel, "i_tc_main");
+	sprog_aliasmodel_attribs.i_tc_main_bounds = glGetAttribLocation(sprog_aliasmodel, "i_tc_main_bounds");
 
 	sprog_aliasmodel_uniforms.mat_proj = glGetUniformLocation(sprog_aliasmodel, "mat_proj");
 	sprog_aliasmodel_uniforms.mat_view = glGetUniformLocation(sprog_aliasmodel, "mat_view");
@@ -248,10 +253,12 @@ void GLSL_Init(void) {
 	glVertexAttribPointer(sprog_aliasmodel_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, sizeof(struct sprog_aliasmodel_va_s), (void *)&(((struct sprog_aliasmodel_va_s *)0)->v));
 	glVertexAttribPointer(sprog_aliasmodel_attribs.i_color, 1, GL_FLOAT, GL_FALSE, sizeof(struct sprog_aliasmodel_va_s), (void *)&(((struct sprog_aliasmodel_va_s *)0)->c));
 	glVertexAttribPointer(sprog_aliasmodel_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, sizeof(struct sprog_aliasmodel_va_s), (void *)&(((struct sprog_aliasmodel_va_s *)0)->tc));
+	glVertexAttribPointer(sprog_aliasmodel_attribs.i_tc_main_bounds, 4, GL_FLOAT, GL_FALSE, sizeof(struct sprog_aliasmodel_va_s), (void *)&(((struct sprog_aliasmodel_va_s *)0)->tc_main_bounds));
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glEnableVertexAttribArray(sprog_aliasmodel_attribs.i_vertex);
 	glEnableVertexAttribArray(sprog_aliasmodel_attribs.i_color);
 	glEnableVertexAttribArray(sprog_aliasmodel_attribs.i_tc_main);
+	glEnableVertexAttribArray(sprog_aliasmodel_attribs.i_tc_main_bounds);
 	glUniform1i(sprog_aliasmodel_uniforms.tex_main, 0);
 
 	glBindVertexArray(0);
@@ -471,17 +478,21 @@ void GLSL_Init(void) {
 		"uniform mat4 mat_view;\n"
 		"in vec4 i_vertex;\n"
 		"in vec2 i_tc;\n"
+		"in vec4 i_tc_main_bounds;\n"
 		"out vec2 v_tc;\n"
+		"flat out vec4 v_tc_main_bounds;\n"
 		"void main() {\n"
 		"  gl_Position = mat_proj * mat_view * i_vertex;\n"
 		"  v_tc = i_tc;\n"
+		"  v_tc_main_bounds = i_tc_main_bounds;\n"
 		"}\n"
 		,
 	// Fragment
 		"uniform sampler2D tex_main;\n"
 		"in vec2 v_tc;\n"
+		"flat in vec4 v_tc_main_bounds;\n"
 		"void main() {\n"
-		"  vec4 c = texture(tex_main, v_tc);\n"
+		"  vec4 c = texture(tex_main, mod(v_tc, vec2(1.0)) * v_tc_main_bounds.zw + v_tc_main_bounds.xy);\n"
 		"  if (c.a <= 0.666) { discard; return; }\n"
 		"  gl_FragColor = c;\n"
 		"}\n"
@@ -489,6 +500,7 @@ void GLSL_Init(void) {
 
 	sprog_3dtex_attribs.i_vertex = glGetAttribLocation(sprog_3dtex, "i_vertex");
 	sprog_3dtex_attribs.i_tc = glGetAttribLocation(sprog_3dtex, "i_tc");
+	sprog_3dtex_attribs.i_tc_main_bounds = glGetAttribLocation(sprog_3dtex, "i_tc_main_bounds");
 
 	sprog_3dtex_uniforms.mat_proj = glGetUniformLocation(sprog_3dtex, "mat_proj");
 	sprog_3dtex_uniforms.mat_view = glGetUniformLocation(sprog_3dtex, "mat_view");
@@ -501,9 +513,11 @@ void GLSL_Init(void) {
 	glBindBuffer(GL_ARRAY_BUFFER, vbo_3dtex);
 	glVertexAttribPointer(sprog_3dtex_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, sizeof(va_3dtex[0]), (void *)(sizeof(float)*0));
 	glVertexAttribPointer(sprog_3dtex_attribs.i_tc, 2, GL_FLOAT, GL_FALSE, sizeof(va_3dtex[0]), (void *)(sizeof(float)*3));
+	glVertexAttribPointer(sprog_3dtex_attribs.i_tc_main_bounds, 4, GL_FLOAT, GL_FALSE, sizeof(va_3dtex[0]), (void *)(sizeof(float)*5));
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glEnableVertexAttribArray(sprog_3dtex_attribs.i_vertex);
 	glEnableVertexAttribArray(sprog_3dtex_attribs.i_tc);
+	glEnableVertexAttribArray(sprog_3dtex_attribs.i_tc_main_bounds);
 	glUniform1i(sprog_3dtex_uniforms.tex_main, 0);
 
 	glBindVertexArray(0);

@@ -805,8 +805,7 @@ void GL_BuildLightmaps (void)
 	r_framecount = 1;		// no dlightcache
 
 	if (lightmap_atlas.gltex == 0) {
-		Atlas_Init(&lightmap_atlas, BLOCK_WIDTH, BLOCK_HEIGHT, 0);
-		xtr_texture_allocate_2d(&base_xtr, 1, XTR_TEXTURE_DATA_TYPE_RGBA8, XTR_TEXTURE_INTERPOLATION_LINEAR, BLOCK_WIDTH, BLOCK_HEIGHT);
+		Atlas_Init(&lightmap_atlas, BLOCK_WIDTH, BLOCK_HEIGHT, 0, 1);
 	} else {
 		Atlas_Clear(&lightmap_atlas);
 	}

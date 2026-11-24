@@ -53,6 +53,7 @@ typedef struct texatlas_s {
 	unsigned int extramips;
 	unsigned int gltex;
 	unsigned short *allocated; // [width]
+	unsigned short xtr_tex;
 	qboolean needs_remip;
 } texatlas_t;
 

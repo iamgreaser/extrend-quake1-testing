@@ -648,7 +648,8 @@ pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator
         var reader = std.Io.Reader.fixed(msgbuf);
         {
             // DO NOT TOUCH proto_reader WHILE WE LOOK AT THE BUFFER, IT WILL BREAK THINGS
-            const msg = try helpers.read_any(msg_t, log, io, &reader);
+            var msg: msg_t = undefined;
+            try helpers.read_any(msg_t, log, io, &reader, &msg);
             switch (msg) {
                 inline else => |submsg| submsg.apply(context, allocator, io) catch |e| switch (@as(@TypeOf(e) || error{EndOfFrame}, e)) {
                     error.EndOfFrame => {

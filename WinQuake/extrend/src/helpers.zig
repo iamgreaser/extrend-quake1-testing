@@ -23,21 +23,23 @@ pub fn named_field_offset_ptr(comptime T: type, comptime field_name: []const u8)
     return @ptrCast(&@field(@as(*allowzero const T, @ptrFromInt(0)), field_name));
 }
 
-pub fn read_any(comptime T: type, log: anytype, io: Io, reader: *Io.Reader) !T {
-    return switch (@typeInfo(T)) {
-        .int => try reader.takeInt(T, .little),
-        .float => |ti_float| @bitCast(try reader.takeInt(@Int(.unsigned, ti_float.bits), .little)),
-        .@"enum" => |ti_enum| @fromBackingInt(try read_any(ti_enum.tag_type, log, io, reader)),
+pub fn read_any(comptime T: type, log: anytype, io: Io, reader: *Io.Reader, v: *T) !void {
+    switch (@typeInfo(T)) {
+        .int => v.* = try reader.takeInt(T, .little),
+        .float => |ti_float| v.* = @bitCast(try reader.takeInt(@Int(.unsigned, ti_float.bits), .little)),
+        .@"enum" => |ti_enum| v.* = @fromBackingInt(try reader.takeInt(ti_enum.tag_type, .little)),
         .array => {
-            var result: T = undefined;
-            for (&result) |*d| {
-                d.* = try read_any(@TypeOf(result[0]), log, io, reader);
+            // TODO: Optimise for fast read
+            for (&v.*) |*d| {
+                try read_any(@TypeOf(v[0]), log, io, reader, d);
             }
-            return result;
+            return;
         },
         .@"union" => |ti_union| {
             // Read tag
-            const tag = try read_any(ti_union.tag_type.?, log, io, reader);
+            var tag: ti_union.tag_type.? = undefined;
+            try read_any(@TypeOf(tag), log, io, reader, &tag);
+            //const tag: ti_union.tag_type.? = @fromBackingInt(try read_any(@typeInfo(ti_union.tag_type.?).@"enum".tag_type, log, io, reader));
             switch (tag) {
                 _ => {
                     log.err("tag mismatch for type {s}: {X:0>4}", .{ @typeName(ti_union.tag_type.?), @backingInt(tag) });
@@ -45,12 +47,13 @@ pub fn read_any(comptime T: type, log: anytype, io: Io, reader: *Io.Reader) !T {
                 },
                 inline else => |ct_tag| {
                     const result_type = @TypeOf(@field(@unionInit(T, @tagName(ct_tag), undefined), @tagName(ct_tag)));
-                    return @unionInit(T, @tagName(ct_tag), try read_any(result_type, log, io, reader));
+                    v.* = @unionInit(T, @tagName(ct_tag), undefined);
+                    try read_any(result_type, log, io, reader, &@field(v.*, @tagName(ct_tag)));
+                    return;
                 },
             }
         },
         .@"struct" => |ti_struct| {
-            var result: T = undefined;
             if (ti_struct.field_types.len >= 1 and ti_struct.field_types[ti_struct.field_types.len - 1] == []const u8) {
                 // Load the first fields then point to the last bytes in the buffer
                 // DO NOT ADVANCE THE READER!
@@ -58,18 +61,18 @@ pub fn read_any(comptime T: type, log: anytype, io: Io, reader: *Io.Reader) !T {
                     ti_struct.field_names[0 .. ti_struct.field_names.len - 1],
                     ti_struct.field_types[0 .. ti_struct.field_types.len - 1],
                 ) |fi_name, fi_type| {
-                    @field(result, fi_name) = try read_any(fi_type, log, io, reader);
+                    try read_any(fi_type, log, io, reader, &@field(v.*, fi_name));
                 }
-                @field(result, ti_struct.field_names[ti_struct.field_names.len - 1]) = reader.buffered();
+                @field(v.*, ti_struct.field_names[ti_struct.field_names.len - 1]) = reader.buffered();
             } else {
                 inline for (ti_struct.field_names, ti_struct.field_types) |fi_name, fi_type| {
-                    @field(result, fi_name) = try read_any(fi_type, log, io, reader);
+                    try read_any(fi_type, log, io, reader, &@field(v.*, fi_name));
                 }
             }
-            return result;
+            return;
         },
         else => |ct_ti| @compileError("unhandled typeinfo " ++ @tagName(ct_ti) ++ " for type " ++ @typeName(T)),
-    };
+    }
 }
 
 pub fn write_any(comptime T: type, log: anytype, io: Io, writer: *Io.Writer, v: T) !void {

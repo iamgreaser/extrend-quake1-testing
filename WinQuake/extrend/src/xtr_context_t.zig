@@ -372,6 +372,7 @@ pub const msg_t = union(msgtype_t) {
             // Present it if we can!
             const delta_usec = context.frame_ref_now_usec - context.last_synced_realtime_usec;
             const delta_local = context.last_synced_realtime_local.durationTo(.now(io, .awake)).toMicroseconds();
+            //log.debug("delta {d} vs {d}", .{ delta_local, delta_usec });
             if (delta_local <= delta_usec) {
                 return error.EndOfFrame;
             } else {
@@ -655,12 +656,7 @@ fn write_msg(proto_writer: *std.Io.Writer, msg: msg_t) !void {
 pub fn dump_state(context: *xtr_context_t, proto_writer: *std.Io.Writer) !void {
     // Time state
     try write_msg(proto_writer, .{ .frame_control_current_time = .{
-        .time_usec = context.last_synced_realtime_usec,
-    } });
-    try write_msg(proto_writer, .{ .frame_control_engine_time = .{
-        .base_time_usec = context.realtime_ref_usec,
-        .base_time_engine = context.realtime_base,
-        .delta1_sec = context.realtime_delta1,
+        .time_usec = context.realtime_ref_usec,
     } });
 
     // Object maps
@@ -673,8 +669,13 @@ pub fn dump_state(context: *xtr_context_t, proto_writer: *std.Io.Writer) !void {
         .used_time_usec = context.last_synced_realtime_usec,
     } });
     // add 0.001000 sec
+    try write_msg(proto_writer, .{ .frame_control_engine_time = .{
+        .base_time_usec = context.realtime_ref_usec,
+        .base_time_engine = context.realtime_base,
+        .delta1_sec = context.realtime_delta1,
+    } });
     try write_msg(proto_writer, .{ .frame_control_frame_end = .{
-        .present_time_usec = context.last_synced_realtime_usec + 1000,
+        .present_time_usec = context.realtime_ref_usec,
     } });
 }
 

@@ -94,6 +94,14 @@ pub fn objmap_t(comptime T: type, comptime N: usize) type {
                 }
             }
         }
+
+        pub fn dump_state(om: *@This(), proto_writer: *std.Io.Writer) !void {
+            for (&om.a, 1..) |*opt_ptr, idx| {
+                if (opt_ptr.*) |*ptr| {
+                    try ptr.dump_state(@intCast(idx), proto_writer);
+                }
+            }
+        }
     };
 }
 
@@ -138,6 +146,14 @@ pub const xtr_camera_t = struct {
         _ = allocator;
         cam.* = .{};
     }
+
+    pub fn dump_state(cam: *xtr_camera_t, camera_idx: u16, proto_writer: *std.Io.Writer) !void {
+        try write_msg(proto_writer, .{ .camera_control_camera_set = .{
+            .camera_idx = camera_idx,
+            .view_matrix = cam.mat_view.a,
+            .projection_matrix = cam.mat_proj.a,
+        } });
+    }
 };
 
 pub const xtr_buffer_t = struct {
@@ -158,6 +174,30 @@ pub const xtr_buffer_t = struct {
             allocator.free(data);
         }
         buffer.* = .{};
+    }
+
+    pub fn dump_state(buffer: *xtr_buffer_t, buffer_idx: u16, proto_writer: *std.Io.Writer) !void {
+        try write_msg(proto_writer, .{ .buffer_control_buffer_allocate = .{
+            .buffer_idx = @intCast(buffer_idx),
+            .size = buffer.size,
+            .buffer_type = buffer.buffer_type,
+            .access_hint = buffer.access_hint,
+        } });
+
+        if (buffer.data) |data| {
+            var offset: usize = 0;
+            const max_slice_len: usize = 0x10000 - 2 - (2 + 4);
+            while (offset < data.len) {
+                const slice_len = @min(max_slice_len, data.len - offset);
+                const slice = data[offset..][0..slice_len];
+                try write_msg(proto_writer, msg_t{ .buffer_control_buffer_load = .{
+                    .buffer_idx = @intCast(buffer_idx),
+                    .offset = @intCast(offset),
+                    .data = slice,
+                } });
+                offset += slice_len;
+            }
+        }
     }
 };
 
@@ -185,6 +225,36 @@ pub const xtr_texture_t = struct {
             allocator.free(data);
         }
         texture.* = .{};
+    }
+
+    pub fn dump_state(texture: *xtr_texture_t, texture_idx: u16, proto_writer: *std.Io.Writer) !void {
+        try write_msg(proto_writer, .{ .texture_control_texture_allocate_2d = .{
+            .texture_idx = @intCast(texture_idx),
+            .data_type = texture.data_type,
+            .interpolation = texture.interpolation,
+            .x_len = texture.x_len,
+            .y_len = texture.y_len,
+        } });
+
+        if (texture.data) |data| {
+            // TODO: Do larger Y spans
+            const pixel_size: usize = texture.gl_data_type.external_size_per_pixel();
+            const span_size = pixel_size * @as(usize, texture.x_len);
+            var offset: usize = 0;
+            for (0..texture.y_len) |y| {
+                const slice_len = span_size;
+                const slice = data[offset..][0..slice_len];
+                try write_msg(proto_writer, msg_t{ .texture_control_texture_load_2d = .{
+                    .texture_idx = @intCast(texture_idx),
+                    .x_offset = 0,
+                    .y_offset = @intCast(y),
+                    .x_len = @intCast(texture.x_len),
+                    .y_len = 1,
+                    .data = slice,
+                } });
+                offset += slice_len;
+            }
+        }
     }
 };
 
@@ -585,80 +655,10 @@ pub fn dump_state(context: *xtr_context_t, proto_writer: *std.Io.Writer) !void {
         .delta1_sec = context.realtime_delta1,
     } });
 
-    // Cameras
-    for (&context.camera_map.a, 1..) |*opt_cam, camera_idx| {
-        if (opt_cam.*) |*cam| {
-            try write_msg(proto_writer, .{ .camera_control_camera_set = .{
-                .camera_idx = @intCast(camera_idx),
-                .view_matrix = cam.mat_view.a,
-                .projection_matrix = cam.mat_proj.a,
-            } });
-        }
-    }
-
-    // Textures
-    for (&context.texture_map.a, 1..) |*opt_texture, texture_idx| {
-        if (opt_texture.*) |*texture| {
-            if (texture.gl_object != 0) {
-                try write_msg(proto_writer, .{ .texture_control_texture_allocate_2d = .{
-                    .texture_idx = @intCast(texture_idx),
-                    .data_type = texture.data_type,
-                    .interpolation = texture.interpolation,
-                    .x_len = texture.x_len,
-                    .y_len = texture.y_len,
-                } });
-
-                if (texture.data) |data| {
-                    // TODO: Do larger Y spans
-                    const pixel_size: usize = texture.gl_data_type.external_size_per_pixel();
-                    const span_size = pixel_size * @as(usize, texture.x_len);
-                    var offset: usize = 0;
-                    for (0..texture.y_len) |y| {
-                        const slice_len = span_size;
-                        const slice = data[offset..][0..slice_len];
-                        try write_msg(proto_writer, msg_t{ .texture_control_texture_load_2d = .{
-                            .texture_idx = @intCast(texture_idx),
-                            .x_offset = 0,
-                            .y_offset = @intCast(y),
-                            .x_len = @intCast(texture.x_len),
-                            .y_len = 1,
-                            .data = slice,
-                        } });
-                        offset += slice_len;
-                    }
-                }
-            }
-        }
-    }
-
-    // Buffers
-    for (&context.buffer_map.a, 1..) |*opt_buffer, buffer_idx| {
-        if (opt_buffer.*) |*buffer| {
-            if (buffer.gl_object != 0) {
-                try write_msg(proto_writer, .{ .buffer_control_buffer_allocate = .{
-                    .buffer_idx = @intCast(buffer_idx),
-                    .size = buffer.size,
-                    .buffer_type = buffer.buffer_type,
-                    .access_hint = buffer.access_hint,
-                } });
-
-                if (buffer.data) |data| {
-                    var offset: usize = 0;
-                    const max_slice_len: usize = 0x10000 - 2 - (2 + 4);
-                    while (offset < data.len) {
-                        const slice_len = @min(max_slice_len, data.len - offset);
-                        const slice = data[offset..][0..slice_len];
-                        try write_msg(proto_writer, msg_t{ .buffer_control_buffer_load = .{
-                            .buffer_idx = @intCast(buffer_idx),
-                            .offset = @intCast(offset),
-                            .data = slice,
-                        } });
-                        offset += slice_len;
-                    }
-                }
-            }
-        }
-    }
+    // Object maps
+    try context.camera_map.dump_state(proto_writer);
+    try context.texture_map.dump_state(proto_writer);
+    try context.buffer_map.dump_state(proto_writer);
 
     // Emit this frame
     try write_msg(proto_writer, .{ .frame_control_frame_start = .{

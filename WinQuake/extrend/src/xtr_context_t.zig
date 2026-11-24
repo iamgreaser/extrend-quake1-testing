@@ -61,12 +61,9 @@ pub fn objmap_t(comptime T: type, comptime N: usize) type {
         }
 
         pub fn ensure_mutable_ptr(om: *@This(), idx1: u16) error{ProtocolViolation}!?*T {
-            if (try om.find_opt_ptr_reference(idx1)) |opt_ptr| {
-                opt_ptr.* = opt_ptr.* orelse .{};
-                return &opt_ptr.*.?;
-            } else {
-                return null;
-            }
+            const opt_ptr = ((try om.find_opt_ptr_reference(idx1)) orelse return null);
+            opt_ptr.* = opt_ptr.* orelse .{};
+            return &opt_ptr.*.?;
         }
 
         pub fn deallocate_idx(om: *@This(), idx1: u16) void {
@@ -81,10 +78,8 @@ pub fn objmap_t(comptime T: type, comptime N: usize) type {
         }
 
         pub fn mutable_ptr(om: *@This(), idx1: u16) !?*T {
-            return if (try om.find_opt_ptr_reference(idx1)) |opt_ptr|
-                (if (opt_ptr.*) |*ptr| ptr else null)
-            else
-                null;
+            const opt_ptr = ((try om.find_opt_ptr_reference(idx1)) orelse return null);
+            return if (opt_ptr.*) |*ptr| ptr else null;
         }
 
         pub fn const_ptr(om: *@This(), idx1: u16) !?*const T {

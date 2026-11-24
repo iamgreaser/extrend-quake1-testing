@@ -1,5 +1,6 @@
 #include <stddef.h>
 #include <stdint.h>
+#include <unistd.h>
 
 #include "extrend.h"
 
@@ -8,7 +9,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include <unistd.h>
 
 static void xtrint_assert(int must_be_true, const char *msg_on_false) {
 	if (!must_be_true) {
@@ -76,22 +76,6 @@ static void xtrint_packet_end(xtr_handle_t *xtr) {
 		}
 	}
 
-	if (xtr->fd_out_file >= 0) {
-		offs = 0;
-		while (offs < xtr->packet_buf_used) {
-			write_result = write(xtr->fd_out_file, &xtr->packet_buf[offs], xtr->packet_buf_used - offs);
-			if (write_result < 0) {
-				perror("write(xtrint_write_all)");
-				xtrint_assert(false, "failed to write data block to output (file)");
-				return;
-			} else if (write_result == 0) {
-				xtrint_assert(false, "end-of-stream when attempting to write data block to output (file)");
-			} else {
-				offs += (size_t)write_result;
-			}
-		}
-	}
-
 	xtr->packet_buf_used = 0;
 }
 
@@ -118,32 +102,64 @@ static void xtrint_time_fetch_usec(xtr_handle_t *xtr, xtr_time_usec_t *time_out)
 
 xtr_result_t xtr_connection_open(xtr_handle_t *xtr) {
 	xtr_time_usec_t now;
+	int stdout_pipe[2], stdin_pipe[2];
+	const char *exe_path = "./extrend/zig-out/bin/extrend";
+	char *const exe_argv[] = {
+		"./extrend/zig-out/bin/extrend",
+		NULL,
+	};
+	pid_t pid_fork;
 
 	// Initialise the structure
 	memset(xtr, 0, sizeof(*xtr));
-	xtr->fd_out_file = -1;
 	xtr->fd_out_real = -1;
 	xtr->fd_in_real = -1;
 
-#if 0
-	// Dump into a file
-	xtr->fd_out_file = open("protodump.binlog", O_WRONLY|O_CREAT|O_TRUNC, 0600);
-	if (xtr->fd_out_file < 0) {
-		perror("open(xtr_connection_open)");
-		xtr->fd_out_file = -1;
-		xtr_connection_close(xtr);
-		return XTR_ERROR_MISC_FAILURE;
-	}
-#endif
-
 	// Run the actual renderer
-	xtr->fp_real = popen("./extrend/zig-out/bin/extrend", "w");
-	if (xtr->fp_real == NULL) {
-		perror("popen(xtr_connection_open)");
+	if (pipe(stdout_pipe) < 0) {
+		perror("pipe(xtr_connection_open, stdout_pipe)");
 		xtr_connection_close(xtr);
 		return XTR_ERROR_MISC_FAILURE;
 	}
-	xtr->fd_out_real = fileno(xtr->fp_real);
+	if (pipe(stdin_pipe) < 0) {
+		perror("pipe(xtr_connection_open, stdin_pipe)");
+		close(stdout_pipe[0]);
+		close(stdout_pipe[1]);
+		xtr_connection_close(xtr);
+		return XTR_ERROR_MISC_FAILURE;
+	}
+	pid_fork = fork();
+	if (pid_fork < 0) {
+		perror("fork(xtr_connection_open)");
+		close(stdout_pipe[0]);
+		close(stdout_pipe[1]);
+		close(stdin_pipe[0]);
+		close(stdin_pipe[1]);
+		xtr_connection_close(xtr);
+		return XTR_ERROR_MISC_FAILURE;
+	} else if (pid_fork == 0) {
+		// Child process
+		if (dup2(stdin_pipe[0], STDIN_FILENO) < 0) {
+			perror("dup2(xtr_connection_open:child, stdin)");
+			abort();
+		}
+		if (dup2(stdout_pipe[1], STDOUT_FILENO) < 0) {
+			perror("dup2(xtr_connection_open:child, stdout)");
+			abort();
+		}
+		close(stdout_pipe[0]);
+		close(stdout_pipe[1]);
+		close(stdin_pipe[0]);
+		close(stdin_pipe[1]);
+		execv(exe_path, exe_argv);
+		perror("execv(xtr_connection_open)");
+	}
+
+	xtr->pid_child = pid_fork;
+	xtr->fd_in_real = stdout_pipe[0];
+	xtr->fd_out_real = stdin_pipe[1];
+	close(stdout_pipe[1]);
+	close(stdin_pipe[0]);
 
 	// Set initial time
 	xtr->init_time_usec = 0;
@@ -162,16 +178,6 @@ xtr_result_t xtr_connection_open(xtr_handle_t *xtr) {
 }
 
 void xtr_connection_close(xtr_handle_t *xtr) {
-	if (xtr->fd_out_file >= 0) {
-		(void)close(xtr->fd_out_file);
-		xtr->fd_out_file = -1;
-	}
-	if (xtr->fp_real != NULL) {
-		(void)fclose(xtr->fp_real);
-		xtr->fp_real = NULL;
-		xtr->fd_out_real = -1;
-		xtr->fd_in_real = -1;
-	}
 	if (xtr->fd_out_real >= 0) {
 		(void)close(xtr->fd_out_real);
 		xtr->fd_out_real = -1;

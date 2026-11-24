@@ -8,10 +8,10 @@ typedef int64_t xtr_time_usec_t;
 #define XTR_PACKET_MAX_SIZE 65536
 typedef struct xtr_handle_s xtr_handle_t;
 struct xtr_handle_s {
-	int fd_out_file;
+	// Child process
+	pid_t pid_child;
 	int fd_out_real;
 	int fd_in_real;
-	void *fp_real; // so we don't need stdio.h unless we need it
 
 	// Time management
 	xtr_time_usec_t init_time_usec;

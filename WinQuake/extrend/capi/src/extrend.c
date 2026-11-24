@@ -153,6 +153,7 @@ xtr_result_t xtr_connection_open(xtr_handle_t *xtr) {
 		close(stdin_pipe[1]);
 		execv(exe_path, exe_argv);
 		perror("execv(xtr_connection_open)");
+		abort();
 	}
 
 	xtr->pid_child = pid_fork;

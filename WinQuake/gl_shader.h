@@ -37,7 +37,7 @@ extern struct sprog_dlight_ubo_model_s {
 	// and now we're aligned as per std140 layout
 	GLfloat mat_model[4*4];
 	// and we're still aligned as per std140 layout
-} sprog_dlight_ubo_model_list[MAX_UBO_MODELS];
+} sprog_dlight_ubo_model_list[MAX_UBO_MODELS+1]; // allow for geom_len=0 terminator
 extern size_t sprog_dlight_ubo_model_count;
 extern GLuint ubo_dlight_common;
 struct dlight_in_ubo_s {

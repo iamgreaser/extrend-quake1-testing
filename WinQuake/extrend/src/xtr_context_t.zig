@@ -211,8 +211,10 @@ pub const msg_t = union(msgtype_t) {
 
         pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
             _ = .{ allocator, io };
-            context.last_synced_realtime_usec = msg.used_time_usec;
-            context.last_synced_realtime_local = .now(io, .awake);
+            // Don't sync this way, otherwise you get frame hitching
+            //context.last_synced_realtime_usec = msg.used_time_usec;
+            //context.last_synced_realtime_local = .now(io, .awake);
+            _ = .{ context, msg };
             //log.debug("@{d:0>9}.{d:0>6} frame start", .{ @divFloor(proto_now, 1000 * 1000), @as(u32, @intCast(@mod(proto_now, 1000 * 1000))) });
         }
     },
@@ -331,10 +333,16 @@ pub const msg_t = union(msgtype_t) {
                 buffer.buffer_type = msg.buffer_type;
                 buffer.access_hint = msg.access_hint;
                 errdefer buffer.deallocate(allocator);
-                buffer.data = if (buffer.data) |data|
-                    try allocator.realloc(data, msg.size)
-                else
-                    try allocator.alloc(u8, msg.size);
+                if (buffer.size != msg.size) {
+                    log.debug("buffer {d} realloc {d} -> {d}", .{ msg.buffer_idx, buffer.size, msg.size });
+                    buffer.data = if (buffer.data) |data|
+                        try allocator.realloc(data, msg.size)
+                    else
+                        try allocator.alloc(u8, msg.size);
+                    @memset(buffer.data.?, 0);
+                } else {
+                    log.debug("buffer {d} refresh {d}", .{ msg.buffer_idx, msg.size });
+                }
                 buffer.size = msg.size;
                 GL.BindBuffer(buffer.gl_buffer_type, buffer.gl_object);
                 GL.BufferData(buffer.gl_buffer_type, msg.size, null, buffer.gl_access_hint);
@@ -451,12 +459,18 @@ pub const msg_t = union(msgtype_t) {
                     }
                 }
                 const pixel_size: u32 = texture.gl_data_type.external_size_per_pixel();
-                const needed_size: u64 = (@as(u64, pixel_size) * msg.x_len) * msg.y_len;
+                const needed_size: usize = (@as(usize, pixel_size) * msg.x_len) * msg.y_len;
                 errdefer texture.deallocate(allocator);
-                texture.data = if (texture.data) |data|
-                    try allocator.realloc(data, @intCast(needed_size))
-                else
-                    try allocator.alloc(u8, @intCast(needed_size));
+                if (texture.data == null or needed_size != texture.data.?.len) {
+                    log.debug("texture realloc {d} -> {d}", .{ if (texture.data) |data| data.len else 0, needed_size });
+                    texture.data = if (texture.data) |data|
+                        try allocator.realloc(data, @intCast(needed_size))
+                    else
+                        try allocator.alloc(u8, @intCast(needed_size));
+                    @memset(texture.data.?, 0);
+                } else {
+                    log.debug("texture {d} refresh {d}", .{ msg.texture_idx, needed_size });
+                }
                 GL.BindTexture(.TEXTURE_2D, texture.gl_object);
                 GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MAG_FILTER, texture.gl_mag_filter);
                 GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MIN_FILTER, if (texture.mip_levels == 1) .LINEAR else .LINEAR_MIPMAP_LINEAR);
@@ -577,23 +591,24 @@ pub fn dump_state(context: *xtr_context_t, io: std.Io, proto_writer: *std.Io.Wri
                 .y_len = texture.y_len,
             } });
 
-            // TODO: Do larger Y spans
-            const data = texture.data.?;
-            const pixel_size: usize = texture.gl_data_type.external_size_per_pixel();
-            const span_size = pixel_size * @as(usize, texture.x_len);
-            var offset: usize = 0;
-            for (0..texture.y_len) |y| {
-                const slice_len = span_size;
-                const slice = data[offset..][0..slice_len];
-                try write_msg(proto_writer, io, msg_t{ .texture_control_texture_load_2d = .{
-                    .texture_idx = @intCast(texture_idx),
-                    .x_offset = 0,
-                    .y_offset = @intCast(y),
-                    .x_len = @intCast(texture.x_len),
-                    .y_len = 1,
-                    .data = slice,
-                } });
-                offset += slice_len;
+            if (texture.data) |data| {
+                // TODO: Do larger Y spans
+                const pixel_size: usize = texture.gl_data_type.external_size_per_pixel();
+                const span_size = pixel_size * @as(usize, texture.x_len);
+                var offset: usize = 0;
+                for (0..texture.y_len) |y| {
+                    const slice_len = span_size;
+                    const slice = data[offset..][0..slice_len];
+                    try write_msg(proto_writer, io, msg_t{ .texture_control_texture_load_2d = .{
+                        .texture_idx = @intCast(texture_idx),
+                        .x_offset = 0,
+                        .y_offset = @intCast(y),
+                        .x_len = @intCast(texture.x_len),
+                        .y_len = 1,
+                        .data = slice,
+                    } });
+                    offset += slice_len;
+                }
             }
         }
     }
@@ -608,18 +623,19 @@ pub fn dump_state(context: *xtr_context_t, io: std.Io, proto_writer: *std.Io.Wri
                 .access_hint = buffer.access_hint,
             } });
 
-            var offset: usize = 0;
-            const data = buffer.data.?;
-            const max_slice_len: usize = 0x10000 - 2 - (2 + 4);
-            while (offset < data.len) {
-                const slice_len = @min(max_slice_len, data.len - offset);
-                const slice = data[offset..][0..slice_len];
-                try write_msg(proto_writer, io, msg_t{ .buffer_control_buffer_load = .{
-                    .buffer_idx = @intCast(buffer_idx),
-                    .offset = @intCast(offset),
-                    .data = slice,
-                } });
-                offset += slice_len;
+            if (buffer.data) |data| {
+                var offset: usize = 0;
+                const max_slice_len: usize = 0x10000 - 2 - (2 + 4);
+                while (offset < data.len) {
+                    const slice_len = @min(max_slice_len, data.len - offset);
+                    const slice = data[offset..][0..slice_len];
+                    try write_msg(proto_writer, io, msg_t{ .buffer_control_buffer_load = .{
+                        .buffer_idx = @intCast(buffer_idx),
+                        .offset = @intCast(offset),
+                        .data = slice,
+                    } });
+                    offset += slice_len;
+                }
             }
         }
     }

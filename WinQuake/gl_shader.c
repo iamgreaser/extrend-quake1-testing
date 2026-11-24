@@ -12,7 +12,7 @@ GLuint vao_dlight = 0;
 GLuint vbo_dlight = 0;
 GLuint vbo_dlight_indices = 0;
 GLuint ubo_dlight_model = 0;
-struct sprog_dlight_ubo_model_s sprog_dlight_ubo_model_list[MAX_MODELS];
+struct sprog_dlight_ubo_model_s sprog_dlight_ubo_model_list[MAX_MODELS+1];
 size_t sprog_dlight_ubo_model_count = 0;
 GLuint ubo_dlight_common = 0;
 struct sprog_dlight_ubo_common_s sprog_dlight_ubo_common;
@@ -181,6 +181,12 @@ void GLSL_Init(void) {
 	glVertexAttribIPointer(sprog_dlight_attribs.i_light_style, 4, GL_UNSIGNED_INT, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->style));
 	glVertexAttribPointer(sprog_dlight_attribs.i_tc_main_bounds, 4, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc_main_bounds));
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+	// Preallocate, I get lag spikes when I try to stream
+	glBindBuffer(GL_UNIFORM_BUFFER, ubo_dlight_model);
+	xtr_buffer_allocate(&base_xtr, 4, sizeof(sprog_dlight_ubo_model_list), XTR_BUFFER_TYPE_UNIFORM_BLOCK_INPUTS, XTR_ACCESS_HINT_DRAW_DYNAMIC);
+	glBufferData(GL_UNIFORM_BUFFER, sizeof(sprog_dlight_ubo_model_list), NULL, GL_DYNAMIC_DRAW);
+	glBindBuffer(GL_UNIFORM_BUFFER, 0);
 
 	glBindBuffer(GL_UNIFORM_BUFFER, ubo_dlight_common);
 	xtr_buffer_allocate(&base_xtr, 5, sizeof(sprog_dlight_ubo_common), XTR_BUFFER_TYPE_UNIFORM_BLOCK_INPUTS, XTR_ACCESS_HINT_DRAW_DYNAMIC);

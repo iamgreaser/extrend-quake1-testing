@@ -295,10 +295,10 @@ void R_DispatchModelDraw(void)
 	}
 
 	// Upload model array UBO
+	sprog_dlight_ubo_model_list[sprog_dlight_ubo_model_count].geom_len = 0;
+	xtr_buffer_load(&base_xtr, 4, 0, sizeof(sprog_dlight_ubo_model_list[0])*(sprog_dlight_ubo_model_count+1), sprog_dlight_ubo_model_list);
 	glBindBuffer(GL_UNIFORM_BUFFER, ubo_dlight_model);
-	xtr_buffer_allocate(&base_xtr, 4, sizeof(sprog_dlight_ubo_model_list[0])*sprog_dlight_ubo_model_count, XTR_BUFFER_TYPE_UNIFORM_BLOCK_INPUTS, XTR_ACCESS_HINT_DRAW_STREAMING);
-	xtr_buffer_load(&base_xtr, 4, 0, sizeof(sprog_dlight_ubo_model_list[0])*sprog_dlight_ubo_model_count, sprog_dlight_ubo_model_list);
-	glBufferData(GL_UNIFORM_BUFFER, sizeof(sprog_dlight_ubo_model_list[0])*sprog_dlight_ubo_model_count, sprog_dlight_ubo_model_list, GL_STREAM_DRAW);
+	glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(sprog_dlight_ubo_model_list[0])*(sprog_dlight_ubo_model_count+1), sprog_dlight_ubo_model_list);
 	glBindBuffer(GL_UNIFORM_BUFFER, 0);
 
 	// Set global matrices

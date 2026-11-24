@@ -356,6 +356,7 @@ pub fn main(init: std.process.Init) !void {
                 GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, ibuf.gl_object);
                 defer GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, 0);
                 for (@as([*]const modelspec_t, @ptrCast(@alignCast(u_model.data.?.ptr)))[0..@divExact(u_model.size, @sizeOf(modelspec_t))], 0..) |*mu, i| {
+                    if (mu.geom_len == 0) break;
                     GL.Uniform1ui(GL.GetUniformLocation(@intCast(sprog_dlight_depthonly.program), "model_idx"), @intCast(i));
                     GL.DrawElements(.TRIANGLES, @intCast(mu.geom_len), .UNSIGNED_SHORT, @ptrFromInt(@as(usize, @intCast(mu.geom_offs))));
                 }
@@ -402,6 +403,7 @@ pub fn main(init: std.process.Init) !void {
                 GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, ibuf.gl_object);
                 defer GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, 0);
                 for (@as([*]const modelspec_t, @ptrCast(@alignCast(u_model.data.?.ptr)))[0..@divExact(u_model.size, @sizeOf(modelspec_t))], 0..) |*mu, i| {
+                    if (mu.geom_len == 0) break;
                     GL.Uniform1ui(GL.GetUniformLocation(@intCast(sprog_dlight.program), "model_idx"), @intCast(i));
                     GL.DrawElements(.TRIANGLES, @intCast(mu.geom_len), .UNSIGNED_SHORT, @ptrFromInt(@as(usize, @intCast(mu.geom_offs))));
                 }

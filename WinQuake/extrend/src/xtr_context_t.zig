@@ -5,10 +5,9 @@ const log = std.log.scoped(.xtr_context_t);
 const helpers = @import("helpers.zig");
 const GL = @import("GL.zig");
 
-const xtr_context_t = @This();
+pub const texture_t = @import("texture_t.zig");
 
-// Enable this if you want to test if the locally-stored textures are correct.
-const DEBUG_FULL_IMAGE_UPLOAD: bool = false;
+const xtr_context_t = @This();
 
 // TODO: Dynamically-sized arrays
 
@@ -26,7 +25,7 @@ buffer_map: objmap_t(xtr_buffer_t, 5) = .{},
 // texture   2 = world main texture
 // texture   3 = particle image
 // texture   4 = particle ramp lookup table
-texture_map: objmap_t(xtr_texture_t, 4) = .{},
+texture_map: objmap_t(texture_t, 4) = .{},
 
 proto_reader_alive: bool = true,
 
@@ -221,129 +220,6 @@ pub const xtr_buffer_t = struct {
     }
 };
 
-pub const xtr_texture_t = struct {
-    gl_object: GL.GLuint = 0,
-    data_type: texture_data_type_t = .RGBA8,
-    interpolation: texture_interpolation_t = .nearest,
-    x_len: u16 = 0,
-    y_len: u16 = 0,
-    data: ?[]u8 = null,
-
-    gl_data_type: GL.sized_internal_format_t = .R8,
-    gl_unsized_format: GL.base_internal_format_t = .RED,
-    gl_unsized_type: GL.texture_type_t = .UNSIGNED_BYTE,
-    gl_mag_filter: GL.texparameter_mag_filter_t = .NEAREST,
-
-    mip_levels: u16 = 1,
-    pending_mip_recalc: bool = false,
-
-    pub fn deallocate_and_reset(texture: *xtr_texture_t, allocator: std.mem.Allocator) void {
-        if (texture.gl_object != 0) {
-            GL.DeleteBuffer(texture.gl_object);
-        }
-        if (texture.data) |data| {
-            allocator.free(data);
-        }
-        texture.* = .{};
-    }
-
-    pub fn dump_state(texture: *xtr_texture_t, texture_idx: u16, proto_writer: *std.Io.Writer) !void {
-        try write_msg(proto_writer, .{ .texture_control_texture_allocate_2d = .{
-            .texture_idx = @intCast(texture_idx),
-            .data_type = texture.data_type,
-            .interpolation = texture.interpolation,
-            .x_len = texture.x_len,
-            .y_len = texture.y_len,
-        } });
-
-        if (texture.data) |data| {
-            // TODO: Do larger Y spans
-            const pixel_size: usize = texture.gl_data_type.external_size_per_pixel();
-            const span_size = pixel_size * @as(usize, texture.x_len);
-            var offset: usize = 0;
-            for (0..texture.y_len) |y| {
-                const slice_len = span_size;
-                const slice = data[offset..][0..slice_len];
-                try write_msg(proto_writer, msg_t{ .texture_control_texture_load_2d = .{
-                    .texture_idx = @intCast(texture_idx),
-                    .x_offset = 0,
-                    .y_offset = @intCast(y),
-                    .x_len = @intCast(texture.x_len),
-                    .y_len = 1,
-                    .data = slice,
-                } });
-                offset += slice_len;
-            }
-        }
-    }
-};
-
-pub const texture_data_type_t = enum(u16) {
-    R8 = 0x0008,
-    R8_SNORM = 0x5301,
-    RG8 = 0x0088,
-    RG8_SNORM = 0x5302,
-    RGB8 = 0x0888,
-    RGB8_SNORM = 0x5303,
-    RGB565 = 0x0565,
-    RGBA4 = 0x4444,
-    RGB5_A1 = 0x1555,
-    RGBA8 = 0x8888,
-    RGBA8_SNORM = 0x5304,
-    RGB10_A2 = 0x1AAA,
-    RGB10_A2UI = 0x2AAA,
-    SRGB8 = 0x4303,
-    SRGB8_ALPHA8 = 0x4304,
-    R16F = 0x1401,
-    RG16F = 0x1402,
-    RGB16F = 0x1403,
-    RGBA16F = 0x1404,
-    R32F = 0x1501,
-    RG32F = 0x1502,
-    RGB32F = 0x1503,
-    RGBA32F = 0x1504,
-    R11F_G11F_B10F = 0x0BBA,
-    RGB9_E5 = 0x5999,
-    L8 = 0x0080,
-    A8 = 0x8000,
-    L8_A8 = 0x8080,
-    R8I = 0x2301,
-    R8UI = 0x3301,
-    R16I = 0x2401,
-    R16UI = 0x3401,
-    R32I = 0x2501,
-    R32UI = 0x3501,
-    RG8I = 0x2302,
-    RG8UI = 0x3302,
-    RG16I = 0x2402,
-    RG16UI = 0x3402,
-    RG32I = 0x2502,
-    RG32UI = 0x3502,
-    RGB8I = 0x2303,
-    RGB8UI = 0x3303,
-    RGB16I = 0x2403,
-    RGB16UI = 0x3403,
-    RGB32I = 0x2503,
-    RGB32UI = 0x3503,
-    RGBA8I = 0x2304,
-    RGBA8UI = 0x3304,
-    RGBA16I = 0x2404,
-    RGBA16UI = 0x3404,
-    RGBA32I = 0x2504,
-    RGBA32UI = 0x3504,
-    DEPTH_COMPONENT16 = 0x0200,
-    DEPTH_COMPONENT24 = 0x0300,
-    DEPTH_COMPONENT32F = 0x0400,
-    DEPTH24_STENCIL8 = 0x0310,
-    DEPTH32F_STENCIL8 = 0x0410,
-    _,
-};
-pub const texture_interpolation_t = enum(u8) {
-    nearest = 0x01,
-    linear = 0x02,
-    _,
-};
-
 pub const msg_t = union(msgtype_t) {
     frame_control_current_time: struct {
         time_usec: i64,
@@ -521,147 +397,9 @@ pub const msg_t = union(msgtype_t) {
         }
     },
 
-    texture_control_texture_deallocate: struct {
-        texture_idx: u16,
-
-        pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
-            _ = io;
-
-            if (try context.texture_map.mutable_ptr(msg.texture_idx)) |texture| {
-                texture.deallocate_and_reset(allocator);
-                context.texture_map.deallocate_idx(msg.texture_idx);
-            }
-        }
-    },
-
-    texture_control_texture_allocate_2d: struct {
-        texture_idx: u16,
-        data_type: texture_data_type_t,
-        interpolation: texture_interpolation_t,
-        x_len: u16,
-        y_len: u16,
-
-        pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
-            _ = .{ allocator, io };
-
-            if (try context.texture_map.ensure_mutable_ptr(msg.texture_idx)) |texture| {
-                if (texture.gl_object != 0) {
-                    // Delete it first, glTexStorage*() has already made the image specs immutable
-                    GL.DeleteTexture(texture.gl_object);
-                    texture.* = .{};
-                }
-                if (texture.gl_object == 0) {
-                    texture.gl_object = (try helpers.ensure_nonzero(log, GL.GenTexture(), error.Failed, "could not create texture object", .{}));
-                }
-                texture.data_type = msg.data_type;
-                texture.interpolation = msg.interpolation;
-                texture.gl_data_type, texture.gl_unsized_format, texture.gl_unsized_type = switch (msg.data_type) {
-                    .RGBA8 => .{ .RGBA8, .RGBA, .UNSIGNED_BYTE },
-                    .RGB32F => .{ .RGB32F, .RGB, .FLOAT },
-                    .RGBA32F => .{ .RGBA32F, .RGBA, .FLOAT },
-                    else => |v| {
-                        log.err("unhandled texture type {X:0>2} ({})", .{ @backingInt(v), v });
-                        return error.ProtocolViolation;
-                    },
-                };
-                texture.gl_mag_filter = switch (msg.interpolation) {
-                    .nearest => .NEAREST,
-                    .linear => .LINEAR,
-                    else => |v| {
-                        log.err("unhandled interpolation type {X:0>2} ({})", .{ @backingInt(v), v });
-                        return error.ProtocolViolation;
-                    },
-                };
-                texture.x_len = msg.x_len;
-                texture.y_len = msg.y_len;
-                texture.mip_levels = 1;
-                // Ensure valid before attempting to mipmap
-                // Must be color-renderable and texture-filterable
-                if (texture.gl_data_type.can_be_mipmapped()) {
-                    // Ensure power-of-2 before attempting to mipmap
-                    if ((msg.x_len & (msg.x_len - 1)) == 0 and (msg.y_len & (msg.y_len - 1)) == 0) {
-                        var xl = msg.x_len;
-                        var yl = msg.y_len;
-                        while (xl > 1 or yl > 1) {
-                            xl = (xl + 1) >> 1;
-                            yl = (yl + 1) >> 1;
-                            texture.mip_levels += 1;
-                        }
-                    }
-                }
-                const pixel_size: u32 = texture.gl_data_type.external_size_per_pixel();
-                const needed_size: usize = (@as(usize, pixel_size) * msg.x_len) * msg.y_len;
-                errdefer texture.deallocate_and_reset(allocator);
-                if (texture.data == null or needed_size != texture.data.?.len) {
-                    log.debug("texture realloc {d} -> {d}", .{ if (texture.data) |data| data.len else 0, needed_size });
-                    texture.data = if (texture.data) |data|
-                        try allocator.realloc(data, @intCast(needed_size))
-                    else
-                        try allocator.alloc(u8, @intCast(needed_size));
-                    @memset(texture.data.?, 0);
-                } else {
-                    log.debug("texture {d} refresh {d}", .{ msg.texture_idx, needed_size });
-                }
-                GL.BindTexture(.TEXTURE_2D, texture.gl_object);
-                GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MAG_FILTER, texture.gl_mag_filter);
-                // TODO FIXME: Cracks still appear if mipmapping is enabled!
-                //GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MIN_FILTER, if (texture.mip_levels == 1) .LINEAR else .LINEAR_MIPMAP_LINEAR);
-                GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MIN_FILTER, .LINEAR);
-                GL.TexStorage2D(.TEXTURE_2D, texture.mip_levels, texture.gl_data_type, texture.x_len, texture.y_len);
-                GL.BindTexture(.TEXTURE_2D, 0);
-            }
-        }
-    },
-
-    texture_control_texture_load_2d: struct {
-        texture_idx: u16,
-        x_offset: u16,
-        y_offset: u16,
-        x_len: u16,
-        y_len: u16,
-        data: []const u8,
-
-        pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
-            _ = .{ allocator, io };
-
-            if (try context.texture_map.existing_mutable_ptr(msg.texture_idx)) |texture| {
-                if (msg.x_offset +| msg.x_len > texture.x_len) {
-                    log.err("texture chunk upload x {d} + {d} overflows texture len {d}", .{ msg.x_offset, msg.x_len, texture.x_len });
-                    return error.ProtocolViolation;
-                }
-                if (msg.y_offset +| msg.y_len > texture.y_len) {
-                    log.err("texture chunk upload y {d} + {d} overflows texture len {d}", .{ msg.y_offset, msg.y_len, texture.y_len });
-                    return error.ProtocolViolation;
-                }
-
-                const pixel_size: usize = texture.gl_data_type.external_size_per_pixel();
-                const needed_size: usize = (@as(usize, pixel_size) * msg.x_len) * msg.y_len;
-                if (@as(u64, @intCast(msg.data.len)) != needed_size) {
-                    log.err("texture chunk upload buffer of {d} bytes is != {d} bytes needed ({d} bytes per pixel)", .{ msg.data.len, needed_size, pixel_size });
-                    return error.ProtocolViolation;
-                }
-                // if (msg.texture_idx == 3) { log.debug("data {d} {d} {d} {d} {X}", .{ msg.x_offset, msg.y_offset, msg.x_len, msg.y_len, reader.buffered() }); }
-                // Upload local copy
-                {
-                    const out_stride: usize = pixel_size * texture.x_len;
-                    const out_byte_offset: usize = (pixel_size * msg.x_offset) + (out_stride * msg.y_offset);
-                    const span_size: usize = pixel_size * msg.x_len;
-                    for (0..msg.y_len) |y| {
-                        @memcpy(texture.data.?[out_byte_offset + (out_stride * y) ..][0..span_size], msg.data[span_size * y ..][0..span_size]);
-                    }
-                }
-
-                GL.BindTexture(.TEXTURE_2D, texture.gl_object);
-                if (!DEBUG_FULL_IMAGE_UPLOAD) {
-                    // NOTE: If doing full image upload testing, the upload happens as a part of mipmap recalculation.
-                    GL.TexSubImage2D(.TEXTURE_2D, 0, msg.x_offset, msg.y_offset, msg.x_len, msg.y_len, texture.gl_unsized_format, texture.gl_unsized_type, msg.data.ptr);
-                }
-                GL.BindTexture(.TEXTURE_2D, 0);
-
-                texture.pending_mip_recalc = true;
-            }
-        }
-    },
+    texture_control_texture_deallocate: texture_t.submsg_texture_control_texture_deallocate_t,
+    texture_control_texture_allocate_2d: texture_t.submsg_texture_control_texture_allocate_2d_t,
+    texture_control_texture_load_2d: texture_t.submsg_texture_control_texture_load_2d_t,
 
     state_control_shutdown_request: struct {
         pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
@@ -706,7 +444,7 @@ pub fn deallocate_and_reset(context: *xtr_context_t, allocator: std.mem.Allocato
     context.texture_map.deallocate_and_reset(allocator);
 }
 
-fn write_msg(proto_writer: *std.Io.Writer, msg: msg_t) !void {
+pub fn write_msg(proto_writer: *std.Io.Writer, msg: msg_t) !void {
     var writer_buffer: [0x10000]u8 = undefined;
     var writer = std.Io.Writer.fixed(&writer_buffer);
     try helpers.write_any(msg_t, log, &writer, msg);
@@ -817,18 +555,7 @@ pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator
     // Update mipmap levels
     for (&context.texture_map.a) |*opt_texture| {
         if (opt_texture.*) |*texture| {
-            if (texture.pending_mip_recalc) {
-                if (texture.mip_levels > 1) {
-                    GL.BindTexture(.TEXTURE_2D, texture.gl_object);
-                    // TEST: Full image upload, less painfully slow edition
-                    if (DEBUG_FULL_IMAGE_UPLOAD) {
-                        GL.TexSubImage2D(.TEXTURE_2D, 0, 0, 0, texture.x_len, texture.y_len, texture.gl_unsized_format, texture.gl_unsized_type, texture.data.?.ptr);
-                    }
-                    GL.GenerateMipmap(.TEXTURE_2D);
-                    GL.BindTexture(.TEXTURE_2D, 0);
-                }
-                texture.pending_mip_recalc = false;
-            }
+            try texture.update_mipmap_levels();
         }
     }
 }

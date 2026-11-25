@@ -614,7 +614,7 @@ BuildSurfaceDisplayList
 */
 void BuildSurfaceDisplayList (msurface_t *fa, int *pnextvert, int *pnexttri)
 {
-	int			i, lindex, lnumverts, s_axis, t_axis;
+	int		i, j, lindex, lnumverts, s_axis, t_axis;
 	float		dist, lastdist, lzi, scale, u, v, frac;
 	unsigned	mask;
 	vec3_t		local, transformed;
@@ -627,6 +627,7 @@ void BuildSurfaceDisplayList (msurface_t *fa, int *pnextvert, int *pnexttri)
 	glpoly_t	*poly;
 	unsigned short	indices[3];
 	texture_t	*tex;
+	float		smin, smax, tmin, tmax, smid, tmid;
 
 // reconstruct the polygon
 	pedges = currentmodel->edges;
@@ -702,6 +703,41 @@ void BuildSurfaceDisplayList (msurface_t *fa, int *pnextvert, int *pnexttri)
 			poly->verts[i].tc_main_bounds[1] = ((float)(tex->gl_texturenum->y0))/(float)(tex->gl_texturenum->atlas->height);
 			poly->verts[i].tc_main_bounds[2] = ((float)(tex->gl_texturenum->width))/(float)(tex->gl_texturenum->atlas->width);
 			poly->verts[i].tc_main_bounds[3] = ((float)(tex->gl_texturenum->height))/(float)(tex->gl_texturenum->atlas->height);
+		}
+	}
+
+	//
+	// bring texcoords into range
+	//
+	for (j = 0; j < 2; j++)
+	{
+		// determine bounds
+		smin = smax = poly->verts[0].tc[j][0];
+		tmin = tmax = poly->verts[0].tc[j][1];
+		for (i=1 ; i<lnumverts ; i++)
+		{
+			s = poly->verts[i].tc[j][0];
+			t = poly->verts[i].tc[j][1];
+			if (smin > s) { smin = s; }
+			if (smax < s) { smax = s; }
+			if (tmin > t) { tmin = t; }
+			if (tmax < t) { tmax = t; }
+		}
+		smid = (smin + smax) / 2.0f;
+		tmid = (tmin + tmax) / 2.0f;
+
+		// apply bounds
+		smid = floor(smid + 0.5);
+		tmid = floor(tmid + 0.5);
+		smin -= smid;
+		smax -= smid;
+		tmin -= tmid;
+		tmax -= tmid;
+		Sys_Printf("tc range %f %f <- %f %f %f %f\n", smid, tmid, smin, tmin, smax, tmax);
+		for (i=0 ; i<lnumverts ; i++)
+		{
+			poly->verts[i].tc[j][0] -= smid;
+			poly->verts[i].tc[j][1] -= tmid;
 		}
 	}
 

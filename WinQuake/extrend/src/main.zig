@@ -178,7 +178,9 @@ pub fn main(init: std.process.Init) !void {
         \\  mediump vec2 tbox = v_tc_main_bounds.zw;
         \\  mediump vec2 toffs = v_tc_main_bounds.xy;
         \\  mediump vec2 tstep = 1.0/(tbox*vec2(textureSize(tex_main, 0)));
-        \\  highp vec2 tc = v_tc_main; // Currently needs to be highp, otherwise it looks bad
+        \\  // Currently needs to be highp, otherwise it looks bad
+        \\  // I did do some improvements to this but some parts still suck
+        \\  highp vec2 tc = v_tc_main;
         \\  // Offset by a texel to get rid of the cracks when wrapping
         \\  tc -= 1.0*tstep;
         \\  tc = mod(tc + 1.0, 1.0);

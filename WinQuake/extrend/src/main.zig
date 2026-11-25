@@ -542,7 +542,7 @@ pub fn shader_program_t(comptime T_va: type) type {
                 options.vertex,
             }, null);
             GL.ShaderSource(shader_f, 3, &[_][*:0]const u8{
-                ("#version 300 es\n#define varying in\nlayout(std140) uniform;\n" ++ header_f ++ "#line 1\n"),
+                ("#version 300 es\n#define varying in\nlayout(std140) uniform;\nprecision mediump float;\n" ++ header_f ++ "#line 1\n"),
                 options.common,
                 options.fragment,
             }, null);

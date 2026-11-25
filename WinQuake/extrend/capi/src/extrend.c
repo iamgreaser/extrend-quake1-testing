@@ -1,5 +1,3 @@
-#define _GNU_SOURCE
-// ^ this bullshit is needed for tee()
 #include <stddef.h>
 #include <stdint.h>
 #include <unistd.h>

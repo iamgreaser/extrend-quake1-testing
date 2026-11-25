@@ -4,11 +4,14 @@
 
 #include "extrend.h"
 
+#include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+
+#include <sys/inotify.h>
 
 static void xtrint_assert(int must_be_true, const char *msg_on_false) {
 	if (!must_be_true) {
@@ -97,13 +100,59 @@ static void xtrint_time_fetch_usec(xtr_handle_t *xtr, xtr_time_usec_t *time_out)
 }
 
 //
+// Renderer transfer
+//
+
+void xtr_update_renderer_transfer(xtr_handle_t *xtr) {
+	size_t len;
+	ssize_t bs;
+	int err;
+	const struct inotify_event *ino;
+
+	// CHECK: Do we need to switch over to a new renderer?
+	// It seems that a read() can only return full events, and spews EINVAL if the buffer is too small...
+	while (true) {
+		ino = (const struct inotify_event *)(xtr->inotify_msg_buf);
+
+		while (true) {
+			// Drain current messages
+			len = sizeof(struct inotify_event);
+			if (xtr->inotify_msg_len >= len) {
+				len += ino->len;
+				xtrint_assert(len <= sizeof(xtr->inotify_msg_buf), "message from inotify is too large!");
+			}
+			if (xtr->inotify_msg_len < len) {
+				break;
+			}
+			fprintf(stderr, "TODO inotify %d %08X %08X \"%s\"\n", ino->wd, ino->mask, ino->cookie, ino->name);
+			if (xtr->inotify_msg_len > len) {
+				memmove(&xtr->inotify_msg_buf[0], &xtr->inotify_msg_buf[len], xtr->inotify_msg_len - len);
+			}
+			xtr->inotify_msg_len -= len;
+		}
+
+		bs = read(xtr->inotify_fd, &xtr->inotify_msg_buf[xtr->inotify_msg_len], sizeof(xtr->inotify_msg_buf) - xtr->inotify_msg_len);
+		if (bs < 0) {
+			err = errno;
+			if (err == EWOULDBLOCK) {
+				break;
+			} else {
+				perror("read(inotify_fd)");
+				xtrint_assert(false, "got error when reading inotify for updates to the renderer");
+			}
+		} else {
+			xtr->inotify_msg_len += (size_t)bs;
+		}
+	}
+}
+
+//
 // Public API
 //
 
 xtr_result_t xtr_connection_open(xtr_handle_t *xtr) {
 	xtr_time_usec_t now;
 	int stdout_pipe[2], stdin_pipe[2];
-	const char *exe_path = "./extrend/zig-out/bin/extrend";
 	char *const exe_argv[] = {
 		"./extrend/zig-out/bin/extrend",
 		NULL,
@@ -114,6 +163,22 @@ xtr_result_t xtr_connection_open(xtr_handle_t *xtr) {
 	memset(xtr, 0, sizeof(*xtr));
 	xtr->fd_out_real = -1;
 	xtr->fd_in_real = -1;
+	xtr->inotify_fd = -1;
+	xtr->inotify_watch_extrend = -1;
+
+	// Set up inotify hook to detect updates
+	xtr->inotify_fd = inotify_init1(O_NONBLOCK);
+	if (xtr->inotify_fd < 0) {
+		perror("inotify_init1(xtr_connection_open)");
+		xtr_connection_close(xtr);
+		return XTR_ERROR_MISC_FAILURE;
+	}
+	xtr->inotify_watch_extrend = inotify_add_watch(xtr->inotify_fd, "extrend/zig-out/bin/", IN_MOVED_TO);
+	if (xtr->inotify_watch_extrend < 0) {
+		perror("inotify_add_watch(xtr_connection_open, extrend/zig-out/bin/)");
+		xtr_connection_close(xtr);
+		return XTR_ERROR_MISC_FAILURE;
+	}
 
 	// Run the actual renderer
 	if (pipe(stdout_pipe) < 0) {
@@ -151,7 +216,7 @@ xtr_result_t xtr_connection_open(xtr_handle_t *xtr) {
 		close(stdout_pipe[1]);
 		close(stdin_pipe[0]);
 		close(stdin_pipe[1]);
-		execv(exe_path, exe_argv);
+		execv(exe_argv[0], exe_argv);
 		perror("execv(xtr_connection_open)");
 		abort();
 	}
@@ -179,6 +244,13 @@ xtr_result_t xtr_connection_open(xtr_handle_t *xtr) {
 }
 
 void xtr_connection_close(xtr_handle_t *xtr) {
+	if (xtr->inotify_fd >= 0) {
+		close(xtr->inotify_fd);
+		xtr->inotify_fd = -1;
+	}
+	// We don't actually care about freeing these handles up...
+	xtr->inotify_watch_extrend = -1;
+
 	if (xtr->fd_out_real >= 0) {
 		(void)close(xtr->fd_out_real);
 		xtr->fd_out_real = -1;
@@ -211,6 +283,8 @@ void xtr_frame_end(xtr_handle_t *xtr) {
 		xtrint_packet_write_i64le(xtr, now);
 		xtrint_packet_end(xtr);
 	}
+
+	xtr_update_renderer_transfer(xtr);
 }
 
 void xtr_engine_time(xtr_handle_t *xtr, double engine_now, double delta1_sec) {

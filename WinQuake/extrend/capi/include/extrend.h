@@ -13,6 +13,12 @@ struct xtr_handle_s {
 	int fd_out_real;
 	int fd_in_real;
 
+	// File update notifications
+	int inotify_fd;
+	int inotify_watch_extrend;
+	char inotify_msg_buf[1024]; // should be sizeof(struct inotify_event) + NAME_MAX + 1 but not everyone should need to pull in all the inotify stuff!
+	size_t inotify_msg_len;
+
 	// Time management
 	xtr_time_usec_t init_time_usec;
 

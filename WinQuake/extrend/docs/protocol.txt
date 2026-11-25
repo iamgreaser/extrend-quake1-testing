@@ -90,20 +90,20 @@ msgtype list:
 Packets:
 
 0101: Current time:
-    i64le time_usec,
+    time_usec: i64le,
 
 Indicates the current full time for synchronisation.
 
 
 0102: Frame start:
-    i64le used_time_usec,
+    used_time_usec: i64le,
 
 We are about to start a new frame.
 `used_time_usec` denotes what time is to be used for shaders.
 
 
 0103: Frame end:
-    i64le present_time_usec,
+    present_time_usec: i64le,
 
 Our new frame is complete, so now we need to show this frame.
 `present_time_usec` denotes when this frame should be presented.
@@ -111,9 +111,9 @@ If frames are being prepared ahead of time, then `present_time_usec` can be equa
 
 
 0104: Engine time:
-    i64le base_time_usec,
-    f64 base_time_engine,
-    f64 delta1_sec,
+    base_time_usec: i64le,
+    base_time_engine: f64le,
+    delta1_sec: f64le,
 
 Indicates that, at the given renderer time, the engine time was `base_time_engine`, and that after every second you linearly add `delta1_sec`.
 
@@ -129,9 +129,9 @@ Packets:
 
 
 0201: Camera set:
-    u16le camera_idx,
-    mat4 view_matrix,
-    mat4 projection_matrix,
+    camera_idx: u16le,
+    view_matrix: mat4,
+    projection_matrix: mat4,
 
 Sets the view matrix for the given camera.
 
@@ -151,7 +151,7 @@ Packets:
 
 
 0301: Buffer deallocate:
-    u16le buffer_idx,
+    buffer_idx: u16le,
 
 Deallocates the given buffer. If it is already deallocated, then this is a no-op.
 
@@ -159,10 +159,10 @@ buffer_idx must be at least 1.
 
 
 0302: Buffer allocate:
-    u16le buffer_idx,
-    u32le size,
-    u8 buffer_type,
-    u8 access_hint,
+    buffer_idx: u16le,
+    size: u32le,
+    buffer_type: u8,
+    access_hint: u8,
 
 Allocates a buffer.
 
@@ -183,9 +183,9 @@ access_hint must be one of the following hexadecimal numbers:
 
 
 0303: Buffer load:
-    u16le buffer_idx,
-    u32le offset,
-    [_]u8 data,
+    buffer_idx: u16le,
+    offset: u32le,
+    data: [_]u8,
 
 Puts the given block of data into the buffer at the given offset.
 
@@ -209,7 +209,7 @@ Packets:
 
 
 0401: Buffer deallocate:
-    u16le texture_idx,
+    texture_idx: u16le,
 
 Deallocates the given texture. If it is already deallocated, then this is a no-op.
 
@@ -217,11 +217,11 @@ texture_idx must be at least 1.
 
 
 0402: Texture allocate 2D:
-    u16le texture_idx,
-    u16le data_type,
-    u8 interpolation,
-    u16le x_len,
-    u16le y_len,
+    texture_idx: u16le,
+    data_type: u16le,
+    interpolation: u8,
+    x_len: u16le,
+    y_len: u16le,
 
 Allocates a texture.
 
@@ -307,12 +307,12 @@ Mipmapped texture data cannot be specified at all, as this is a performance-qual
 
 
 0403: Texture load 2D:
-    u16le texture_idx,
-    u16 x_offset,
-    u16 y_offset,
-    u16 x_len,
-    u16 y_len,
-    [_]u8 data,
+    texture_idx: u16le,
+    x_offset: u16le,
+    y_offset: u16le,
+    x_len: u16le,
+    y_len: u16le,
+    data: [_]u8,
 
 Puts the given block of data into the buffer at the given offset.
 

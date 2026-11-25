@@ -1,3 +1,5 @@
+#define _GNU_SOURCE
+// ^ this bullshit is needed for tee()
 #include <stddef.h>
 #include <stdint.h>
 #include <unistd.h>
@@ -12,6 +14,8 @@
 #include <time.h>
 
 #include <sys/inotify.h>
+
+static xtr_result_t xtrint_spawn_child(xtr_handle_t *xtr);
 
 static void xtrint_assert(int must_be_true, const char *msg_on_false) {
 	if (!must_be_true) {
@@ -63,10 +67,10 @@ static void xtrint_packet_end(xtr_handle_t *xtr) {
 	xtrint_packet_write_u32le(xtr, (uint32_t)(saved_offs - 4));
 	xtr->packet_buf_used = saved_offs;
 
-	if (xtr->fd_out_real >= 0) {
+	if (xtr->fd_stdin_child >= 0) {
 		offs = 0;
 		while (offs < xtr->packet_buf_used) {
-			write_result = write(xtr->fd_out_real, &xtr->packet_buf[offs], xtr->packet_buf_used - offs);
+			write_result = write(xtr->fd_stdin_child, &xtr->packet_buf[offs], xtr->packet_buf_used - offs);
 			if (write_result < 0) {
 				perror("write(xtrint_write_all)");
 				xtrint_assert(false, "failed to write data block to output (real)");
@@ -103,7 +107,86 @@ static void xtrint_time_fetch_usec(xtr_handle_t *xtr, xtr_time_usec_t *time_out)
 // Renderer transfer
 //
 
-void xtr_update_renderer_transfer(xtr_handle_t *xtr) {
+void xtrint_perform_renderer_transfer(xtr_handle_t *xtr) {
+	pid_t pid_old;
+	int fd_stdin_old;
+	int fd_stdout_old;
+	char buf[32*1024];
+	ssize_t read_bs;
+	ssize_t write_bs;
+	ssize_t write_offs;
+	size_t total_dump_size;
+	xtr_time_usec_t now;
+
+	// Trigger a state dump and a shutdown
+	{
+		xtrint_packet_start(xtr, XTR_MSGTYPE_STATE_CONTROL_STATE_DUMP_REQUEST);
+		xtrint_packet_write_i64le(xtr, now);
+		xtrint_packet_end(xtr);
+	}
+	{
+		xtrint_packet_start(xtr, XTR_MSGTYPE_STATE_CONTROL_SHUTDOWN_REQUEST);
+		xtrint_packet_write_i64le(xtr, now);
+		xtrint_packet_end(xtr);
+	}
+
+	// Stash old stuff
+	pid_old = xtr->pid_child;
+	fd_stdin_old = xtr->fd_stdin_child;
+	fd_stdout_old = xtr->fd_stdout_child;
+
+	// Spawn a new renderer process
+	xtr->pid_child = 0;
+	xtr->fd_stdin_child = -1;
+	xtr->fd_stdout_child = -1;
+	xtrint_spawn_child(xtr);
+
+	// Drain it!
+	fprintf(stderr, "attempting state copy\n");
+	total_dump_size = 0;
+	while (true) {
+		read_bs = read(fd_stdout_old, buf, sizeof(buf));
+		//fprintf(stderr, "read: %d\n", (int)read_bs);
+		if (read_bs == 0) {
+			break;
+		} else if (read_bs < 0) {
+			perror("read(renderer state dump)");
+			xtrint_assert(false, "copying state to new renderer failed!");
+		}
+		write_offs = 0;
+		while (write_offs < read_bs) {
+			write_bs = write(xtr->fd_stdin_child, &buf[write_offs], read_bs - write_offs);
+			if (write_bs == 0) {
+				xtrint_assert(false, "copying state to new renderer failed! (EOF on write)");
+			} else if (write_bs < 0) {
+				perror("write(renderer state dump)");
+				xtrint_assert(false, "copying state to new renderer failed!");
+			}
+			write_offs += write_bs;
+		}
+		total_dump_size += (size_t)read_bs;
+	}
+	fprintf(stderr, "total bytes dumped: %lu\n", (unsigned long)total_dump_size);
+	fflush(stderr);
+
+	// Close the old outputs
+	(void)close(fd_stdin_old);
+	(void)close(fd_stdout_old);
+
+	// Make sure this is correct!
+	// (this check exists to reduce confusion with two renderer versions dumping stuff to stderr if something bad happens)
+	xtrint_assert(total_dump_size > 0, "old renderer dumped nothing!");
+
+	// Resync time
+	xtrint_time_fetch_usec(xtr, &now);
+	{
+		xtrint_packet_start(xtr, XTR_MSGTYPE_FRAME_CONTROL_CURRENT_TIME);
+		xtrint_packet_write_i64le(xtr, now);
+		xtrint_packet_end(xtr);
+	}
+}
+
+static void xtrint_update_renderer_transfer(xtr_handle_t *xtr) {
 	size_t len;
 	ssize_t bs;
 	int err;
@@ -124,7 +207,14 @@ void xtr_update_renderer_transfer(xtr_handle_t *xtr) {
 			if (xtr->inotify_msg_len < len) {
 				break;
 			}
-			fprintf(stderr, "TODO inotify %d %08X %08X \"%s\"\n", ino->wd, ino->mask, ino->cookie, ino->name);
+
+			// Handle message
+			if (ino->wd == xtr->inotify_watch_extrend && (ino->mask & IN_MOVED_TO) != 0 && !strcmp(ino->name, "extrend")) {
+				printf("extrend has been updated, time to transfer!\n");
+				xtrint_perform_renderer_transfer(xtr);
+			}
+
+			// Next message!
 			if (xtr->inotify_msg_len > len) {
 				memmove(&xtr->inotify_msg_buf[0], &xtr->inotify_msg_buf[len], xtr->inotify_msg_len - len);
 			}
@@ -146,41 +236,14 @@ void xtr_update_renderer_transfer(xtr_handle_t *xtr) {
 	}
 }
 
-//
-// Public API
-//
-
-xtr_result_t xtr_connection_open(xtr_handle_t *xtr) {
-	xtr_time_usec_t now;
+static xtr_result_t xtrint_spawn_child(xtr_handle_t *xtr) {
+	// [0] = read end, [1] = write end
 	int stdout_pipe[2], stdin_pipe[2];
 	char *const exe_argv[] = {
 		"./extrend/zig-out/bin/extrend",
 		NULL,
 	};
 	pid_t pid_fork;
-
-	// Initialise the structure
-	memset(xtr, 0, sizeof(*xtr));
-	xtr->fd_out_real = -1;
-	xtr->fd_in_real = -1;
-	xtr->inotify_fd = -1;
-	xtr->inotify_watch_extrend = -1;
-
-	// Set up inotify hook to detect updates
-	xtr->inotify_fd = inotify_init1(O_NONBLOCK);
-	if (xtr->inotify_fd < 0) {
-		perror("inotify_init1(xtr_connection_open)");
-		xtr_connection_close(xtr);
-		return XTR_ERROR_MISC_FAILURE;
-	}
-	xtr->inotify_watch_extrend = inotify_add_watch(xtr->inotify_fd, "extrend/zig-out/bin/", IN_MOVED_TO);
-	if (xtr->inotify_watch_extrend < 0) {
-		perror("inotify_add_watch(xtr_connection_open, extrend/zig-out/bin/)");
-		xtr_connection_close(xtr);
-		return XTR_ERROR_MISC_FAILURE;
-	}
-
-	// Run the actual renderer
 	if (pipe(stdout_pipe) < 0) {
 		perror("pipe(xtr_connection_open, stdout_pipe)");
 		xtr_connection_close(xtr);
@@ -193,6 +256,7 @@ xtr_result_t xtr_connection_open(xtr_handle_t *xtr) {
 		xtr_connection_close(xtr);
 		return XTR_ERROR_MISC_FAILURE;
 	}
+
 	pid_fork = fork();
 	if (pid_fork < 0) {
 		perror("fork(xtr_connection_open)");
@@ -222,10 +286,46 @@ xtr_result_t xtr_connection_open(xtr_handle_t *xtr) {
 	}
 
 	xtr->pid_child = pid_fork;
-	xtr->fd_in_real = stdout_pipe[0];
-	xtr->fd_out_real = stdin_pipe[1];
+	xtr->fd_stdout_child = stdout_pipe[0];
 	close(stdout_pipe[1]);
+	xtr->fd_stdin_child = stdin_pipe[1];
 	close(stdin_pipe[0]);
+}
+
+//
+// Public API
+//
+
+xtr_result_t xtr_connection_open(xtr_handle_t *xtr) {
+	xtr_result_t result;
+	xtr_time_usec_t now;
+
+	// Initialise the structure
+	memset(xtr, 0, sizeof(*xtr));
+	xtr->fd_stdin_child = -1;
+	xtr->fd_stdout_child = -1;
+	xtr->inotify_fd = -1;
+	xtr->inotify_watch_extrend = -1;
+
+	// Set up inotify hook to detect updates
+	xtr->inotify_fd = inotify_init1(O_NONBLOCK);
+	if (xtr->inotify_fd < 0) {
+		perror("inotify_init1(xtr_connection_open)");
+		xtr_connection_close(xtr);
+		return XTR_ERROR_MISC_FAILURE;
+	}
+	xtr->inotify_watch_extrend = inotify_add_watch(xtr->inotify_fd, "extrend/zig-out/bin/", IN_MOVED_TO);
+	if (xtr->inotify_watch_extrend < 0) {
+		perror("inotify_add_watch(xtr_connection_open, extrend/zig-out/bin/)");
+		xtr_connection_close(xtr);
+		return XTR_ERROR_MISC_FAILURE;
+	}
+
+	// Run the actual renderer
+	result = xtrint_spawn_child(xtr);
+	if (result != XTR_OK) {
+		return result;
+	}
 
 	// Set initial time
 	xtr->init_time_usec = 0;
@@ -251,13 +351,13 @@ void xtr_connection_close(xtr_handle_t *xtr) {
 	// We don't actually care about freeing these handles up...
 	xtr->inotify_watch_extrend = -1;
 
-	if (xtr->fd_out_real >= 0) {
-		(void)close(xtr->fd_out_real);
-		xtr->fd_out_real = -1;
+	if (xtr->fd_stdin_child >= 0) {
+		(void)close(xtr->fd_stdin_child);
+		xtr->fd_stdin_child = -1;
 	}
-	if (xtr->fd_in_real >= 0) {
-		(void)close(xtr->fd_in_real);
-		xtr->fd_in_real = -1;
+	if (xtr->fd_stdout_child >= 0) {
+		(void)close(xtr->fd_stdout_child);
+		xtr->fd_stdout_child = -1;
 	}
 }
 
@@ -284,7 +384,7 @@ void xtr_frame_end(xtr_handle_t *xtr) {
 		xtrint_packet_end(xtr);
 	}
 
-	xtr_update_renderer_transfer(xtr);
+	xtrint_update_renderer_transfer(xtr);
 }
 
 void xtr_engine_time(xtr_handle_t *xtr, double engine_now, double delta1_sec) {

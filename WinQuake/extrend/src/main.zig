@@ -289,7 +289,7 @@ pub fn main(init: std.process.Init) !void {
     var proto_reader_file = input_file.readerStreaming(io, &proto_reader_buffer);
     const proto_reader = &proto_reader_file.interface;
     var proto_writer_buffer: [0x10000 + 4]u8 = undefined;
-    var proto_writer_file = input_file.writerStreaming(io, &proto_writer_buffer);
+    var proto_writer_file = output_file.writerStreaming(io, &proto_writer_buffer);
     const proto_writer = &proto_writer_file.interface;
 
     // Build context
@@ -494,19 +494,6 @@ pub fn main(init: std.process.Init) !void {
         }
 
         // Next frame!
-    }
-
-    {
-        const out_file_name = "lastsupper.binlog";
-        log.info("Dumping state to \"{s}\"", .{out_file_name});
-        const out_file = try std.Io.Dir.cwd().createFile(io, out_file_name, .{});
-        defer out_file.close(io);
-        var dump_proto_writer_buffer: [0x10000 + 4]u8 = undefined;
-        var dump_proto_writer = out_file.writer(io, &dump_proto_writer_buffer);
-        {
-            try context.dump_state(&dump_proto_writer.interface);
-        }
-        try dump_proto_writer.flush();
     }
 
     log.info("Final GL error status: {d}", .{GL.GetError()});

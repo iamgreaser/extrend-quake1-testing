@@ -663,14 +663,17 @@ pub const msg_t = union(msgtype_t) {
 
     state_control_shutdown_request: struct {
         pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
-            _ = .{ msg, context, allocator, io };
-            // TODO!
+            _ = .{ msg, allocator, io };
+            log.info("Shutdown requested", .{});
+            context.pending_shutdown_request = true;
         }
     },
 
     state_control_state_dump_request: struct {
         pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
-            _ = .{ msg, context, allocator, io };
+            _ = .{ msg, allocator, io };
+            log.info("State dump requested", .{});
+            context.pending_state_dump_request = true;
         }
     },
 
@@ -774,11 +777,21 @@ pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator
             }
         }
         try proto_reader.discardAll(msglen);
+
+        if (!context.active_frame_request) {
+            if (context.pending_state_dump_request) {
+                break :each_msg;
+            }
+            if (context.pending_shutdown_request) {
+                break :each_msg;
+            }
+        }
     }
 
     if (!context.active_frame_request) {
         //
         if (context.pending_state_dump_request) {
+            log.info("Acting on state dump request", .{});
             context.pending_state_dump_request = false;
             try context.dump_state(proto_writer);
             try proto_writer.flush();

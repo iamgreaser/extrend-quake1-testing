@@ -10,8 +10,8 @@ typedef struct xtr_handle_s xtr_handle_t;
 struct xtr_handle_s {
 	// Child process
 	pid_t pid_child;
-	int fd_out_real;
-	int fd_in_real;
+	int fd_stdin_child;
+	int fd_stdout_child;
 
 	// File update notifications
 	int inotify_fd;
@@ -54,6 +54,15 @@ enum xtr_msgtype_e {
 	XTR_MSGTYPE_TEXTURE_CONTROL_TEXTURE_DEALLOCATE = 0x0401,
 	XTR_MSGTYPE_TEXTURE_CONTROL_TEXTURE_ALLOCATE_2D = 0x0402,
 	XTR_MSGTYPE_TEXTURE_CONTROL_TEXTURE_LOAD_2D = 0x0403,
+
+	XTR_MSGTYPE_STATE_CONTROL_SHUTDOWN_REQUEST = 0x0501,
+	XTR_MSGTYPE_STATE_CONTROL_STATE_DUMP_REQUEST = 0x0502,
+
+	// Messages from renderer
+
+	XTR_MSGTYPE_STATE_STATUS_EXPECTED_SHUTDOWN = 0x8501,
+	XTR_MSGTYPE_STATE_STATUS_STATE_DUMP_START = 0x8502,
+	XTR_MSGTYPE_STATE_STATUS_STATE_DUMP_END = 0x8503,
 };
 
 xtr_result_t xtr_connection_open(xtr_handle_t *xtr);

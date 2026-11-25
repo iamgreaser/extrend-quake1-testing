@@ -171,7 +171,7 @@ pub fn main(init: std.process.Init) !void {
         \\}
         ,
         .fragment =
-        \\out mediump vec4 o_color;
+        \\out lowp vec4 o_color;
         \\uniform sampler2D tex_main;
         \\uniform sampler2D tex_lightmap;
         \\void main() {

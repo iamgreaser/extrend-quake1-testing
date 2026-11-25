@@ -604,7 +604,9 @@ pub const msg_t = union(msgtype_t) {
                 }
                 GL.BindTexture(.TEXTURE_2D, texture.gl_object);
                 GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MAG_FILTER, texture.gl_mag_filter);
-                GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MIN_FILTER, if (texture.mip_levels == 1) .LINEAR else .LINEAR_MIPMAP_LINEAR);
+                // TODO FIXME: Cracks still appear if mipmapping is enabled!
+                //GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MIN_FILTER, if (texture.mip_levels == 1) .LINEAR else .LINEAR_MIPMAP_LINEAR);
+                GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MIN_FILTER, .LINEAR);
                 GL.TexStorage2D(.TEXTURE_2D, texture.mip_levels, texture.gl_data_type, texture.x_len, texture.y_len);
                 GL.BindTexture(.TEXTURE_2D, 0);
             }

@@ -175,7 +175,16 @@ pub fn main(init: std.process.Init) !void {
         \\uniform sampler2D tex_main;
         \\uniform sampler2D tex_lightmap;
         \\void main() {
-        \\  mediump vec4 t_main = texture(tex_main, mod(v_tc_main, 1.0) * v_tc_main_bounds.zw + v_tc_main_bounds.xy);
+        \\  mediump vec2 tbox = v_tc_main_bounds.zw;
+        \\  mediump vec2 toffs = v_tc_main_bounds.xy;
+        \\  mediump vec2 tstep = 1.0/(tbox*vec2(textureSize(tex_main, 0)));
+        \\  highp vec2 tc = v_tc_main; // Currently needs to be highp, otherwise it looks bad
+        \\  // Offset by a texel to get rid of the cracks when wrapping
+        \\  tc -= 1.0*tstep;
+        \\  tc = mod(tc + 1.0, 1.0);
+        \\  tc += 1.0*tstep;
+        \\  tc = (tc * tbox) + toffs;
+        \\  mediump vec4 t_main = texture(tex_main, tc);
         \\  mediump float t_light = min(1.0, dot(texture(tex_lightmap, v_tc_lightmap), v_light_scale));
         \\  t_light = pow(t_light, 0.5);
         \\  mediump vec2 fc = gl_FragCoord.xy*3.141593*2.0/32.0;

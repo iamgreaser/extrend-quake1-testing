@@ -69,21 +69,24 @@ void Atlas_AllocBlock(texatlas_t *atlas, int w, int h, int *x, int *y)
 	int		i, j;
 	int		best, best2;
 	int		bestx;
+	int		padw, padh;
 
 	best = atlas->height;
+	padw = w + (1<<atlas->extramips);
+	padh = h + (1<<atlas->extramips);
 
-	for (i=0 ; i<atlas->width-w ; i+=(1<<atlas->extramips))
+	for (i=0 ; i<atlas->width-padw ; i+=(1<<atlas->extramips))
 	{
 		best2 = 0;
 
-		for (j=0 ; j<w ; j++)
+		for (j=0 ; j<padw ; j++)
 		{
 			if (atlas->allocated[i+j] >= best)
 				break;
 			if (atlas->allocated[i+j] > best2)
 				best2 = atlas->allocated[i+j];
 		}
-		if (j == w)
+		if (j == padw)
 		{	// this is a valid spot
 			*x = i;
 			*y = best = best2;
@@ -93,11 +96,11 @@ void Atlas_AllocBlock(texatlas_t *atlas, int w, int h, int *x, int *y)
 	// Expand for Y mipmap alignment
 	best = (best + ((1<<atlas->extramips)-1) & ~((1<<atlas->extramips)-1));
 
-	if (best + h > atlas->height)
+	if (best + padh > atlas->height)
 		Sys_Error ("Atlas_AllocBlock: full");
 
-	for (i=0 ; i<w ; i++)
-		atlas->allocated[*x + i] = best + h;
+	for (i=0 ; i<padw ; i++)
+		atlas->allocated[*x + i] = best + padh;
 
 	atlas->needs_remip = true;
 }

@@ -857,30 +857,35 @@ texels += width * height;
 GL_Upload8_Partial
 ===============
 */
-void GL_Upload8_Partial (byte *data, int xoffs, int yoffs, int width, int height, unsigned short xtr_tex)
+void GL_Upload8_Partial (byte *data, int xoffs, int yoffs, int width, int height, int xywrap, unsigned short xtr_tex)
 {
 static	unsigned	trans[640*480];		// FIXME, temporary
-	int			i, s;
+	int			x, y;
+	int			padwidth, padheight;
+	byte			*srcrow;
+	unsigned		*dstrow;
 
-	s = width*height;
+	padwidth = width + xywrap;
+	padheight = height + xywrap;
 
-	if (s >= sizeof(trans)/sizeof(trans[0])) {
+	if (padwidth*padheight >= sizeof(trans)/sizeof(trans[0])) {
 		Sys_Error("texture too large for temporary upload buffer");
 	}
 
-	for (i=0 ; i<s ; i+=4)
-	{
-		trans[i] = d_8to24table[data[i]];
-		trans[i+1] = d_8to24table[data[i+1]];
-		trans[i+2] = d_8to24table[data[i+2]];
-		trans[i+3] = d_8to24table[data[i+3]];
-	}
-	for ( ; i<s ; i++)
-	{
-		trans[i] = d_8to24table[data[i]];
+	for (y=0 ; y<padheight ; y++) {
+		// Pick row, and wrap at bottom in padding area
+		dstrow = &trans[y*padwidth];
+		srcrow = &data[(y%height)*width];
+		for (x=0 ; x<width ; x++) {
+			dstrow[x] = d_8to24table[srcrow[x]];
+		}
+		// Wrap at right in padding area
+		for (x=0 ; x<xywrap ; x++) {
+			dstrow[x+width] = d_8to24table[srcrow[x]];
+		}
 	}
 
-	GL_Upload32_Partial (trans, xoffs, yoffs, width, height, xtr_tex);
+	GL_Upload32_Partial (trans, xoffs, yoffs, padwidth, padheight, xtr_tex);
 }
 
 /*
@@ -900,7 +905,7 @@ void GL_Upload8 (byte *data, int width, int height, qboolean mipmap)
 	}
 
 	glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
-	GL_Upload8_Partial(data, 0, 0, width, height, 0);
+	GL_Upload8_Partial(data, 0, 0, width, height, 0, 0);
 
 	if (mipmap) {
 		glGenerateMipmap(GL_TEXTURE_2D);
@@ -948,7 +953,7 @@ const gltexture_t *GL_LoadTexture (const char *identifier, int width, int height
 		glt->mipmap = mipmap;
 		glt->atlas = atlas;
 		glBindTexture(GL_TEXTURE_2D, glt->texnum);
-		GL_Upload8_Partial (data, glt->x0, glt->y0, width, height, atlas->xtr_tex);
+		GL_Upload8_Partial (data, glt->x0, glt->y0, width, height, 1<<atlas->extramips, atlas->xtr_tex);
 		glBindTexture(GL_TEXTURE_2D, 0);
 
 	} else {

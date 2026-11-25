@@ -178,12 +178,15 @@ void xtrint_perform_renderer_transfer(xtr_handle_t *xtr) {
 	xtrint_assert(total_dump_size > 0, "old renderer dumped nothing!");
 
 	// Resync time
+	// DISABLED - this is causing frame hitching right now!
+	#if 0
 	xtrint_time_fetch_usec(xtr, &now);
 	{
 		xtrint_packet_start(xtr, XTR_MSGTYPE_FRAME_CONTROL_CURRENT_TIME);
 		xtrint_packet_write_i64le(xtr, now);
 		xtrint_packet_end(xtr);
 	}
+	#endif
 }
 
 static void xtrint_update_renderer_transfer(xtr_handle_t *xtr) {

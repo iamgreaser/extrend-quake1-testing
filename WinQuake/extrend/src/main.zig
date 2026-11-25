@@ -71,10 +71,11 @@ pub fn main(init: std.process.Init) !void {
         \\out mediump vec4 o_color;
         \\uniform sampler2D tex_main;
         \\void main() {
-        \\  mediump vec4 c = texture(tex_main, v_tc) * vec4(v_color, 1.0);
-        \\  //mediump vec4 c = vec4(v_color, 1.0);
-        \\  //mediump vec4 c = vec4(vec3(1.0), 1.0);
-        \\  if (c.a <= 0.666) { discard; return; }
+        \\  // The texture is a circle around (0.25, 0.25) of a radius of about 0.125.
+        \\  //mediump vec4 c = texture(tex_main, v_tc) * vec4(v_color, 1.0);
+        \\  if (distance(v_tc, vec2(0.25)) >= 0.125) { discard; }
+        \\  mediump vec4 c = vec4(v_color, 1.0);
+        \\  //if (c.a <= 0.666) { discard; return; }
         \\  o_color = c;
         \\}
         ,

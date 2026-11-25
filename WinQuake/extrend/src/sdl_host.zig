@@ -20,7 +20,7 @@ pub fn init() !void {
         "レンデ",
         screen_w,
         screen_h,
-        C.SDL_WINDOW_OPENGL,
+        C.SDL_WINDOW_OPENGL | C.SDL_WINDOW_ALWAYS_ON_TOP,
     ), error.Failed, "could not create a window", .{});
     errdefer ({
         C.SDL_DestroyWindow(sdlwnd);

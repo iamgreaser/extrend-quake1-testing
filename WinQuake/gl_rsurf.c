@@ -733,7 +733,7 @@ void BuildSurfaceDisplayList (msurface_t *fa, int *pnextvert, int *pnexttri)
 		smax -= smid;
 		tmin -= tmid;
 		tmax -= tmid;
-		Sys_Printf("tc range %f %f <- %f %f %f %f\n", smid, tmid, smin, tmin, smax, tmax);
+		//Sys_Printf("tc range %f %f <- %f %f %f %f\n", smid, tmid, smin, tmin, smax, tmax);
 		for (i=0 ; i<lnumverts ; i++)
 		{
 			poly->verts[i].tc[j][0] -= smid;

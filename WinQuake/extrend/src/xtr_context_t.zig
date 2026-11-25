@@ -30,6 +30,10 @@ texture_map: objmap_t(xtr_texture_t, 4) = .{},
 
 proto_reader_alive: bool = true,
 
+active_frame_request: bool = false,
+pending_shutdown_request: bool = false,
+pending_state_dump_request: bool = false,
+
 last_synced_realtime_usec: i64 = 0,
 last_synced_realtime_local: Io.Timestamp = .zero,
 
@@ -128,6 +132,14 @@ pub const msgtype_t = enum(u16) {
     texture_control_texture_deallocate = 0x0401,
     texture_control_texture_allocate_2d = 0x0402,
     texture_control_texture_load_2d = 0x0403,
+
+    state_control_shutdown_request = 0x0501,
+    state_control_state_dump_request = 0x0502,
+
+    // Messages from renderer
+    state_status_expected_shutdown = 0x8501,
+    state_status_state_dump_start = 0x8502,
+    state_status_state_dump_end = 0x8503,
 
     // Make this nonexhaustive
     _,
@@ -353,8 +365,13 @@ pub const msg_t = union(msgtype_t) {
             // Don't sync this way, otherwise you get frame hitching
             //context.last_synced_realtime_usec = msg.used_time_usec;
             //context.last_synced_realtime_local = .now(io, .awake);
-            _ = .{ context, msg };
+            _ = .{msg};
             //log.debug("@{d:0>9}.{d:0>6} frame start", .{ @divFloor(proto_now, 1000 * 1000), @as(u32, @intCast(@mod(proto_now, 1000 * 1000))) });
+            if (context.active_frame_request) {
+                log.err("attempted to start a frame while a frame is already active", .{});
+                return error.ProtocolViolation;
+            }
+            context.active_frame_request = true;
         }
     },
 
@@ -363,6 +380,13 @@ pub const msg_t = union(msgtype_t) {
 
         pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
             _ = allocator;
+
+            if (!context.active_frame_request) {
+                log.err("attempted to end a frame that wasn't started", .{});
+                return error.ProtocolViolation;
+            }
+            context.active_frame_request = false;
+
             context.frame_ref_now_usec = msg.present_time_usec;
             //log.debug("@{d:0>9}.{d:0>6} frame end", .{ @divFloor(context.frame_ref_now_usec, 1000 * 1000), @as(u32, @intCast(@mod(context.frame_ref_now_usec, 1000 * 1000))) });
             if (context.last_synced_realtime_local.compare(.eq, .zero)) {
@@ -636,6 +660,39 @@ pub const msg_t = union(msgtype_t) {
             }
         }
     },
+
+    state_control_shutdown_request: struct {
+        pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
+            _ = .{ msg, context, allocator, io };
+            // TODO!
+        }
+    },
+
+    state_control_state_dump_request: struct {
+        pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
+            _ = .{ msg, context, allocator, io };
+        }
+    },
+
+    //
+    // Messages from renderer
+    //
+
+    state_status_expected_shutdown: struct {
+        pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
+            _ = .{ msg, context, allocator, io };
+        }
+    },
+    state_status_state_dump_start: struct {
+        pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
+            _ = .{ msg, context, allocator, io };
+        }
+    },
+    state_status_state_dump_end: struct {
+        pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
+            _ = .{ msg, context, allocator, io };
+        }
+    },
 };
 
 pub fn deallocate_and_reset(context: *xtr_context_t, allocator: std.mem.Allocator) void {
@@ -654,6 +711,9 @@ fn write_msg(proto_writer: *std.Io.Writer, msg: msg_t) !void {
 }
 
 pub fn dump_state(context: *xtr_context_t, proto_writer: *std.Io.Writer) !void {
+    // Start of dump
+    try write_msg(proto_writer, .state_status_state_dump_start);
+
     // Time state
     try write_msg(proto_writer, .{ .frame_control_current_time = .{
         .time_usec = context.realtime_ref_usec,
@@ -677,9 +737,12 @@ pub fn dump_state(context: *xtr_context_t, proto_writer: *std.Io.Writer) !void {
     try write_msg(proto_writer, .{ .frame_control_frame_end = .{
         .present_time_usec = context.realtime_ref_usec,
     } });
+
+    // End of dump
+    try write_msg(proto_writer, .state_status_state_dump_end);
 }
 
-pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io, proto_reader: *std.Io.Reader) !void {
+pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io, proto_reader: *std.Io.Reader, proto_writer: *std.Io.Writer) !void {
     each_msg: while (context.proto_reader_alive) {
         const msglen = proto_reader.takeInt(u32, .little) catch |e| switch (e) {
             error.EndOfStream => {
@@ -711,6 +774,23 @@ pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator
             }
         }
         try proto_reader.discardAll(msglen);
+    }
+
+    if (!context.active_frame_request) {
+        //
+        if (context.pending_state_dump_request) {
+            context.pending_state_dump_request = false;
+            try context.dump_state(proto_writer);
+            try proto_writer.flush();
+        }
+
+        if (context.pending_shutdown_request) {
+            log.info("Shutting down", .{});
+            try write_msg(proto_writer, .state_status_expected_shutdown);
+            try proto_writer.flush();
+            context.proto_reader_alive = false;
+            return error.ShutdownRequest;
+        }
     }
 
     // Deal to frame drops

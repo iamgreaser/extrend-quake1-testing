@@ -278,19 +278,19 @@ pub fn main(init: std.process.Init) !void {
         GL.FramebufferTexture2D(.FRAMEBUFFER, C.GL_DEPTH_STENCIL_ATTACHMENT, .TEXTURE_2D, tex_postproc_depth, 0);
     }
 
-    // Load input data filename
-    //const input_data_fname = "../protodump.binlog";
-    const input_data_fname = "/dev/stdin";
-    //log.info("cwd \"{s}\"", .{try Io.Dir.cwd().realPathFileAlloc(io, ".", init.arena.allocator())});
-    log.info("Loading \"{s}\"", .{input_data_fname});
     const input_file = Io.File.stdin();
     defer input_file.close(io);
+    const output_file = Io.File.stdout();
+    defer output_file.close(io);
 
-    // Set up input reader
+    // Set up input reader and output writer
     // Force the streaming syscall API as the input is normally a stream.
     var proto_reader_buffer: [0x10000 + 4]u8 = undefined;
     var proto_reader_file = input_file.readerStreaming(io, &proto_reader_buffer);
     const proto_reader = &proto_reader_file.interface;
+    var proto_writer_buffer: [0x10000 + 4]u8 = undefined;
+    var proto_writer_file = input_file.writerStreaming(io, &proto_writer_buffer);
+    const proto_writer = &proto_writer_file.interface;
 
     // Build context
     var context = xtr_context_t{};
@@ -313,7 +313,10 @@ pub fn main(init: std.process.Init) !void {
         _ = &mat_model;
 
         // Update scene
-        try context.process_frame_input(allocator, io, proto_reader);
+        context.process_frame_input(allocator, io, proto_reader, proto_writer) catch |e| switch (e) {
+            error.ShutdownRequest => break :each_frame,
+            else => |ct_e| return ct_e,
+        };
 
         const realtime: f32 = @floatCast(context.realtime_base + @as(f64, @floatFromInt(context.frame_ref_now_usec -% context.realtime_ref_usec)) * context.realtime_delta1 / 1_000_000.0);
         //log.debug("realtime {d:9.4}", .{realtime});
@@ -498,12 +501,12 @@ pub fn main(init: std.process.Init) !void {
         log.info("Dumping state to \"{s}\"", .{out_file_name});
         const out_file = try std.Io.Dir.cwd().createFile(io, out_file_name, .{});
         defer out_file.close(io);
-        var proto_writer_buffer: [0x10000 + 4]u8 = undefined;
-        var proto_writer = out_file.writer(io, &proto_writer_buffer);
+        var dump_proto_writer_buffer: [0x10000 + 4]u8 = undefined;
+        var dump_proto_writer = out_file.writer(io, &dump_proto_writer_buffer);
         {
-            try context.dump_state(&proto_writer.interface);
+            try context.dump_state(&dump_proto_writer.interface);
         }
-        try proto_writer.flush();
+        try dump_proto_writer.flush();
     }
 
     log.info("Final GL error status: {d}", .{GL.GetError()});

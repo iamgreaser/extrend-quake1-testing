@@ -70,11 +70,11 @@ And yes, I did say serial port. This is something we call "foreshadowing". (You 
 typegroup is one of the following:
 
 - 01: Frame Control
-- 81: Renderer Status
 - 02: Camera Control
-- 82: Camera Status
 - 03: Buffer Control
 - 04: Texture Control
+- 05: State Control
+- 85: State Status
 
 ------------------------------
 
@@ -119,15 +119,6 @@ Indicates that, at the given renderer time, the engine time was `base_time_engin
 
 ------------------------------
 
-typegroup 81: Renderer Status
-
-msgtype list:
-
-TODO: work something out here
-
-
-------------------------------
-
 typegroup 02: Camera Control
 
 msgtype list:
@@ -145,15 +136,6 @@ Packets:
 Sets the view matrix for the given camera.
 
 camera_idx must be at least 1.
-
-------------------------------
-
-typegroup 82: Camera Status
-
-msgtype list:
-
-TODO: work something out here
-- 82??: Add camera
 
 ------------------------------
 
@@ -339,3 +321,63 @@ x_offset + x_len must be less than or equal to the texture's x length.
 y_offset + y_len must be less than or equal to the texture's y length.
 
 Texture compression is not supported through this API.
+
+
+------------------------------
+
+typegroup 05: State Control
+
+- 0501: Shutdown request
+- 0502: State dump request
+
+Packets:
+
+0501: Shutdown request:
+
+The application wants to shut down the renderer.
+
+The renderer must wait for the following conditions before doing a clean shutdown:
+
+- The renderer must not be waiting for a new frame.
+
+
+0502: State dump request:
+
+The application wants a full dump of the current renderer state, which can be sent to a new renderer instance to recreate the current state well enough for our purposes.
+
+The renderer must wait for the following conditions before doing a state dump:
+
+- The renderer must not be waiting for a new frame.
+
+------------------------------
+
+typegroup 85: State Status
+
+msgtype list:
+
+- 8501: Expected shutdown
+- 8502: State dump start
+- 8503: State dump end
+
+
+Packets:
+
+8501: Expected shutdown:
+
+The renderer will shut down immediately after sending this packet.
+This will be sent due to a request from the application.
+
+
+8502: State dump start:
+
+The renderer has started a full state dump. Application-to-renderer messages will appear in the stream.
+If a renderer receives this message, it can ignore it.
+
+
+8503: State dump end:
+
+The renderer has finished dumping state. Application-to-renderer messages will no longer appear in the stream.
+Once this is received, you should now have enough state to pass onto a new renderer instance.
+If a renderer receives this message, it can ignore it.
+
+

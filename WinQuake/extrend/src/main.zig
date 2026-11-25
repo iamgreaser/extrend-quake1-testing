@@ -179,8 +179,6 @@ pub fn main(init: std.process.Init) !void {
         \\  mediump float t_light = min(1.0, dot(texture(tex_lightmap, v_tc_lightmap), v_light_scale));
         \\  t_light = pow(t_light, 0.5);
         \\  mediump vec2 fc = gl_FragCoord.xy*3.141593*2.0/32.0;
-        \\  t_light += sin(fc.x)*sin(fc.y)*0.35/5.0;
-        \\  t_light = floor(t_light*5.0+0.5)/6.0;
         \\  // o_color = t_main * vec4(vec3(t_light), 1.0);
         \\  mediump vec3 c = t_main.rgb * vec3(t_light);
         \\  for (mediump int i = 0; i < 32; i++) {
@@ -209,41 +207,8 @@ pub fn main(init: std.process.Init) !void {
         .fragment =
         \\out mediump vec4 o_color;
         \\uniform mediump sampler2D tex_color;
-        \\uniform highp sampler2D tex_depth;
-        \\uniform highp mat4 mat_proj;
-        \\uniform highp mat4 mat_view;
-        \\//uniform highp mat4 imat_view;
         \\void main() {
-        \\  //highp mat4 imat_proj = inverse(mat_proj);
-        \\  highp mat4 imat_view = inverse(mat_view);
-        \\  highp float d = texture(tex_depth, v_spos).r;
-        \\  // r_proj_3d_matrix[(2*4)+2] = -((zFar+zNear)/(zFar-zNear));
-        \\  // r_proj_3d_matrix[(3*4)+2] = -((2.0f*zFar*zNear)/(zFar-zNear));
-        \\  // r_proj_3d_matrix[(2*4)+3] = -1.0f; <-- [2][3]
-        \\  // r_proj_3d_matrix[(3*4)+3] = 0.0f;
-        \\  highp float pA = mat_proj[2][2];
-        \\  highp float pB = mat_proj[3][2];
-        \\  highp float zdist = -pB/(d+pA);
-        \\  highp vec4 eff_pos = vec4(vec2(v_spos*2.0 - 1.0)*vec2(1.0/mat_proj[0][0], 1.0/mat_proj[1][1])*-zdist, zdist, 1.0);
-        \\  //highp vec4 eff_pos = vec4(vec2(v_spos*2.0 - 1.0)*-zdist, (pA*zdist + pB), -zdist);
-        \\  //eff_pos = imat_proj * eff_pos;
-        \\  eff_pos.w = 0.0;
-        \\  eff_pos = imat_view * eff_pos;
-        \\  eff_pos += mod(imat_view * vec4(0.0, 0.0, 0.0, 1.0), 64.0);
-        \\  //eff_pos += imat_view * vec4(0.0, 0.0, 0.0, 1.0);
-        \\  eff_pos.xyz = mod(eff_pos.xyz, 64.0);
-        \\  eff_pos.xyz /= 64.0;
         \\  mediump vec3 c = texture(tex_color, v_spos).rgb;
-        \\  //highp vec3 c = mod(eff_pos.xyz, vec3(1.0));
-        \\  mediump float dnx = textureOffset(tex_depth, v_spos, ivec2(-2, 0)).r-d;
-        \\  mediump float dny = textureOffset(tex_depth, v_spos, ivec2( 0,-2)).r-d;
-        \\  mediump float dpx = d-textureOffset(tex_depth, v_spos, ivec2( 2, 0)).r;
-        \\  mediump float dpy = d-textureOffset(tex_depth, v_spos, ivec2( 0, 2)).r;
-        \\  mediump float ddx = (dpx-dnx)*d;
-        \\  mediump float ddy = (dpy-dny)*d;
-        \\  mediump float ddlarge = max(abs(ddx), abs(ddy));
-        \\  //if (ddlarge >= 0.000002) { c = vec3(1.0, 0.5, 0.0); }
-        \\  if (ddlarge >= 0.000002) { c = vec3(0.0, 0.0, 0.0); }
         \\  o_color = vec4(c, 1.0);
         \\}
         ,

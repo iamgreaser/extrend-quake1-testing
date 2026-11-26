@@ -75,6 +75,7 @@ typegroup is one of the following:
 - 04: Texture Control
 - 05: State Control
 - 85: State Status
+- 06: Mesh Control
 
 ------------------------------
 
@@ -141,7 +142,7 @@ Packets:
 
 Sets the view matrix for the given camera.
 
-camera_idx must be at least 1.
+camera_idx MUST be at least 1.
 
 ------------------------------
 
@@ -161,7 +162,7 @@ Packets:
 
 Deallocates the given buffer. If it is already deallocated, then this is a no-op.
 
-buffer_idx must be at least 1.
+buffer_idx MUST be at least 1.
 
 
 0302: Buffer allocate:
@@ -170,17 +171,17 @@ buffer_idx must be at least 1.
     buffer_type: u8,
     access_hint: u8,
 
-Allocates a buffer.
+Allocates a buffer. If there is already a buffer here, then it is replaced.
 
-buffer_idx must be at least 1.
+buffer_idx MUST be at least 1.
 
-buffer_type must be one of the following hexadecimal numbers:
+buffer_type MUST be one of the following hexadecimal numbers:
 
 - 01: Vertex attributes
 - 02: Vertex indices
 - 03: Uniform block inputs (std140 layout)
 
-access_hint must be one of the following hexadecimal numbers:
+access_hint MUST be one of the following hexadecimal numbers:
 
 - 00: No hint. If a hint is needed, it will be treated as 03 Draw Dynamic.
 - 01: Draw Streaming: Load data once, use data only a few times (possibly only once), reallocate the next buffer.
@@ -195,9 +196,9 @@ access_hint must be one of the following hexadecimal numbers:
 
 Puts the given block of data into the buffer at the given offset.
 
-buffer_idx must be at least 1.
+buffer_idx MUST be at least 1.
 
-offset + size of data must be less than or equal to the buffer size.
+offset + size of data MUST be less than or equal to the buffer size.
 
 
 ------------------------------
@@ -219,7 +220,7 @@ Packets:
 
 Deallocates the given texture. If it is already deallocated, then this is a no-op.
 
-texture_idx must be at least 1.
+texture_idx MUST be at least 1.
 
 
 0402: Texture allocate 2D:
@@ -229,11 +230,11 @@ texture_idx must be at least 1.
     x_len: u16le,
     y_len: u16le,
 
-Allocates a texture.
+Allocates a texture. If there is already a texture here, then it is replaced.
 
-texture_idx must be at least 1.
+texture_idx MUST be at least 1.
 
-data_type must be one of the following hexadecimal numbers:
+data_type MUST be one of the following hexadecimal numbers:
 - 0008: R8
 - 5301: R8_SNORM
 - 0088: RG8
@@ -299,12 +300,12 @@ Interpretation of the above:
 --- TN0C for 2^N bits per component for C components with special type T (usually integer types)
 --- 0DS0 for depth and/or stencil buffers, denoting byte counts
 
-interpolation must be one of the following:
+interpolation MUST be one of the following:
 - 01: Nearest-neighbour / point filtering:
 - 02: Bilinear filtering:
 
 
-x_len and y_len must be powers of 2 in the range of 1 <= *_len <= 2048.
+x_len and y_len MUST be powers of 2 in the range of 1 <= *_len <= 2048.
 
 Texture compression is not supported through this API.
 
@@ -322,9 +323,9 @@ Mipmapped texture data cannot be specified at all, as this is a performance-qual
 
 Puts the given block of data into the buffer at the given offset.
 
-buffer_idx must be at least 1.
-x_offset + x_len must be less than or equal to the texture's x length.
-y_offset + y_len must be less than or equal to the texture's y length.
+buffer_idx MUST be at least 1.
+x_offset + x_len MUST be less than or equal to the texture's x length.
+y_offset + y_len MUST be less than or equal to the texture's y length.
 
 Texture compression is not supported through this API.
 
@@ -342,18 +343,18 @@ Packets:
 
 The application wants to shut down the renderer.
 
-The renderer must wait for the following conditions before doing a clean shutdown:
+The renderer MUST wait for the following conditions before doing a clean shutdown:
 
-- The renderer must not be waiting for a new frame.
+- The renderer MUST not be waiting for a new frame.
 
 
 0502: State dump request:
 
 The application wants a full dump of the current renderer state, which can be sent to a new renderer instance to recreate the current state well enough for our purposes.
 
-The renderer must wait for the following conditions before doing a state dump:
+The renderer MUST wait for the following conditions before doing a state dump:
 
-- The renderer must not be waiting for a new frame.
+- The renderer MUST not be waiting for a new frame.
 
 ------------------------------
 
@@ -391,4 +392,101 @@ If a renderer receives this message, it can ignore it.
 8504: Ready
 
 The renderer is ready to accept data.
+
+------------------------------
+
+typegroup 06: Mesh Control
+
+msgtype list:
+
+- 0101: Mesh deallocate
+- 0102: Mesh allocate
+- 0103: Mesh clear attribute
+- 0104: Mesh set attribute
+
+Packets:
+
+0101: Mesh deallocate:
+    mesh_idx: u16le,
+
+Deallocates the given mesh. If it is already deallocated, then this is a no-op.
+
+mesh_idx MUST be at least 1.
+
+
+0102: Mesh allocate:
+    mesh_idx: u16le,
+
+Allocates a mesh. If there is already a mesh here, then it is replaced.
+
+mesh_idx MUST be at least 1.
+
+
+0103: Mesh clear attribute:
+    mesh_idx: u16le,
+    attribute_idx: u16le,
+
+Disables the attribute at the given index. If it is already disabled, then this is a no-op.
+
+mesh_idx MUST be at least 1.
+attribute_idx MUST be at least 1 and at most 16.
+
+
+0104: Mesh set attribute:
+    mesh_idx: u16le,
+    attribute_idx: u16le,
+    attribute_type: u16le,
+    stride_bytes: u16le,
+    name: [_]u8,
+
+Sets up and (if necessary) enables the attribute at the given index.
+
+mesh_idx MUST be at least 1.
+attribute_idx MUST be at least 1 and at most 16.
+
+attribute_type MUST be one of the following hexadecimal numbers:
+- 0N31: u8norm
+- 0N32: i8norm
+- 0N33: u8
+- 0N34: i8
+- 0436: vec4u2_10_10_10lenorm (special case)
+- 0437: vec4i2_10_10_10lenorm (special case)
+- 0438: vec4u2_10_10_10le (special case)
+- 0439: vec4i2_10_10_10le (special case)
+- 0N41: u16lenorm
+- 0N42: i16lenorm
+- 0N43: u16le
+- 0N44: i16le
+- 0N45: f16le
+- 0N51: u32lenorm
+- 0N52: i32lenorm
+- 0N53: u32le
+- 0N54: i32le
+- 0N55: f32le
+- 2255: mat2f32le
+- 3355: mat3f32le
+- 4455: mat4f32le
+where N is 1 through 4, and when it is 2 through 4, it is denoted with a vecN prefix, e.g. vec4f32le. Which is to say, GLSL ivec4 is probably going to be something like vec4i32le, assuming you're giving all 32 bits.
+
+Interpretation of the above:
+- RCPI
+--- R: rows, or 0 if this is not a matrix.
+--- C: columns, where 1 denotes that this is just a single element and not treated as a vector in the general case.
+--- P: 2^P bits per component.
+--- I: interpretation.
+
+The "norm" types are normalised to either a 0.0 to 1.0 range for unsigned integers, or a -1.0 to 1.0 range for signed integers.
+These are normalised as per OpenGL ES 3.0, which is to say that signed integers do have a way to represent 0.0, and that there are 2 valid representations of the number -1.0.
+"norm" types are treated as floating-point by the material. Other u* and i* types are treated as signed integers and unsigned integers respectively.
+
+As per OpenGL, if a provided attribute type is a narrower vector than what one expects, then the last component will be 1 (TODO: confirm this is the case for non-floats!).
+
+TODO: handle non-square matrices! I don't know which way around these are denoted!
+
+stride_bytes MUST be at least 1. No, we do not support the case of setting it to 0 to autodetect it based on the attribute size. You know how wide your data is, if you want it tightly packed, then give it that number.
+
+These standard attributes MUST be provided:
+    i_std_vertex_3d: vec3f32le,
+These standard attributes MAY be provided:
+    i_std_billboard: vec3f32le,
 

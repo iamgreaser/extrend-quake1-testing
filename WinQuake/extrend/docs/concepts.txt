@@ -53,3 +53,27 @@ Alpha Blending
 If something doesn't need it, it can be put into the depth buffer. Use that for complex geometry.
 If something does need it, we actually have to run the primitive calculations on the CPU in the worst case. (In the best case we can do transform feedback in a geometry shader, but that depends on what hardware you have.)
 
+------------------------------
+
+Basics of: Objects, meshes, materials, buffers, textures
+
+Buffers and textures have data in them that the GPU (or equivalent) can use.
+Generally, if it's not a texture, it's probably going to be in a buffer.
+
+A mesh points to buffers, and presents a bunch of vertex attribute lists.
+You can have up to 16 attributes, because the OpenGL ES 3.0 specification says that your driver must be able to support at least that.
+
+A material is programmed to read the vertex attribute values, turn them into different vertices, and then use groups of 3 vertices from that to work out which pretty colours to draw. There are limits on how many things you can have here, but they are a bit complicated.
+Materials also take extra inputs. They are:
+- "Uniform blocks": Specially-crafted blobs of data, in "std140" format. You can attach up to 10 of these, because the GLES3.0 spec says you can have 12, but we steal 2 of these for our purposes.
+- Texture bindings: Textures. You can attach up to 16 of these, because the GLES3.0 spec says you can.
+To select which uniform blocks and textures you need, you store these in an object.
+
+An object has a list of parts needed to draw something.
+Each part has a mesh, a material, and lists of all the uniform blocks (with offsets) and texture bindings needed for that material.
+
+Buffers are needed for the following:
+- Vertex list: where each vertex is, and any information that goes with that vertex.
+- Vertex index list: each triangle needs 3 vertices, and we can reuse them.
+- Uniform block: data that can be read by a material.
+

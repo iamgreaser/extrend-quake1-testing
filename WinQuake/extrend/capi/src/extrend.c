@@ -121,7 +121,7 @@ static xtr_bool_t xtrint_poll_read_packet(xtr_handle_t *xtr, int fd, uint8_t *bu
 			xtrint_assert(needed_bs <= 4 + XTR_PACKET_MAX_SIZE, "received packet too long");
 		}
 
-		printf("need bytes %u preloaded %u\n", (unsigned int)(needed_bs), (unsigned int)*pused);
+		//printf("need bytes %u preloaded %u\n", (unsigned int)(needed_bs), (unsigned int)*pused);
 
 		// Ensure we have that much
 		if (*pused < needed_bs) {
@@ -170,6 +170,11 @@ static void xtrint_time_fetch_usec(xtr_handle_t *xtr, xtr_time_usec_t *time_out)
 
 xtr_result_t xtrint_try_init_renderer_transfer(xtr_handle_t *xtr) {
 	xtr_result_t result;
+	xtr_time_usec_t t_start;
+	xtr_time_usec_t t_end;
+
+	// Start timing how long this takes
+	xtrint_time_fetch_usec(xtr, &t_start);
 
 	// Spawn a new renderer process
 	result = xtrint_spawn_child(xtr, &(xtr->pid_new), &(xtr->fd_stdin_new), &(xtr->fd_stdout_new));
@@ -178,6 +183,10 @@ xtr_result_t xtrint_try_init_renderer_transfer(xtr_handle_t *xtr) {
 	}
 
 	xtr->waiting_for_new_renderer = XTR_TRUE;
+
+	// Report
+	xtrint_time_fetch_usec(xtr, &t_end);
+	printf("time taken to spawn process: %3u.%06u sec\n", (unsigned int)((t_end-t_start)/(1000*1000)), (unsigned int)((t_end-t_start)%(1000*1000)));
 	return XTR_OK;
 }
 
@@ -188,6 +197,11 @@ void xtrint_perform_renderer_transfer(xtr_handle_t *xtr) {
 	ssize_t write_offs;
 	size_t total_dump_size;
 	xtr_time_usec_t now;
+	xtr_time_usec_t t_start;
+	xtr_time_usec_t t_end;
+
+	// Start timing how long this takes
+	xtrint_time_fetch_usec(xtr, &t_start);
 
 	// Trigger a state dump and a shutdown
 	{
@@ -257,6 +271,10 @@ void xtrint_perform_renderer_transfer(xtr_handle_t *xtr) {
 
 	// And we are done!
 	xtr->waiting_for_new_renderer = XTR_FALSE;
+
+	// Compute how long that took
+	xtrint_time_fetch_usec(xtr, &t_end);
+	printf("time taken to transfer state: %3u.%06u sec\n", (unsigned int)((t_end-t_start)/(1000*1000)), (unsigned int)((t_end-t_start)%(1000*1000)));
 }
 
 static void xtrint_update_renderer_transfer(xtr_handle_t *xtr) {

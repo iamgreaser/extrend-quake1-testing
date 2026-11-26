@@ -135,6 +135,7 @@ pub fn main(init: std.process.Init) !void {
         \\varying mediump vec4 v_light_scale;
         \\varying mediump vec4 v_tc_main_bounds;
         \\varying mediump vec3 v_wpos;
+        \\varying mediump vec3 v_bc;
         \\struct dlight_t {
         \\  highp vec4 pos_and_radius;
         \\};
@@ -171,6 +172,7 @@ pub fn main(init: std.process.Init) !void {
         \\  v_tc_main = i_tc_main;
         \\  v_tc_lightmap = i_tc_lightmap;
         \\  v_tc_main_bounds = i_tc_main_bounds;
+        \\  v_bc = vec3(equal(ivec3(gl_VertexID%3), ivec3(0,1,2)));
         \\}
         ,
         .fragment =
@@ -201,6 +203,8 @@ pub fn main(init: std.process.Init) !void {
         \\    mediump float dist = distance(v_wpos, dlights[i].pos_and_radius.xyz);
         \\    if (dist < rad) { c += vec3(0.2, 0.1, 0.0)*pow((rad-dist)/rad, 2.0)*2.0; }
         \\  }
+        \\  //c = v_bc; // see barycentric coordinates
+        \\  if (min(min(v_bc.x, v_bc.y), v_bc.z) <= 0.01) { c = vec3(1.0, 0.6, 0.8); } // draw outlines on triangles
         \\  o_color = vec4(c, t_main.a);
         \\}
         ,

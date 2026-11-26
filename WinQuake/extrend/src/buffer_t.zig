@@ -32,7 +32,16 @@ data: ?[]u8 = null,
 gl_buffer_type: GL.buffer_type_t = .ARRAY_BUFFER,
 gl_access_hint: GL.buffer_usage_t = .DYNAMIC_DRAW,
 
+pending_flush: bool = false,
+mapped_buffer: ?[]u8 = null,
+
 pub fn deallocate_and_reset(buffer: *buffer_t, allocator: std.mem.Allocator) void {
+    if (buffer.mapped_buffer) |mapped| {
+        _ = mapped;
+        GL.BindBuffer(buffer.gl_buffer_type, buffer.gl_object);
+        _ = GL.UnmapBuffer(buffer.gl_buffer_type);
+        GL.BindBuffer(buffer.gl_buffer_type, 0);
+    }
     if (buffer.gl_object != 0) {
         GL.DeleteBuffer(buffer.gl_object);
     }
@@ -63,6 +72,15 @@ pub fn dump_state(buffer: *buffer_t, buffer_idx: u16, proto_writer: *std.Io.Writ
             } });
             offset += slice_len;
         }
+    }
+}
+
+pub fn flush(buffer: *buffer_t) !void {
+    if (buffer.pending_flush) {
+        GL.BindBuffer(buffer.gl_buffer_type, buffer.gl_object);
+        GL.FlushMappedBufferRange(buffer.gl_buffer_type, 0, buffer.size);
+        GL.BindBuffer(buffer.gl_buffer_type, 0);
+        buffer.pending_flush = false;
     }
 }
 
@@ -112,7 +130,23 @@ pub const submsg_buffer_control_buffer_allocate_t = struct {
             }
             buffer.size = msg.size;
             GL.BindBuffer(buffer.gl_buffer_type, buffer.gl_object);
+            if (buffer.mapped_buffer != null) {
+                _ = GL.UnmapBuffer(buffer.gl_buffer_type);
+                buffer.mapped_buffer = null;
+            }
             GL.BufferData(buffer.gl_buffer_type, msg.size, null, buffer.gl_access_hint);
+            {
+                const ptr: [*]u8 = @ptrCast(try helpers.ensure_nonnull(log, GL.MapBufferRange(
+                    buffer.gl_buffer_type,
+                    0,
+                    buffer.size,
+                    .{
+                        .MAP_WRITE_BIT = true,
+                        .MAP_FLUSH_EXPLICIT_BIT = true,
+                    },
+                ), error.FailedMapping, "could not map buffer", .{}));
+                buffer.mapped_buffer = ptr[0..buffer.size];
+            }
             GL.BindBuffer(buffer.gl_buffer_type, 0);
         }
     }
@@ -132,10 +166,12 @@ pub const submsg_buffer_control_buffer_load_t = struct {
             }
 
             //log.debug("loading chunk {d} offs {d} size {d}", .{ msg.buffer_idx, msg.offset, msg.data.len });
-            GL.BindBuffer(buffer.gl_buffer_type, buffer.gl_object);
-            GL.BufferSubData(buffer.gl_buffer_type, msg.offset, @intCast(msg.data.len), msg.data.ptr);
+            //GL.BindBuffer(buffer.gl_buffer_type, buffer.gl_object);
+            //GL.BufferSubData(buffer.gl_buffer_type, msg.offset, @intCast(msg.data.len), msg.data.ptr);
+            buffer.pending_flush = true;
+            @memcpy(buffer.mapped_buffer.?[msg.offset..][0..msg.data.len], msg.data);
             @memcpy(buffer.data.?[msg.offset..][0..msg.data.len], msg.data);
-            GL.BindBuffer(buffer.gl_buffer_type, 0);
+            //GL.BindBuffer(buffer.gl_buffer_type, 0);
         }
     }
 };

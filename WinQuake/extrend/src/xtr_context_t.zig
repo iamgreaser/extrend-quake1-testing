@@ -357,6 +357,13 @@ pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator
         context.frame_drops = 0;
     }
 
+    // Flush buffers
+    for (&context.buffer_map.a) |*opt_buffer| {
+        if (opt_buffer.*) |*buffer| {
+            try buffer.flush();
+        }
+    }
+
     // Update mipmap levels
     for (&context.texture_map.a) |*opt_texture| {
         if (opt_texture.*) |*texture| {

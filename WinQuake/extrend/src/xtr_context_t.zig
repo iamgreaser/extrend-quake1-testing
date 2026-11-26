@@ -55,6 +55,7 @@ pub const msgtype_t = enum(u16) {
     frame_control_frame_start = 0x0102,
     frame_control_frame_end = 0x0103,
     frame_control_engine_time = 0x0104,
+    frame_control_frame_end_and_continue = 0x0105,
 
     camera_control_camera_set = 0x0201,
 
@@ -169,6 +170,27 @@ pub const msg_t = union(msgtype_t) {
             context.realtime_base = msg.base_time_engine;
             context.realtime_delta1 = msg.delta1_sec;
             //log.debug("@{d:0>9}.{d:0>6} engine time {d:9.4} + {d:9.4}x", .{ @divFloor(context.realtime_ref_usec, 1000 * 1000), @as(u32, @intCast(@mod(context.realtime_ref_usec, 1000 * 1000))), context.realtime_base, context.realtime_delta1 });
+        }
+    },
+
+    frame_control_frame_end_and_continue: struct {
+        present_time_usec: i64,
+
+        pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
+            _ = .{ allocator, io };
+
+            if (!context.active_frame_request) {
+                log.err("attempted to end a frame that wasn't started", .{});
+                return error.ProtocolViolation;
+            }
+            context.active_frame_request = false;
+
+            context.frame_ref_now_usec = msg.present_time_usec;
+            if (context.last_synced_realtime_local.compare(.eq, .zero)) {
+                log.err("attempted to present a frame without syncing time first", .{});
+                return error.ProtocolViolation;
+            }
+            // Don't attempt to present this frame.
         }
     },
 

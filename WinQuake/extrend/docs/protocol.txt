@@ -117,6 +117,12 @@ If frames are being prepared ahead of time, then `present_time_usec` can be equa
 
 Indicates that, at the given renderer time, the engine time was `base_time_engine`, and that after every second you linearly add `delta1_sec`.
 
+
+0105: Frame end and continue:
+    present_time_usec: i64le,
+
+Like 0103 "Frame end" but we don't immediately attempt to show this frame.
+
 ------------------------------
 
 typegroup 02: Camera Control

@@ -266,7 +266,7 @@ void xtrint_perform_renderer_transfer(xtr_handle_t *xtr) {
 	printf("time taken to transfer state: %3u.%06u sec\n", (unsigned int)((t_end-t_start)/(1000*1000)), (unsigned int)((t_end-t_start)%(1000*1000)));
 }
 
-static void xtrint_update_renderer_transfer(xtr_handle_t *xtr) {
+static xtr_bool_t xtrint_update_renderer_transfer(xtr_handle_t *xtr) {
 	size_t len;
 	ssize_t bs;
 	int err;
@@ -330,12 +330,13 @@ static void xtrint_update_renderer_transfer(xtr_handle_t *xtr) {
 			// FIXME: Assumes the CPU has no problems with unaligned memory access!
 			if (*(uint16_t *)&xtr->recv_buf_new[4] == XTR_MSGTYPE_STATE_STATUS_READY) {
 				printf("got a ready message, now transferring!\n");
-				xtrint_perform_renderer_transfer(xtr);
 				// Spawn it!
-				break;
+				return XTR_TRUE;
 			}
 		}
 	}
+
+	return XTR_FALSE;
 }
 
 static xtr_result_t xtrint_spawn_child(xtr_handle_t *xtr, pid_t *ppid, int *pstdin, int *pstdout) {
@@ -488,14 +489,27 @@ void xtr_frame_end(xtr_handle_t *xtr) {
 
 	xtrint_assert(xtr->frame_started_bool, "xtr_frame_end called but there is no active frame!");
 	xtr->frame_started_bool = XTR_FALSE;
-	{
-		xtrint_packet_start(xtr, XTR_MSGTYPE_FRAME_CONTROL_FRAME_END);
-		xtrint_time_fetch_usec(xtr, &now);
-		xtrint_packet_write_i64le(xtr, now);
-		xtrint_packet_end(xtr);
-	}
 
-	xtrint_update_renderer_transfer(xtr);
+	if (xtrint_update_renderer_transfer(xtr)) {
+		// Send the nonblocking version just before transferring
+		{
+			xtrint_packet_start(xtr, XTR_MSGTYPE_FRAME_CONTROL_FRAME_END_AND_CONTINUE);
+			xtrint_time_fetch_usec(xtr, &now);
+			xtrint_packet_write_i64le(xtr, now);
+			xtrint_packet_end(xtr);
+		}
+
+		xtrint_perform_renderer_transfer(xtr);
+
+	} else {
+		// Send the normal blocking version
+		{
+			xtrint_packet_start(xtr, XTR_MSGTYPE_FRAME_CONTROL_FRAME_END);
+			xtrint_time_fetch_usec(xtr, &now);
+			xtrint_packet_write_i64le(xtr, now);
+			xtrint_packet_end(xtr);
+		}
+	}
 }
 
 void xtr_engine_time(xtr_handle_t *xtr, double engine_now, double delta1_sec) {

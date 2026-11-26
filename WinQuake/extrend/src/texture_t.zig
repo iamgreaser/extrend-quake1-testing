@@ -142,15 +142,15 @@ pub fn dump_state(texture: *texture_t, texture_idx: u16, proto_writer: *std.Io.W
 
 pub fn update_mipmap_levels(texture: *texture_t) !void {
     if (texture.pending_mip_recalc) {
-        if (texture.mip_levels > 1) {
-            GL.BindTexture(.TEXTURE_2D, texture.gl_object);
-            // TEST: Full image upload, less painfully slow edition
-            if (DEBUG_FULL_IMAGE_UPLOAD) {
-                GL.TexSubImage2D(.TEXTURE_2D, 0, 0, 0, texture.x_len, texture.y_len, texture.gl_unsized_format, texture.gl_unsized_type, texture.data.?.ptr);
-            }
-            GL.GenerateMipmap(.TEXTURE_2D);
-            GL.BindTexture(.TEXTURE_2D, 0);
+        GL.BindTexture(.TEXTURE_2D, texture.gl_object);
+        // TEST: Full image upload, less painfully slow edition
+        if (DEBUG_FULL_IMAGE_UPLOAD) {
+            GL.TexSubImage2D(.TEXTURE_2D, 0, 0, 0, texture.x_len, texture.y_len, texture.gl_unsized_format, texture.gl_unsized_type, texture.data.?.ptr);
         }
+        if (texture.mip_levels > 1) {
+            GL.GenerateMipmap(.TEXTURE_2D);
+        }
+        GL.BindTexture(.TEXTURE_2D, 0);
         texture.pending_mip_recalc = false;
     }
 }
@@ -285,12 +285,12 @@ pub const submsg_texture_control_texture_load_2d_t = struct {
                 }
             }
 
-            GL.BindTexture(.TEXTURE_2D, texture.gl_object);
             if (!DEBUG_FULL_IMAGE_UPLOAD) {
+                GL.BindTexture(.TEXTURE_2D, texture.gl_object);
                 // NOTE: If doing full image upload testing, the upload happens as a part of mipmap recalculation.
                 GL.TexSubImage2D(.TEXTURE_2D, 0, msg.x_offset, msg.y_offset, msg.x_len, msg.y_len, texture.gl_unsized_format, texture.gl_unsized_type, msg.data.ptr);
+                GL.BindTexture(.TEXTURE_2D, 0);
             }
-            GL.BindTexture(.TEXTURE_2D, 0);
 
             texture.pending_mip_recalc = true;
         }

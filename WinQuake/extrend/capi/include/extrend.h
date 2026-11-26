@@ -5,8 +5,8 @@ typedef uint8_t xtr_bool_t;
 typedef int64_t xtr_time_usec_t;
 
 // This is an opaque structure.
-//define XTR_PACKET_MAX_SIZE 65536
-#define XTR_PACKET_MAX_SIZE 255
+#define XTR_PACKET_MAX_SIZE 0x10000
+//define XTR_PACKET_MAX_SIZE 255
 typedef struct xtr_handle_s xtr_handle_t;
 struct xtr_handle_s {
 	// Child process

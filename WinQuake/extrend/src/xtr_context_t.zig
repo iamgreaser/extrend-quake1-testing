@@ -12,7 +12,8 @@ pub const objmap_t = @import("objmap_t.zig").objmap_t;
 
 const xtr_context_t = @This();
 
-pub const MAX_PACKET_SIZE = 255;
+//pub const MAX_PACKET_SIZE = 255;
+pub const MAX_PACKET_SIZE = 0x10000;
 
 // TODO: Dynamically-sized arrays
 

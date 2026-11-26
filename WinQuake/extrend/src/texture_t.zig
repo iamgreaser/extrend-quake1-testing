@@ -114,28 +114,43 @@ pub fn dump_state(texture: *texture_t, texture_idx: u16, proto_writer: *std.Io.W
     } });
 
     if (texture.data) |data| {
-        // TODO: Do larger Y spans
         const pixel_size: usize = texture.gl_data_type.external_size_per_pixel();
         const max_slice_len: usize = @divFloor(xtr_context_t.MAX_PACKET_SIZE - 2 - (2 + 2 + 2 + 2 + 2), pixel_size);
         const span_size = pixel_size * @as(usize, texture.x_len);
         var offset: usize = 0;
-        for (0..texture.y_len) |y| {
+        var y: usize = 0;
+        while (y < texture.y_len) {
             const slice_len = span_size;
-            const slice = data[offset..][0..slice_len];
-            var line_offs: usize = 0;
-            while (line_offs < texture.x_len) {
-                const line_remainder = @min(texture.x_len - line_offs, max_slice_len);
+            const lines: usize = @min(@max(1, @divFloor(max_slice_len, slice_len)), texture.y_len - y);
+            const slice = data[offset..][0 .. slice_len * lines];
+            if (lines == 1) {
+                // 1-line, possibly sliced
+                var line_offs: usize = 0;
+                while (line_offs < texture.x_len) {
+                    const line_remainder = @min(texture.x_len - line_offs, max_slice_len);
+                    try xtr_context_t.write_msg(proto_writer, .{ .texture_control_texture_load_2d = .{
+                        .texture_idx = @intCast(texture_idx),
+                        .x_offset = @intCast(line_offs),
+                        .y_offset = @intCast(y),
+                        .x_len = @intCast(line_remainder),
+                        .y_len = 1,
+                        .data = slice[line_offs * pixel_size ..][0 .. line_remainder * pixel_size],
+                    } });
+                    line_offs += line_remainder;
+                }
+            } else {
+                // Multi-line
                 try xtr_context_t.write_msg(proto_writer, .{ .texture_control_texture_load_2d = .{
                     .texture_idx = @intCast(texture_idx),
-                    .x_offset = @intCast(line_offs),
+                    .x_offset = 0,
                     .y_offset = @intCast(y),
-                    .x_len = @intCast(line_remainder),
-                    .y_len = 1,
-                    .data = slice[line_offs * pixel_size ..][0 .. line_remainder * pixel_size],
+                    .x_len = @intCast(texture.x_len),
+                    .y_len = @intCast(lines),
+                    .data = slice,
                 } });
-                line_offs += line_remainder;
             }
-            offset += slice_len;
+            offset += slice_len * lines;
+            y += lines;
         }
     }
 }

@@ -618,6 +618,7 @@ void BuildSurfaceDisplayList (msurface_t *fa, int *pnextvert, int *pnexttri)
 	float		dist, lastdist, lzi, scale, u, v, frac;
 	unsigned	mask;
 	vec3_t		local, transformed;
+	glpolyvert_t    tmpvert;
 	medge_t		*pedges, *r_pedge;
 	mplane_t	*pplane;
 	int			vertpage, newverts, newpage, lastvert;
@@ -628,6 +629,7 @@ void BuildSurfaceDisplayList (msurface_t *fa, int *pnextvert, int *pnexttri)
 	unsigned short	indices[3];
 	texture_t	*tex;
 	float		smin, smax, tmin, tmax, smid, tmid;
+	int		vhi, vlo;
 
 // reconstruct the polygon
 	pedges = currentmodel->edges;
@@ -780,16 +782,48 @@ void BuildSurfaceDisplayList (msurface_t *fa, int *pnextvert, int *pnexttri)
 		}
 	}
 	poly->numverts = lnumverts;
+
+	// Convert this into a triangle strip with ascending indices
+	// I like having ascending vertex indices because it allows you to compute barycentric coordinates with gl_VertexID.
+	// Also, strips are more useful than fans.
+	// Example: 10-vertex polygon:
+	//   0 1 2 3 4 5 6 7 8 9
+	// needs to be ordered as
+	//   0 1 9 2 8 3 7 4 6 5
+	// Probably easiest to just insert. O(n^2) but n is pretty small (typically 4 - 2, no worse than 32 - 2?).
+	//   0 1>2 3 4 5 6 7 8|9
+	//   0 1 9 2>3 4 5 6 7|8
+	//   0 1 9 2 8 3>4 5 6|7
+	//   0 1 9 2 8 3 7 4>5|6
+	//   0 1 9 2 8 3 7 4 6|5
+	// And as for the 9-vertex case:
+	//   0 1 2 3 4 5 6 7 8
+	// needs to be ordered as
+	//   0 1 8 2 7 3 6 4 5
+	// inserted as:
+	//   0 1>2 3 4 5 6 7|8
+	//   0 1 8 2>3 4 5 6|7
+	//   0 1 8 2 7 3>4 5|6
+	//   0 1 8 2 7 3 6 4|5
+	for (i = 2; i < lnumverts - 1; i += 2) {
+		memcpy(&tmpvert, &poly->verts[lnumverts-1], sizeof(tmpvert));
+		// Q_memmove isn't a thing, so here we go!
+		memmove(&poly->verts[i+1], &poly->verts[i], sizeof(tmpvert)*(lnumverts-(i+1)));
+		memcpy(&poly->verts[i], &tmpvert, sizeof(tmpvert));
+	}
+
+	// Upload the mesh data
 	glBufferSubData(GL_ARRAY_BUFFER, VERTEXSTRIDE*poly->firstvert, VERTEXSTRIDE*poly->numverts, poly->verts);
 	xtr_buffer_load(&base_xtr, 2, VERTEXSTRIDE*poly->firstvert, VERTEXSTRIDE*poly->numverts, poly->verts);
 	*pnextvert += poly->numverts;
-
-	// Expand triangle fan into separate triangles
 	poly->numtris = lnumverts - 2;
+
+	// Expand triangle strip into separate triangles
+	// Make sure to swap 2 vertices as it alternates through so they can face the right way
 	for (i = 0; i < poly->numtris; i++) {
-		indices[0] = poly->firstvert + 0;
-		indices[1] = poly->firstvert + 1 + i;
-		indices[2] = poly->firstvert + 2 + i;
+		indices[0] = poly->firstvert + 0 + i;
+		indices[1] = poly->firstvert + 1 + i + (i&1);
+		indices[2] = poly->firstvert + 2 + i - (i&1);
 		glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, sizeof(unsigned short)*3*(poly->firsttri+i), sizeof(unsigned short)*3, indices);
 		xtr_buffer_load(&base_xtr, 3, sizeof(unsigned short)*3*(poly->firsttri+i), sizeof(unsigned short)*3, indices);
 	}

@@ -1,3 +1,6 @@
+// required for splice()
+#define _GNU_SOURCE
+
 #include <stddef.h>
 #include <stdint.h>
 #include <unistd.h>
@@ -191,10 +194,7 @@ xtr_result_t xtrint_try_init_renderer_transfer(xtr_handle_t *xtr) {
 }
 
 void xtrint_perform_renderer_transfer(xtr_handle_t *xtr) {
-	char buf[32*1024];
 	ssize_t read_bs;
-	ssize_t write_bs;
-	ssize_t write_offs;
 	size_t total_dump_size;
 	xtr_time_usec_t now;
 	xtr_time_usec_t t_start;
@@ -219,24 +219,13 @@ void xtrint_perform_renderer_transfer(xtr_handle_t *xtr) {
 	fprintf(stderr, "attempting state copy\n");
 	total_dump_size = 0;
 	while (XTR_TRUE) {
-		read_bs = read(xtr->fd_stdout_child, buf, sizeof(buf));
+		read_bs = splice(xtr->fd_stdout_child, NULL, xtr->fd_stdin_new, NULL, 1024*1024, 0);
 		//fprintf(stderr, "read: %d\n", (int)read_bs);
 		if (read_bs == 0) {
 			break;
 		} else if (read_bs < 0) {
-			perror("read(renderer state dump)");
+			perror("tee(renderer state dump)");
 			xtrint_assert(XTR_FALSE, "copying state to new renderer failed!");
-		}
-		write_offs = 0;
-		while (write_offs < read_bs) {
-			write_bs = write(xtr->fd_stdin_new, &buf[write_offs], read_bs - write_offs);
-			if (write_bs == 0) {
-				xtrint_assert(XTR_FALSE, "copying state to new renderer failed! (EOF on write)");
-			} else if (write_bs < 0) {
-				perror("write(renderer state dump)");
-				xtrint_assert(XTR_FALSE, "copying state to new renderer failed!");
-			}
-			write_offs += write_bs;
 		}
 		total_dump_size += (size_t)read_bs;
 	}

@@ -11,6 +11,9 @@ const sdl_host = @import("sdl_host.zig");
 
 const xtr_context_t = @import("xtr_context_t.zig");
 
+var proto_reader_buffer: [@max(0x10000, xtr_context_t.MAX_PACKET_SIZE + 4)]u8 = undefined;
+var proto_writer_buffer: [@max(0x10000, xtr_context_t.MAX_PACKET_SIZE + 4)]u8 = undefined;
+
 pub fn main(init: std.process.Init) !void {
     // This is appropriate for anything that lives as long as the process.
     //const arena: std.mem.Allocator = init.arena.allocator();
@@ -262,10 +265,8 @@ pub fn main(init: std.process.Init) !void {
 
     // Set up input reader and output writer
     // Force the streaming syscall API as the input is normally a stream.
-    var proto_reader_buffer: [@max(0x10000, xtr_context_t.MAX_PACKET_SIZE + 4)]u8 = undefined;
     var proto_reader_file = input_file.readerStreaming(io, &proto_reader_buffer);
     const proto_reader = &proto_reader_file.interface;
-    var proto_writer_buffer: [@max(0x10000, xtr_context_t.MAX_PACKET_SIZE + 4)]u8 = undefined;
     var proto_writer_file = output_file.writerStreaming(io, &proto_writer_buffer);
     const proto_writer = &proto_writer_file.interface;
 

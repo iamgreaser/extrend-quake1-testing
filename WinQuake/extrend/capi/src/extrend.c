@@ -107,7 +107,7 @@ static xtr_bool_t xtrint_poll_read_packet(xtr_handle_t *xtr, int fd, uint8_t *bu
 			xtrint_assert(XTR_FALSE, "error when trying to poll packet");
 		}
 
-		printf("poll %08X\n", (unsigned int)(fds[0].revents));
+		//printf("poll %08X\n", (unsigned int)(fds[0].revents));
 		if ((fds[0].revents & POLLIN) == 0) {
 			return XTR_FALSE;
 		}
@@ -131,7 +131,7 @@ static xtr_bool_t xtrint_poll_read_packet(xtr_handle_t *xtr, int fd, uint8_t *bu
 				perror("read");
 				xtrint_assert(XTR_FALSE, "error when trying to read packet");
 			} else if (bs == 0) {
-				// EOF, do nothing.
+				xtrint_assert(XTR_FALSE, "unexpected EOF");
 				return XTR_FALSE;
 			} else {
 				xtrint_assert(bs <= needed_bs - *pused, "OS API BUG: over-read!");

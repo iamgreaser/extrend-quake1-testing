@@ -35,17 +35,6 @@ pub fn build(b: *std.Build) void {
     });
     b.installArtifact(exe);
 
-    const auto_update_mux_exe = b.addExecutable(.{
-        .name = "extrend-auto-update-mux",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("src/auto_update_mux.zig"),
-            .target = target,
-            .optimize = optimize,
-            .imports = &.{},
-        }),
-    });
-    b.installArtifact(auto_update_mux_exe);
-
     const run_step = b.step("run", "Run the app");
 
     const run_cmd = b.addRunArtifact(exe);

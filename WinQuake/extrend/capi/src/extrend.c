@@ -10,6 +10,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -291,10 +292,14 @@ static xtr_bool_t xtrint_update_renderer_transfer(xtr_handle_t *xtr) {
 
 			// Handle message
 			if (ino->wd == xtr->inotify_watch_extrend && (ino->mask & IN_MOVED_TO) != 0 && !strcmp(ino->name, "extrend")) {
-				if (!xtr->waiting_for_new_renderer) {
-					printf("extrend has been updated, time to transfer!\n");
-					(void)xtrint_try_init_renderer_transfer(xtr);
+				printf("extrend has been updated, time to transfer!\n");
+				if (xtr->waiting_for_new_renderer) {
+					printf("old extrend is probably a dud, drop it\n");
+					(void)close(xtr->fd_stdin_new);
+					(void)close(xtr->fd_stdout_new);
+					(void)kill(xtr->pid_new, SIGTERM);
 				}
+				(void)xtrint_try_init_renderer_transfer(xtr);
 			}
 
 			// Next message!

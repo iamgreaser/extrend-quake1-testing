@@ -10,7 +10,8 @@ const xtr_context_t = @import("xtr_context_t.zig");
 const texture_t = @This();
 
 // Enable this if you want to test if the locally-stored textures are correct.
-const DEBUG_FULL_IMAGE_UPLOAD: bool = false;
+// ... ironically, enabling this gives faster results if the packet size is small, as this currently doesn't batch uploads
+const DEBUG_FULL_IMAGE_UPLOAD: bool = true;
 
 pub const texture_data_type_t = enum(u16) {
     R8 = 0x0008,

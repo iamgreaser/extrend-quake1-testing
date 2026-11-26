@@ -6,6 +6,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,7 +14,7 @@
 
 #include <sys/inotify.h>
 
-static xtr_result_t xtrint_spawn_child(xtr_handle_t *xtr);
+static xtr_result_t xtrint_spawn_child(xtr_handle_t *xtr, pid_t *ppid, int *pstdin, int *pstdout);
 
 static void xtrint_assert(int must_be_true, const char *msg_on_false) {
 	if (!must_be_true) {
@@ -27,13 +28,13 @@ static void xtrint_assert(int must_be_true, const char *msg_on_false) {
 //
 
 static void xtrint_packet_write_block(xtr_handle_t *xtr, const uint8_t *buf, size_t sz) {
-	xtrint_assert(sz <= XTR_PACKET_MAX_SIZE - xtr->packet_buf_used, "INTERNAL ERROR: tried to write too large of a packet without chunking it!");
-	memcpy(&xtr->packet_buf[xtr->packet_buf_used], buf, sz);
-	xtr->packet_buf_used += sz;
+	xtrint_assert(sz <= XTR_PACKET_MAX_SIZE - xtr->send_buf_used, "INTERNAL ERROR: tried to write too large of a packet without chunking it!");
+	memcpy(&xtr->send_buf[xtr->send_buf_used], buf, sz);
+	xtr->send_buf_used += sz;
 }
 
 static size_t xtrint_packet_remaining_write_size(xtr_handle_t *xtr) {
-	return XTR_PACKET_MAX_SIZE - xtr->packet_buf_used;
+	return XTR_PACKET_MAX_SIZE - xtr->send_buf_used;
 }
 
 // FIXME: Assumes a little-endian CPU!
@@ -47,41 +48,103 @@ static void xtrint_packet_write_i32le(xtr_handle_t *xtr, int32_t v) { xtrint_pac
 static void xtrint_packet_write_i64le(xtr_handle_t *xtr, int64_t v) { xtrint_packet_write_block(xtr, (const uint8_t *)&v, sizeof(v)); }
 
 static void xtrint_packet_start(xtr_handle_t *xtr, xtr_msgtype_t msgtype) {
-	xtrint_assert(xtr->packet_buf_used == 0, "xtrint_packet_start while already building a packet!");
+	xtrint_assert(xtr->send_buf_used == 0, "xtrint_packet_start while already building a packet!");
 	xtrint_packet_write_u32le(xtr, 0); // Skip length
 	xtrint_packet_write_u16le(xtr, (uint16_t)msgtype);
 }
 
-static void xtrint_packet_end(xtr_handle_t *xtr) {
+static void xtrint_packet_end_fd(xtr_handle_t *xtr, int out_fd) {
 	size_t offs = 0;
 	ssize_t write_result;
 	size_t saved_offs;
 
-	xtrint_assert(xtr->packet_buf_used != 0, "xtrint_packet_end but there is no packet being built!");
+	xtrint_assert(xtr->send_buf_used != 0, "xtrint_packet_end but there is no packet being built!");
 
 	// Backfill length
-	saved_offs = xtr->packet_buf_used;
-	xtr->packet_buf_used = 0;
+	saved_offs = xtr->send_buf_used;
+	xtr->send_buf_used = 0;
 	xtrint_packet_write_u32le(xtr, (uint32_t)(saved_offs - 4));
-	xtr->packet_buf_used = saved_offs;
+	xtr->send_buf_used = saved_offs;
 
 	if (xtr->fd_stdin_child >= 0) {
 		offs = 0;
-		while (offs < xtr->packet_buf_used) {
-			write_result = write(xtr->fd_stdin_child, &xtr->packet_buf[offs], xtr->packet_buf_used - offs);
+		while (offs < xtr->send_buf_used) {
+			write_result = write(out_fd, &xtr->send_buf[offs], xtr->send_buf_used - offs);
 			if (write_result < 0) {
 				perror("write(xtrint_write_all)");
-				xtrint_assert(false, "failed to write data block to output (real)");
+				xtrint_assert(XTR_FALSE, "failed to write data block to output (real)");
 				return;
 			} else if (write_result == 0) {
-				xtrint_assert(false, "end-of-stream when attempting to write data block to output (real)");
+				xtrint_assert(XTR_FALSE, "end-of-stream when attempting to write data block to output (real)");
 			} else {
 				offs += (size_t)write_result;
 			}
 		}
 	}
 
-	xtr->packet_buf_used = 0;
+	xtr->send_buf_used = 0;
+}
+
+static void xtrint_packet_end(xtr_handle_t *xtr) {
+	xtrint_packet_end_fd(xtr, xtr->fd_stdin_child);
+}
+
+//
+// Packet reading
+//
+
+static xtr_bool_t xtrint_poll_read_packet(xtr_handle_t *xtr, int fd, uint8_t *buf, size_t *pused) {
+	struct pollfd fds[1];
+	ssize_t bs;
+	ssize_t needed_bs;
+
+	while (XTR_TRUE) {
+		memset(fds, 0, sizeof(fds));
+		fds[0].fd = fd;
+		fds[0].events = POLLIN;
+		if (poll(fds, sizeof(fds)/sizeof(fds[0]), 0) < 0) {
+			perror("poll");
+			xtrint_assert(XTR_FALSE, "error when trying to poll packet");
+		}
+
+		printf("poll %08X\n", (unsigned int)(fds[0].revents));
+		if ((fds[0].revents & POLLIN) == 0) {
+			return XTR_FALSE;
+		}
+
+		// Compute length
+		needed_bs = 4;
+		if (*pused >= needed_bs) {
+			// FIXME: Assumes a little-endian CPU!
+			// FIXME: Assumes the CPU has no problems with unaligned memory access!
+			needed_bs += *(uint32_t *)(&buf[0]);
+			xtrint_assert(needed_bs <= 4 + XTR_PACKET_MAX_SIZE, "received packet too long");
+		}
+
+		printf("need bytes %u preloaded %u\n", (unsigned int)(needed_bs), (unsigned int)*pused);
+
+		// Ensure we have that much
+		if (*pused < needed_bs) {
+			bs = read(fd, &buf[*pused], needed_bs - *pused);
+			printf("need bytes %u got %d\n", (unsigned int)(needed_bs - *pused), (int)bs);
+			if (bs < 0) {
+				perror("read");
+				xtrint_assert(XTR_FALSE, "error when trying to read packet");
+			} else if (bs == 0) {
+				// EOF, do nothing.
+				return XTR_FALSE;
+			} else {
+				xtrint_assert(bs <= needed_bs - *pused, "OS API BUG: over-read!");
+				*pused += bs;
+				if (!(*pused >= needed_bs && needed_bs > 4)) {
+					continue;
+				}
+			}
+		}
+
+		// We have enough, so process this packet!
+		return XTR_TRUE;
+	}
 }
 
 //
@@ -105,10 +168,20 @@ static void xtrint_time_fetch_usec(xtr_handle_t *xtr, xtr_time_usec_t *time_out)
 // Renderer transfer
 //
 
+xtr_result_t xtrint_try_init_renderer_transfer(xtr_handle_t *xtr) {
+	xtr_result_t result;
+
+	// Spawn a new renderer process
+	result = xtrint_spawn_child(xtr, &(xtr->pid_new), &(xtr->fd_stdin_new), &(xtr->fd_stdout_new));
+	if (result != XTR_OK) {
+		return result;
+	}
+
+	xtr->waiting_for_new_renderer = XTR_TRUE;
+	return XTR_OK;
+}
+
 void xtrint_perform_renderer_transfer(xtr_handle_t *xtr) {
-	pid_t pid_old;
-	int fd_stdin_old;
-	int fd_stdout_old;
 	char buf[32*1024];
 	ssize_t read_bs;
 	ssize_t write_bs;
@@ -128,37 +201,26 @@ void xtrint_perform_renderer_transfer(xtr_handle_t *xtr) {
 		xtrint_packet_end(xtr);
 	}
 
-	// Stash old stuff
-	pid_old = xtr->pid_child;
-	fd_stdin_old = xtr->fd_stdin_child;
-	fd_stdout_old = xtr->fd_stdout_child;
-
-	// Spawn a new renderer process
-	xtr->pid_child = 0;
-	xtr->fd_stdin_child = -1;
-	xtr->fd_stdout_child = -1;
-	xtrint_spawn_child(xtr);
-
 	// Drain it!
 	fprintf(stderr, "attempting state copy\n");
 	total_dump_size = 0;
-	while (true) {
-		read_bs = read(fd_stdout_old, buf, sizeof(buf));
+	while (XTR_TRUE) {
+		read_bs = read(xtr->fd_stdout_child, buf, sizeof(buf));
 		//fprintf(stderr, "read: %d\n", (int)read_bs);
 		if (read_bs == 0) {
 			break;
 		} else if (read_bs < 0) {
 			perror("read(renderer state dump)");
-			xtrint_assert(false, "copying state to new renderer failed!");
+			xtrint_assert(XTR_FALSE, "copying state to new renderer failed!");
 		}
 		write_offs = 0;
 		while (write_offs < read_bs) {
-			write_bs = write(xtr->fd_stdin_child, &buf[write_offs], read_bs - write_offs);
+			write_bs = write(xtr->fd_stdin_new, &buf[write_offs], read_bs - write_offs);
 			if (write_bs == 0) {
-				xtrint_assert(false, "copying state to new renderer failed! (EOF on write)");
+				xtrint_assert(XTR_FALSE, "copying state to new renderer failed! (EOF on write)");
 			} else if (write_bs < 0) {
 				perror("write(renderer state dump)");
-				xtrint_assert(false, "copying state to new renderer failed!");
+				xtrint_assert(XTR_FALSE, "copying state to new renderer failed!");
 			}
 			write_offs += write_bs;
 		}
@@ -168,8 +230,15 @@ void xtrint_perform_renderer_transfer(xtr_handle_t *xtr) {
 	fflush(stderr);
 
 	// Close the old outputs
-	(void)close(fd_stdin_old);
-	(void)close(fd_stdout_old);
+	(void)close(xtr->fd_stdin_child);
+	(void)close(xtr->fd_stdout_child);
+	// Swap over to new renderer
+	xtr->pid_child = xtr->pid_new;
+	xtr->fd_stdin_child = xtr->fd_stdin_new;
+	xtr->fd_stdout_child = xtr->fd_stdout_new;
+	xtr->pid_new = 0;
+	xtr->fd_stdin_new = -1;
+	xtr->fd_stdout_new = -1;
 
 	// Make sure this is correct!
 	// (this check exists to reduce confusion with two renderer versions dumping stuff to stderr if something bad happens)
@@ -185,6 +254,9 @@ void xtrint_perform_renderer_transfer(xtr_handle_t *xtr) {
 		xtrint_packet_end(xtr);
 	}
 	#endif
+
+	// And we are done!
+	xtr->waiting_for_new_renderer = XTR_FALSE;
 }
 
 static void xtrint_update_renderer_transfer(xtr_handle_t *xtr) {
@@ -195,10 +267,11 @@ static void xtrint_update_renderer_transfer(xtr_handle_t *xtr) {
 
 	// CHECK: Do we need to switch over to a new renderer?
 	// It seems that a read() can only return full events, and spews EINVAL if the buffer is too small...
-	while (true) {
+	// Poll inotify.
+	while (XTR_TRUE) {
 		ino = (const struct inotify_event *)(xtr->inotify_msg_buf);
 
-		while (true) {
+		while (XTR_TRUE) {
 			// Drain current messages
 			len = sizeof(struct inotify_event);
 			if (xtr->inotify_msg_len >= len) {
@@ -211,8 +284,10 @@ static void xtrint_update_renderer_transfer(xtr_handle_t *xtr) {
 
 			// Handle message
 			if (ino->wd == xtr->inotify_watch_extrend && (ino->mask & IN_MOVED_TO) != 0 && !strcmp(ino->name, "extrend")) {
-				printf("extrend has been updated, time to transfer!\n");
-				xtrint_perform_renderer_transfer(xtr);
+				if (!xtr->waiting_for_new_renderer) {
+					printf("extrend has been updated, time to transfer!\n");
+					(void)xtrint_try_init_renderer_transfer(xtr);
+				}
 			}
 
 			// Next message!
@@ -229,15 +304,34 @@ static void xtrint_update_renderer_transfer(xtr_handle_t *xtr) {
 				break;
 			} else {
 				perror("read(inotify_fd)");
-				xtrint_assert(false, "got error when reading inotify for updates to the renderer");
+				xtrint_assert(XTR_FALSE, "got error when reading inotify for updates to the renderer");
 			}
 		} else {
 			xtr->inotify_msg_len += (size_t)bs;
 		}
 	}
+
+	if (xtr->waiting_for_new_renderer) {
+		// CHECK: What do we have in the read buffer from the new renderer?
+		while (xtrint_poll_read_packet(xtr, xtr->fd_stdout_new, xtr->recv_buf_new, &xtr->recv_buf_new_used)) {
+			len = xtr->recv_buf_new_used;
+			xtr->recv_buf_new_used = 0;
+			printf("got a message, %d bytes\n", (int)len);
+			if (len < 2) { continue; }
+
+			// FIXME: Assumes a little-endian CPU!
+			// FIXME: Assumes the CPU has no problems with unaligned memory access!
+			if (*(uint16_t *)&xtr->recv_buf_new[4] == XTR_MSGTYPE_STATE_STATUS_READY) {
+				printf("got a ready message, now transferring!\n");
+				xtrint_perform_renderer_transfer(xtr);
+				// Spawn it!
+				break;
+			}
+		}
+	}
 }
 
-static xtr_result_t xtrint_spawn_child(xtr_handle_t *xtr) {
+static xtr_result_t xtrint_spawn_child(xtr_handle_t *xtr, pid_t *ppid, int *pstdin, int *pstdout) {
 	// [0] = read end, [1] = write end
 	int stdout_pipe[2], stdin_pipe[2];
 	char *const exe_argv[] = {
@@ -245,16 +339,15 @@ static xtr_result_t xtrint_spawn_child(xtr_handle_t *xtr) {
 		NULL,
 	};
 	pid_t pid_fork;
+
 	if (pipe(stdout_pipe) < 0) {
 		perror("pipe(xtr_connection_open, stdout_pipe)");
-		xtr_connection_close(xtr);
 		return XTR_ERROR_MISC_FAILURE;
 	}
 	if (pipe(stdin_pipe) < 0) {
 		perror("pipe(xtr_connection_open, stdin_pipe)");
 		close(stdout_pipe[0]);
 		close(stdout_pipe[1]);
-		xtr_connection_close(xtr);
 		return XTR_ERROR_MISC_FAILURE;
 	}
 
@@ -265,7 +358,6 @@ static xtr_result_t xtrint_spawn_child(xtr_handle_t *xtr) {
 		close(stdout_pipe[1]);
 		close(stdin_pipe[0]);
 		close(stdin_pipe[1]);
-		xtr_connection_close(xtr);
 		return XTR_ERROR_MISC_FAILURE;
 	} else if (pid_fork == 0) {
 		// Child process
@@ -286,10 +378,10 @@ static xtr_result_t xtrint_spawn_child(xtr_handle_t *xtr) {
 		abort();
 	}
 
-	xtr->pid_child = pid_fork;
-	xtr->fd_stdout_child = stdout_pipe[0];
+	*ppid = pid_fork;
+	*pstdout = stdout_pipe[0];
+	*pstdin = stdin_pipe[1];
 	close(stdout_pipe[1]);
-	xtr->fd_stdin_child = stdin_pipe[1];
 	close(stdin_pipe[0]);
 }
 
@@ -305,6 +397,8 @@ xtr_result_t xtr_connection_open(xtr_handle_t *xtr) {
 	memset(xtr, 0, sizeof(*xtr));
 	xtr->fd_stdin_child = -1;
 	xtr->fd_stdout_child = -1;
+	xtr->fd_stdin_new = -1;
+	xtr->fd_stdout_new = -1;
 	xtr->inotify_fd = -1;
 	xtr->inotify_watch_extrend = -1;
 
@@ -323,7 +417,7 @@ xtr_result_t xtr_connection_open(xtr_handle_t *xtr) {
 	}
 
 	// Run the actual renderer
-	result = xtrint_spawn_child(xtr);
+	result = xtrint_spawn_child(xtr, &(xtr->pid_child), &(xtr->fd_stdin_child), &(xtr->fd_stdout_child));
 	if (result != XTR_OK) {
 		return result;
 	}
@@ -359,6 +453,15 @@ void xtr_connection_close(xtr_handle_t *xtr) {
 	if (xtr->fd_stdout_child >= 0) {
 		(void)close(xtr->fd_stdout_child);
 		xtr->fd_stdout_child = -1;
+	}
+
+	if (xtr->fd_stdin_new >= 0) {
+		(void)close(xtr->fd_stdin_new);
+		xtr->fd_stdin_new = -1;
+	}
+	if (xtr->fd_stdout_new >= 0) {
+		(void)close(xtr->fd_stdout_new);
+		xtr->fd_stdout_new = -1;
 	}
 }
 
@@ -445,7 +548,7 @@ void xtr_buffer_load(xtr_handle_t *xtr, unsigned int buffer_idx, unsigned int of
 	uint32_t dst_offs = offset;
 
 	xtrint_assert(buffer_idx >= 1 && buffer_idx <= 0xFFFF, "invalid buffer index for xtr_buffer_load");
-	
+
 	while (src_offs < size) {
 		xtrint_packet_start(xtr, XTR_MSGTYPE_BUFFER_CONTROL_BUFFER_LOAD);
 		xtrint_packet_write_u16le(xtr, buffer_idx);

@@ -34,6 +34,7 @@ texture_map: objmap_t(texture_t, 4) = .{},
 
 proto_reader_alive: bool = true,
 
+sent_ready_message: bool = false,
 active_frame_request: bool = false,
 pending_shutdown_request: bool = false,
 pending_state_dump_request: bool = false,
@@ -72,6 +73,7 @@ pub const msgtype_t = enum(u16) {
     state_status_expected_shutdown = 0x8501,
     state_status_state_dump_start = 0x8502,
     state_status_state_dump_end = 0x8503,
+    state_status_ready = 0x8504,
 
     // Make this nonexhaustive
     _,
@@ -228,6 +230,11 @@ pub const msg_t = union(msgtype_t) {
             _ = .{ msg, context, allocator, io };
         }
     },
+    state_status_ready: struct {
+        pub fn apply(msg: *const @This(), context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io) !void {
+            _ = .{ msg, context, allocator, io };
+        }
+    },
 };
 
 pub fn deallocate_and_reset(context: *xtr_context_t, allocator: std.mem.Allocator) void {
@@ -278,6 +285,12 @@ pub fn dump_state(context: *xtr_context_t, proto_writer: *std.Io.Writer) !void {
 }
 
 pub fn process_frame_input(context: *xtr_context_t, allocator: std.mem.Allocator, io: std.Io, proto_reader: *std.Io.Reader, proto_writer: *std.Io.Writer) !void {
+    if (!context.sent_ready_message) {
+        GL.Finish();
+        try write_msg(proto_writer, .state_status_ready);
+        context.sent_ready_message = true;
+        try proto_writer.flush();
+    }
     each_msg: while (context.proto_reader_alive) {
         const msglen = proto_reader.takeInt(u32, .little) catch |e| switch (e) {
             error.EndOfStream => {

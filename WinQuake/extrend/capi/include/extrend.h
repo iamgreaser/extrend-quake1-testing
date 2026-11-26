@@ -18,6 +18,10 @@ struct xtr_handle_s {
 	int inotify_fd;
 	int inotify_watch_extrend;
 	size_t inotify_msg_len;
+	xtr_bool_t waiting_for_new_renderer;
+	pid_t pid_new;
+	int fd_stdin_new;
+	int fd_stdout_new;
 
 	// Time management
 	xtr_time_usec_t init_time_usec;
@@ -26,12 +30,16 @@ struct xtr_handle_s {
 	xtr_bool_t frame_started_bool;
 	xtr_time_usec_t frame_started_at_usec;
 
-	// Packet buffer
-	size_t packet_buf_used;
+	// Packet buffers
+	size_t send_buf_used;
+	size_t recv_buf_current_used;
+	size_t recv_buf_new_used;
 
 	// Actual buffers
 	char inotify_msg_buf[1024]; // should be sizeof(struct inotify_event) + NAME_MAX + 1 but not everyone should need to pull in all the inotify stuff!
-	uint8_t packet_buf[XTR_PACKET_MAX_SIZE];
+	uint8_t send_buf[XTR_PACKET_MAX_SIZE];
+	uint8_t recv_buf_current[XTR_PACKET_MAX_SIZE];
+	uint8_t recv_buf_new[XTR_PACKET_MAX_SIZE];
 };
 
 typedef enum xtr_result_e xtr_result_t;
@@ -66,6 +74,7 @@ enum xtr_msgtype_e {
 	XTR_MSGTYPE_STATE_STATUS_EXPECTED_SHUTDOWN = 0x8501,
 	XTR_MSGTYPE_STATE_STATUS_STATE_DUMP_START = 0x8502,
 	XTR_MSGTYPE_STATE_STATUS_STATE_DUMP_END = 0x8503,
+	XTR_MSGTYPE_STATE_STATUS_READY = 0x8504,
 };
 
 xtr_result_t xtr_connection_open(xtr_handle_t *xtr);

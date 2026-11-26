@@ -358,6 +358,7 @@ msgtype list:
 - 8501: Expected shutdown
 - 8502: State dump start
 - 8503: State dump end
+- 8504: Ready
 
 
 Packets:
@@ -380,4 +381,8 @@ The renderer has finished dumping state. Application-to-renderer messages will n
 Once this is received, you should now have enough state to pass onto a new renderer instance.
 If a renderer receives this message, it can ignore it.
 
+
+8504: Ready
+
+The renderer is ready to accept data.
 

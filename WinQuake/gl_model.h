@@ -146,8 +146,8 @@ typedef struct glpoly_s
 	int		numverts;
 	int		flags;			// for SURF_UNDERWATER
 	int		firstvert;
-	int		numtris;
-	int		firsttri;
+	int		numtriverts;
+	int		firsttrivert;
 	glpolyvert_t	verts[4];	// variable sized (xyz s1t1 s2t2) - still currently needed for sky and water turbulent surfaces!
 } glpoly_t;
 
@@ -395,8 +395,8 @@ typedef struct model_s
 //
 // in-buffer range
 //
-	int		gl_numtris;
-	int		gl_firsttri;
+	int		gl_numtriverts;
+	int		gl_firsttrivert;
 
 //
 // brush model

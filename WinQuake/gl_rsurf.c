@@ -191,7 +191,7 @@ void R_DrawSequentialPoly (msurface_t *s)
 		//glUniform1f(sprog_dlight_uniforms.distortion_strength, s->flags & SURF_UNDERWATER ? 8.0f : 0.0f);
 
 		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, vbo_dlight_indices);
-		glDrawElements(GL_TRIANGLES, p->numtris*3, GL_UNSIGNED_SHORT, &(((unsigned short *)0)[p->firsttri*3]));
+		glDrawElements(GL_TRIANGLES, p->numtriverts, GL_UNSIGNED_SHORT, &(((unsigned short *)0)[p->firsttrivert]));
 		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 
 		GLSL_DefaultShader();
@@ -355,15 +355,15 @@ void R_DispatchModelDraw(void)
 
 static void DrawBrushModel_Inner (const float *mat_model, model_t *clmodel)
 {
-	if (clmodel->gl_numtris == 0) { return; }
+	if (clmodel->gl_numtriverts == 0) { return; }
 
 	if (sprog_dlight_ubo_model_count > MAX_UBO_MODELS) {
 		Sys_Error("attempted to send too many UBO models");
 	}
 	struct sprog_dlight_ubo_model_s *mu = &sprog_dlight_ubo_model_list[sprog_dlight_ubo_model_count];
 	sprog_dlight_ubo_model_count++;
-	mu->geom_offs = clmodel->gl_firsttri*3*sizeof(unsigned short);
-	mu->geom_len = clmodel->gl_numtris*3;
+	mu->geom_offs = clmodel->gl_firsttrivert*sizeof(unsigned short);
+	mu->geom_len = clmodel->gl_numtriverts;
 	Q_memcpy(mu->mat_model, mat_model, sizeof(mu->mat_model));
 }
 
@@ -612,7 +612,7 @@ int	nColinElim;
 BuildSurfaceDisplayList
 ================
 */
-void BuildSurfaceDisplayList (msurface_t *fa, int *pnextvert, int *pnexttri)
+void BuildSurfaceDisplayList (msurface_t *fa, int *pnextvert, int *pnexttrivert)
 {
 	int		i, j, lindex, lnumverts, s_axis, t_axis;
 	float		dist, lastdist, lzi, scale, u, v, frac;
@@ -626,7 +626,7 @@ void BuildSurfaceDisplayList (msurface_t *fa, int *pnextvert, int *pnexttri)
 	float		*vec;
 	float		s, t;
 	glpoly_t	*poly;
-	unsigned short	indices[3];
+	unsigned short	indices[100];
 	texture_t	*tex;
 	float		smin, smax, tmin, tmax, smid, tmid;
 	int		vhi, vlo;
@@ -645,7 +645,7 @@ void BuildSurfaceDisplayList (msurface_t *fa, int *pnextvert, int *pnexttri)
 	fa->polys = poly;
 	poly->numverts = lnumverts;
 	poly->firstvert = *pnextvert;
-	poly->firsttri = *pnexttri;
+	poly->firsttrivert = *pnexttrivert;
 	tex = fa->texinfo->texture;
 
 	for (i=0 ; i<lnumverts ; i++)
@@ -816,18 +816,21 @@ void BuildSurfaceDisplayList (msurface_t *fa, int *pnextvert, int *pnexttri)
 	glBufferSubData(GL_ARRAY_BUFFER, VERTEXSTRIDE*poly->firstvert, VERTEXSTRIDE*poly->numverts, poly->verts);
 	xtr_buffer_load(&base_xtr, 2, VERTEXSTRIDE*poly->firstvert, VERTEXSTRIDE*poly->numverts, poly->verts);
 	*pnextvert += poly->numverts;
-	poly->numtris = lnumverts - 2;
+	poly->numtriverts = (lnumverts - 2) * 3;
+	if (poly->numtriverts > sizeof(indices)/sizeof(indices[0])) {
+		Sys_Error("Too many vertices for a face, please bump the limit higher!");
+	}
 
 	// Expand triangle strip into separate triangles
 	// Make sure to swap 2 vertices as it alternates through so they can face the right way
-	for (i = 0; i < poly->numtris; i++) {
-		indices[0] = poly->firstvert + 0 + i;
-		indices[1] = poly->firstvert + 1 + i + (i&1);
-		indices[2] = poly->firstvert + 2 + i - (i&1);
-		glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, sizeof(unsigned short)*3*(poly->firsttri+i), sizeof(unsigned short)*3, indices);
-		xtr_buffer_load(&base_xtr, 3, sizeof(unsigned short)*3*(poly->firsttri+i), sizeof(unsigned short)*3, indices);
+	for (i = 0; i < lnumverts - 2; i++) {
+		indices[(3*i)+0] = poly->firstvert + 0 + i;
+		indices[(3*i)+1] = poly->firstvert + 1 + i + (i&1);
+		indices[(3*i)+2] = poly->firstvert + 2 + i - (i&1);
 	}
-	*pnexttri += poly->numtris;
+	glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, sizeof(unsigned short)*(poly->firsttrivert), sizeof(unsigned short)*(poly->numtriverts), indices);
+	xtr_buffer_load(&base_xtr, 3, sizeof(unsigned short)*(poly->firsttrivert), sizeof(unsigned short)*(poly->numtriverts), indices);
+	*pnexttrivert += poly->numtriverts;
 }
 
 /*
@@ -866,11 +869,11 @@ void GL_BuildLightmaps (void)
 	int		i, j;
 	model_t	*m;
 	int	vertex_count = 0;
-	int	tri_count = 0;
+	int	trivert_count = 0;
 	int	max_surf_vertex_count = 0;
 	glpolyvert_t	*rawvertbuf = NULL;
 	int	nextvert = 0;
-	int	nexttri = 0;
+	int	nexttrivert = 0;
 
 	r_framecount = 1;		// no dlightcache
 
@@ -903,14 +906,14 @@ void GL_BuildLightmaps (void)
 			if ( !Q_strcmp(m->surfaces[i].texinfo->texture->name, "trigger") )
 				continue;
 			vertex_count += m->surfaces[i].numedges;
-			tri_count += m->surfaces[i].numedges - 2;
+			trivert_count += (m->surfaces[i].numedges - 2)*3;
 			if (m->surfaces[i].numedges > max_surf_vertex_count) {
 				max_surf_vertex_count = m->surfaces[i].numedges;
 			}
 		}
 	}
 	Sys_Printf("world vertices: %d\n", vertex_count);
-	Sys_Printf("world tris: %d\n", tri_count);
+	Sys_Printf("world triverts: %d\n", trivert_count);
 	Sys_Printf("world vertices needed per surface: %d\n", max_surf_vertex_count);
 
 	// Delete the old buffer so we have a fresh GL_STATIC_DRAW buffer
@@ -929,8 +932,8 @@ void GL_BuildLightmaps (void)
 	glBufferData(GL_ARRAY_BUFFER, VERTEXSTRIDE*vertex_count, NULL, GL_STATIC_DRAW);
 	xtr_buffer_allocate(&base_xtr, 2, VERTEXSTRIDE*vertex_count, XTR_BUFFER_TYPE_VERTEX_ATTRIBUTES, XTR_ACCESS_HINT_DRAW_STATIC);
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, vbo_dlight_indices);
-	glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(unsigned short)*3*tri_count, NULL, GL_STATIC_DRAW);
-	xtr_buffer_allocate(&base_xtr, 3, sizeof(unsigned short)*3*tri_count, XTR_BUFFER_TYPE_VERTEX_INDICES, XTR_ACCESS_HINT_DRAW_STATIC);
+	glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(unsigned short)*trivert_count, NULL, GL_STATIC_DRAW);
+	xtr_buffer_allocate(&base_xtr, 3, sizeof(unsigned short)*trivert_count, XTR_BUFFER_TYPE_VERTEX_INDICES, XTR_ACCESS_HINT_DRAW_STATIC);
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 	glVertexAttribPointer(sprog_dlight_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->v));
 	glVertexAttribPointer(sprog_dlight_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[0]));
@@ -950,7 +953,7 @@ void GL_BuildLightmaps (void)
 		//	continue;
 		r_pcurrentvertbase = m->vertexes;
 		currentmodel = m;
-		m->gl_firsttri = nexttri;
+		m->gl_firsttrivert = nexttrivert;
 		for (i=m->firstmodelsurface ; i<m->firstmodelsurface + m->nummodelsurfaces ; i++)
 		{
 			if ( m->surfaces[i].flags & SURF_DRAWTURB )
@@ -958,10 +961,10 @@ void GL_BuildLightmaps (void)
 			if ( !Q_strcmp(m->surfaces[i].texinfo->texture->name, "trigger") )
 				continue;
 			// Sys_Printf("texinfo \"%s\"\n", m->surfaces[i].texinfo->texture->name);
-			BuildSurfaceDisplayList (&m->surfaces[i], &nextvert, &nexttri);
+			BuildSurfaceDisplayList (&m->surfaces[i], &nextvert, &nexttrivert);
 		}
-		m->gl_numtris = nexttri - m->gl_firsttri;
-		Sys_Printf("model \"%s\" %d %d\n", m->name, m->gl_firsttri, m->gl_numtris);
+		m->gl_numtriverts = nexttrivert - m->gl_firsttrivert;
+		Sys_Printf("model \"%s\" %d %d\n", m->name, m->gl_firsttrivert, m->gl_numtriverts);
 	}
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 	glBindBuffer(GL_ARRAY_BUFFER, 0);

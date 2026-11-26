@@ -5,6 +5,8 @@ const log = std.log.scoped(.texture_t);
 const helpers = @import("helpers.zig");
 const GL = @import("GL.zig");
 
+const C = @import("C");
+
 const xtr_context_t = @import("xtr_context_t.zig");
 
 const texture_t = @This();
@@ -94,7 +96,25 @@ gl_mag_filter: GL.texparameter_mag_filter_t = .NEAREST,
 mip_levels: u16 = 1,
 pending_mip_recalc: bool = false,
 
+gl_buffer: GL.GLuint = 0,
+mapped_buffer: ?[]u8 = null,
+
 pub fn deallocate_and_reset(texture: *texture_t, allocator: std.mem.Allocator) void {
+    if (texture.mapped_buffer != null) {
+        GL.BindBuffer(.PIXEL_UNPACK_BUFFER, texture.gl_buffer);
+        // TODO: Fix GL_INVALID_OPERATION
+        var is_mapped: GL.GLint = 0;
+        GL.GetBufferParameteriv(.PIXEL_UNPACK_BUFFER, C.GL_BUFFER_MAPPED, @ptrCast(&is_mapped));
+        if (is_mapped != 0) {
+            _ = GL.UnmapBuffer(.PIXEL_UNPACK_BUFFER);
+        } else {
+            log.err("TODO FIX THIS STUPID BUG WHERE THE BUFFER AUTOMATICALLY UNMAPS - texture buffer {d}", .{texture.gl_buffer});
+        }
+        GL.BindBuffer(.PIXEL_UNPACK_BUFFER, 0);
+    }
+    if (texture.gl_buffer != 0) {
+        GL.DeleteBuffer(texture.gl_buffer);
+    }
     if (texture.gl_object != 0) {
         GL.DeleteBuffer(texture.gl_object);
     }
@@ -160,7 +180,33 @@ pub fn update_mipmap_levels(texture: *texture_t) !void {
         GL.BindTexture(.TEXTURE_2D, texture.gl_object);
         // TEST: Full image upload, less painfully slow edition
         if (DEBUG_FULL_IMAGE_UPLOAD) {
-            GL.TexSubImage2D(.TEXTURE_2D, 0, 0, 0, texture.x_len, texture.y_len, texture.gl_unsized_format, texture.gl_unsized_type, texture.data.?.ptr);
+            if (false) {
+                GL.TexSubImage2D(.TEXTURE_2D, 0, 0, 0, texture.x_len, texture.y_len, texture.gl_unsized_format, texture.gl_unsized_type, texture.data.?.ptr);
+            } else {
+                GL.BindBuffer(.PIXEL_UNPACK_BUFFER, texture.gl_buffer);
+                if (texture.mapped_buffer) |mapped_buffer| {
+                    GL.FlushMappedBufferRange(.PIXEL_UNPACK_BUFFER, 0, @intCast(mapped_buffer.len));
+                    // For some reason, you have to unmap this buffer in order to call TexSubImage2D.
+                    texture.mapped_buffer = null;
+                    _ = GL.UnmapBuffer(.PIXEL_UNPACK_BUFFER);
+                }
+                GL.TexSubImage2D(.TEXTURE_2D, 0, 0, 0, texture.x_len, texture.y_len, texture.gl_unsized_format, texture.gl_unsized_type, @ptrFromInt(0));
+
+                // ... and now we have to remap it again!
+                {
+                    const ptr: [*]u8 = @ptrCast(try helpers.ensure_nonnull(log, GL.MapBufferRange(
+                        .PIXEL_UNPACK_BUFFER,
+                        0,
+                        @intCast(texture.data.?.len),
+                        .{
+                            .MAP_WRITE_BIT = true,
+                            .MAP_FLUSH_EXPLICIT_BIT = true,
+                        },
+                    ), error.FailedMapping, "could not map buffer", .{}));
+                    texture.mapped_buffer = ptr[0..texture.data.?.len];
+                }
+                GL.BindBuffer(.PIXEL_UNPACK_BUFFER, 0);
+            }
         }
         if (texture.mip_levels > 1) {
             GL.GenerateMipmap(.TEXTURE_2D);
@@ -201,6 +247,11 @@ pub const submsg_texture_control_texture_allocate_2d_t = struct {
             }
             if (texture.gl_object == 0) {
                 texture.gl_object = (try helpers.ensure_nonzero(log, GL.GenTexture(), error.Failed, "could not create texture object", .{}));
+            }
+            // Create PBO
+            if (texture.gl_buffer == 0) {
+                texture.gl_buffer = (try helpers.ensure_nonzero(log, GL.GenBuffer(), error.Failed, "could not create texture PBO", .{}));
+                log.debug("texture buffer {d}", .{texture.gl_buffer});
             }
             texture.data_type = msg.data_type;
             texture.interpolation = msg.interpolation;
@@ -248,6 +299,28 @@ pub const submsg_texture_control_texture_allocate_2d_t = struct {
                 else
                     try allocator.alloc(u8, @intCast(needed_size));
                 @memset(texture.data.?, 0);
+
+                // Bind and map PBO
+                GL.BindBuffer(.PIXEL_UNPACK_BUFFER, texture.gl_buffer);
+                if (texture.mapped_buffer != null) {
+                    _ = GL.UnmapBuffer(.PIXEL_UNPACK_BUFFER);
+                    texture.mapped_buffer = null;
+                }
+                GL.BufferData(.PIXEL_UNPACK_BUFFER, @intCast(needed_size), null, .DYNAMIC_DRAW);
+                {
+                    const ptr: [*]u8 = @ptrCast(try helpers.ensure_nonnull(log, GL.MapBufferRange(
+                        .PIXEL_UNPACK_BUFFER,
+                        0,
+                        @intCast(needed_size),
+                        .{
+                            .MAP_WRITE_BIT = true,
+                            .MAP_FLUSH_EXPLICIT_BIT = true,
+                        },
+                    ), error.FailedMapping, "could not map buffer", .{}));
+                    texture.mapped_buffer = ptr[0..needed_size];
+                }
+                GL.BindBuffer(.PIXEL_UNPACK_BUFFER, 0);
+                @memset(texture.mapped_buffer.?, 0);
             } else {
                 log.debug("texture {d} refresh {d}", .{ msg.texture_idx, needed_size });
             }
@@ -297,13 +370,49 @@ pub const submsg_texture_control_texture_load_2d_t = struct {
                 const span_size: usize = pixel_size * msg.x_len;
                 for (0..msg.y_len) |y| {
                     @memcpy(texture.data.?[out_byte_offset + (out_stride * y) ..][0..span_size], msg.data[span_size * y ..][0..span_size]);
+                    @memcpy(texture.mapped_buffer.?[out_byte_offset + (out_stride * y) ..][0..span_size], msg.data[span_size * y ..][0..span_size]);
                 }
             }
 
             if (!DEBUG_FULL_IMAGE_UPLOAD) {
                 GL.BindTexture(.TEXTURE_2D, texture.gl_object);
-                // NOTE: If doing full image upload testing, the upload happens as a part of mipmap recalculation.
-                GL.TexSubImage2D(.TEXTURE_2D, 0, msg.x_offset, msg.y_offset, msg.x_len, msg.y_len, texture.gl_unsized_format, texture.gl_unsized_type, msg.data.ptr);
+
+                if (true) {
+                    // The PBO is really, really slow for this case.
+                    GL.TexSubImage2D(.TEXTURE_2D, 0, msg.x_offset, msg.y_offset, msg.x_len, msg.y_len, texture.gl_unsized_format, texture.gl_unsized_type, msg.data.ptr);
+                } else {
+                    // NOTE: If doing full image upload testing, the upload happens as a part of mipmap recalculation.
+                    GL.BindBuffer(.PIXEL_UNPACK_BUFFER, texture.gl_buffer);
+                    if (texture.mapped_buffer) |mapped_buffer| {
+                        GL.FlushMappedBufferRange(.PIXEL_UNPACK_BUFFER, 0, @intCast(mapped_buffer.len));
+                        // For some reason, you have to unmap this buffer in order to call TexSubImage2D.
+                        texture.mapped_buffer = null;
+                        _ = GL.UnmapBuffer(.PIXEL_UNPACK_BUFFER);
+                    }
+                    // Yep, these need to be set.
+                    GL.PixelStorei(C.GL_UNPACK_ROW_LENGTH, texture.x_len);
+                    GL.PixelStorei(C.GL_UNPACK_SKIP_ROWS, msg.y_offset);
+                    GL.PixelStorei(C.GL_UNPACK_SKIP_PIXELS, msg.x_offset);
+                    GL.PixelStorei(C.GL_UNPACK_ALIGNMENT, 1);
+                    GL.PixelStorei(C.GL_UNPACK_IMAGE_HEIGHT, texture.y_len);
+                    GL.PixelStorei(C.GL_UNPACK_SKIP_IMAGES, 0);
+                    GL.TexSubImage2D(.TEXTURE_2D, 0, msg.x_offset, msg.y_offset, msg.x_len, msg.y_len, texture.gl_unsized_format, texture.gl_unsized_type, @ptrFromInt(0));
+
+                    // ... and now we have to remap it again!
+                    {
+                        const ptr: [*]u8 = @ptrCast(try helpers.ensure_nonnull(log, GL.MapBufferRange(
+                            .PIXEL_UNPACK_BUFFER,
+                            0,
+                            @intCast(texture.data.?.len),
+                            .{
+                                .MAP_WRITE_BIT = true,
+                                .MAP_FLUSH_EXPLICIT_BIT = true,
+                            },
+                        ), error.FailedMapping, "could not map buffer", .{}));
+                        texture.mapped_buffer = ptr[0..texture.data.?.len];
+                    }
+                    GL.BindBuffer(.PIXEL_UNPACK_BUFFER, 0);
+                }
                 GL.BindTexture(.TEXTURE_2D, 0);
             }
 

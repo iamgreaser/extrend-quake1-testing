@@ -36,8 +36,7 @@ pending_flush: bool = false,
 mapped_buffer: ?[]u8 = null,
 
 pub fn deallocate_and_reset(buffer: *buffer_t, allocator: std.mem.Allocator) void {
-    if (buffer.mapped_buffer) |mapped| {
-        _ = mapped;
+    if (buffer.mapped_buffer != null) {
         GL.BindBuffer(buffer.gl_buffer_type, buffer.gl_object);
         _ = GL.UnmapBuffer(buffer.gl_buffer_type);
         GL.BindBuffer(buffer.gl_buffer_type, 0);

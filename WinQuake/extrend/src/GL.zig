@@ -1242,9 +1242,9 @@ pub var GetSynciv: *const fn (GLsync, GLenum, GLsizei, ?*GLsizei, [*]GLint) call
 pub var IsSync: *const fn (GLsync) callconv(.c) GLboolean = undefined;
 
 pub var IsBuffer: *const fn (GLuint) callconv(.c) GLboolean = undefined;
-pub var GetBufferParameteriv: *const fn (GLenum, GLenum, [*]GLint) callconv(.c) void = undefined;
-pub var GetBufferParameteri64v: *const fn (GLenum, GLenum, [*]GLint64) callconv(.c) void = undefined;
-pub var GetBufferPointerv: *const fn (GLenum, GLenum, [*]*allowzero anyopaque) callconv(.c) void = undefined;
+pub var GetBufferParameteriv: *const fn (buffer_type_t, GLenum, [*]GLint) callconv(.c) void = undefined;
+pub var GetBufferParameteri64v: *const fn (buffer_type_t, GLenum, [*]GLint64) callconv(.c) void = undefined;
+pub var GetBufferPointerv: *const fn (buffer_type_t, GLenum, [*]*allowzero anyopaque) callconv(.c) void = undefined;
 
 pub var IsVertexArray: *const fn (GLuint) callconv(.c) GLboolean = undefined;
 

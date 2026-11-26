@@ -17,7 +17,6 @@ struct xtr_handle_s {
 	// File update notifications
 	int inotify_fd;
 	int inotify_watch_extrend;
-	char inotify_msg_buf[1024]; // should be sizeof(struct inotify_event) + NAME_MAX + 1 but not everyone should need to pull in all the inotify stuff!
 	size_t inotify_msg_len;
 
 	// Time management
@@ -28,8 +27,11 @@ struct xtr_handle_s {
 	xtr_time_usec_t frame_started_at_usec;
 
 	// Packet buffer
-	uint8_t packet_buf[XTR_PACKET_MAX_SIZE];
 	size_t packet_buf_used;
+
+	// Actual buffers
+	char inotify_msg_buf[1024]; // should be sizeof(struct inotify_event) + NAME_MAX + 1 but not everyone should need to pull in all the inotify stuff!
+	uint8_t packet_buf[XTR_PACKET_MAX_SIZE];
 };
 
 typedef enum xtr_result_e xtr_result_t;

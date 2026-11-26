@@ -52,7 +52,7 @@ pub fn dump_state(buffer: *buffer_t, buffer_idx: u16, proto_writer: *std.Io.Writ
 
     if (buffer.data) |data| {
         var offset: usize = 0;
-        const max_slice_len: usize = 0x10000 - 2 - (2 + 4);
+        const max_slice_len: usize = xtr_context_t.MAX_PACKET_SIZE - 2 - (2 + 4);
         while (offset < data.len) {
             const slice_len = @min(max_slice_len, data.len - offset);
             const slice = data[offset..][0..slice_len];

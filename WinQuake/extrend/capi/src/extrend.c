@@ -487,25 +487,38 @@ void xtr_texture_load_2d(xtr_handle_t *xtr, unsigned int texture_idx, unsigned i
 	unsigned int y;
 	unsigned int lines;
 	size_t src_offs = 0;
+	size_t line_remainder = 0;
+	size_t line_offs = 0;
 
 	xtrint_assert(texture_idx >= 1 && texture_idx <= 0xFFFF, "invalid texture index for xtr_texture_load_2d");
 	xtrint_assert(x_len * y_len * bytes_per_pixel == size, "buffer size mismatch");
 
-	// TODO: More than one line at a time
-	lines = 1;
-	
 	for (y = 0; y < y_len; y += lines) {
+		// TODO: More than one line at a time if the packet buffer is large enough
+		lines = 1;
 		if (lines > y_len - y) {
 			lines = y_len - y;
 		}
-		xtrint_packet_start(xtr, XTR_MSGTYPE_TEXTURE_CONTROL_TEXTURE_LOAD_2D);
-		xtrint_packet_write_u16le(xtr, texture_idx);
-		xtrint_packet_write_u16le(xtr, x_offset);
-		xtrint_packet_write_u16le(xtr, y_offset + y);
-		xtrint_packet_write_u16le(xtr, x_len);
-		xtrint_packet_write_u16le(xtr, lines);
-		xtrint_packet_write_block(xtr, &(((const uint8_t *)data)[src_offs]), bytes_per_pixel * x_len * lines);
-		src_offs += bytes_per_pixel * x_len * lines;
-		xtrint_packet_end(xtr);
+
+		line_offs = 0;
+		while (line_offs < x_len) {
+			xtrint_packet_start(xtr, XTR_MSGTYPE_TEXTURE_CONTROL_TEXTURE_LOAD_2D);
+			xtrint_packet_write_u16le(xtr, texture_idx);
+			xtrint_packet_write_u16le(xtr, x_offset + line_offs);
+			xtrint_packet_write_u16le(xtr, y_offset + y);
+			line_remainder = (xtrint_packet_remaining_write_size(xtr) - 4) / bytes_per_pixel;
+			if (line_remainder > x_len - line_offs) {
+				line_remainder = x_len - line_offs;
+			} else {
+				xtrint_assert(lines == 1, "BUG: attempted a multi-line multi-column transfer");
+			}
+			xtrint_assert(lines >= 1, "BUG: attempted a 0-line transfer");
+			xtrint_packet_write_u16le(xtr, line_remainder);
+			xtrint_packet_write_u16le(xtr, lines);
+			xtrint_packet_write_block(xtr, &(((const uint8_t *)data)[src_offs]), bytes_per_pixel * line_remainder * lines);
+			xtrint_packet_end(xtr);
+			line_offs += line_remainder;
+			src_offs += bytes_per_pixel * line_remainder * lines;
+		}
 	}
 }

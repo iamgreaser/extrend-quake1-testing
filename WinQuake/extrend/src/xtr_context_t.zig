@@ -12,6 +12,8 @@ pub const objmap_t = @import("objmap_t.zig").objmap_t;
 
 const xtr_context_t = @This();
 
+pub const MAX_PACKET_SIZE = 255;
+
 // TODO: Dynamically-sized arrays
 
 // camera   1 = main
@@ -235,7 +237,7 @@ pub fn deallocate_and_reset(context: *xtr_context_t, allocator: std.mem.Allocato
 }
 
 pub fn write_msg(proto_writer: *std.Io.Writer, msg: msg_t) !void {
-    var writer_buffer: [0x10000]u8 = undefined;
+    var writer_buffer: [MAX_PACKET_SIZE]u8 = undefined;
     var writer = std.Io.Writer.fixed(&writer_buffer);
     try helpers.write_any(msg_t, log, &writer, msg);
     const data = writer.buffered();

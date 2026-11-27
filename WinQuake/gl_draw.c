@@ -248,7 +248,9 @@ void Draw_Init (void)
 	// Set up the main texture atlas
 	//Atlas_Init(&main_atlas, 1024, 1024, 3, 2);
 	// sorry, being super lazy here and not freeing anything from the cache
-	Atlas_Init(&main_atlas, 2048, 2048, 3, 2);
+	//Atlas_Init(&main_atlas, 2048, 2048, 3, 2);
+	// it can get too full, so... let's not do mipmapping for now
+	Atlas_Init(&main_atlas, 2048, 2048, 0, 2);
 
 	// load the console background and the charset
 	// by hand, because we need to write the version

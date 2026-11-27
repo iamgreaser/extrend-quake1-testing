@@ -37,7 +37,7 @@ pub fn main(init: std.process.Init) !void {
         i_starttime: f32,
         i_rampoffs: f32,
         i_rampspeed: f32,
-        i_org0: GL.vec3,
+        i_std_vertex: GL.vec3,
         i_vel0: GL.vec3,
         i_grav: f32,
         i_explode: GL.vec3,
@@ -61,7 +61,7 @@ pub fn main(init: std.process.Init) !void {
         \\  if (realtime < i_starttime || realtime > i_deadtime) {
         \\    gl_Position = vec4(0.0, 2.0, 2.0, 1.0);
         \\  } else {
-        \\    vec3 pos = i_org0 + exp(dt*i_explode)*dt*(i_vel0 + vec3(0.0, 0.0, i_grav)*dt/2.0);
+        \\    vec3 pos = i_std_vertex + exp(dt*i_explode)*dt*(i_vel0 + vec3(0.0, 0.0, i_grav)*dt/2.0);
         \\    vec4 spos = mat_view * vec4(pos, 1.0);
         \\    spos.xy += vec2(i_tc.x, -i_tc.y) * 3.0 * 2.0;
         \\    gl_Position = mat_proj * spos;
@@ -87,7 +87,7 @@ pub fn main(init: std.process.Init) !void {
 
     // Create shader for world mesh while I don't have that functionality properly implemented yet
     const glpolyvert_t = extern struct {
-        i_vertex: GL.vec3,
+        i_std_vertex: GL.vec3,
         i_tc_main: GL.vec2,
         i_tc_lightmap: GL.vec2,
         i_light_style: GL.uvec4,
@@ -113,7 +113,7 @@ pub fn main(init: std.process.Init) !void {
         \\  model_t per_model[256];
         \\};
         \\void main() {
-        \\  highp vec4 v = vec4(i_vertex, 1.0);
+        \\  highp vec4 v = vec4(i_std_vertex, 1.0);
         \\  // v.xy += vec2(
         \\  //   distortion_strength*sin(v.y*0.05+realtime)*sin(v.z*0.05+realtime),
         \\  //   distortion_strength*sin(v.x*0.05+realtime)*sin(v.z*0.05+realtime));
@@ -158,7 +158,7 @@ pub fn main(init: std.process.Init) !void {
         \\// uniform float realtime;
         \\// uniform float distortion_strength;
         \\void main() {
-        \\  highp vec4 v = vec4(i_vertex, 1.0);
+        \\  highp vec4 v = vec4(i_std_vertex, 1.0);
         \\  // v.xy += vec2(
         \\  //   distortion_strength*sin(v.y*0.05+realtime)*sin(v.z*0.05+realtime),
         \\  //   distortion_strength*sin(v.x*0.05+realtime)*sin(v.z*0.05+realtime));
@@ -288,6 +288,7 @@ pub fn main(init: std.process.Init) !void {
         GL.BlendFunc(.SRC_ALPHA, .ONE_MINUS_SRC_ALPHA);
         GL.Enable(.DEPTH_TEST);
         GL.Enable(.CULL_FACE);
+        GL.Enable(.PRIMITIVE_RESTART_FIXED_INDEX);
         GL.Clear(.{ .COLOR_BUFFER_BIT = true, .DEPTH_BUFFER_BIT = true });
 
         // Apply transformations

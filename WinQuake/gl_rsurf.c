@@ -935,7 +935,7 @@ void GL_BuildLightmaps (void)
 	glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(unsigned short)*trivert_count, NULL, GL_STATIC_DRAW);
 	xtr_buffer_allocate(&base_xtr, 3, sizeof(unsigned short)*trivert_count, XTR_BUFFER_TYPE_VERTEX_INDICES, XTR_ACCESS_HINT_DRAW_STATIC);
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-	glVertexAttribPointer(sprog_dlight_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->v));
+	glVertexAttribPointer(sprog_dlight_attribs.i_std_vertex, 3, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->v));
 	glVertexAttribPointer(sprog_dlight_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[0]));
 	glVertexAttribPointer(sprog_dlight_attribs.i_tc_lightmap, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[1]));
 	glVertexAttribIPointer(sprog_dlight_attribs.i_light_style, 4, GL_UNSIGNED_INT, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->style));

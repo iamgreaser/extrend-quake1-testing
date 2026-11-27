@@ -175,7 +175,7 @@ void EmitWaterPolys (msurface_t *fa)
 	glBindVertexArray(kludge_vao_water);
 	GLSL_UseShader(sprog_water);
 	glBindBuffer(GL_ARRAY_BUFFER, kludge_vbo_water);
-	glVertexAttribPointer(sprog_water_attribs.i_vertex, 3, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->v));
+	glVertexAttribPointer(sprog_water_attribs.i_std_vertex, 3, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->v));
 	glVertexAttribPointer(sprog_water_attribs.i_tc_main, 2, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc[0]));
 	glVertexAttribPointer(sprog_water_attribs.i_tc_main_bounds, 4, GL_FLOAT, GL_FALSE, VERTEXSTRIDE, (void *)&(((glpolyvert_t *)0)->tc_main_bounds));
 	glBindBuffer(GL_ARRAY_BUFFER, 0);

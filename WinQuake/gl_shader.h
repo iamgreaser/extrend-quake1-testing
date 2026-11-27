@@ -5,7 +5,7 @@ void GLSL_UseShader(GLuint sprog);
 
 extern GLenum sprog_dlight;
 extern struct sprog_dlight_attribs_s {
-	GLint i_vertex;
+	GLint i_std_vertex;
 	GLint i_tc_main;
 	GLint i_tc_lightmap;
 	GLint i_light_style;
@@ -52,7 +52,7 @@ extern GLuint ubo_dlight_model;
 
 extern GLenum sprog_aliasmodel;
 extern struct sprog_aliasmodel_attribs_s {
-	GLint i_vertex;
+	GLint i_std_vertex;
 	GLint i_color;
 	GLint i_tc_main;
 	GLint i_tc_main_bounds;
@@ -74,7 +74,7 @@ struct sprog_aliasmodel_va_s {
 
 extern GLenum sprog_corona;
 extern struct sprog_corona_attribs_s {
-	GLint i_vertex;
+	GLint i_std_vertex;
 	GLint i_voffs;
 	GLint i_color;
 } sprog_corona_attribs;
@@ -94,7 +94,7 @@ extern struct sprog_corona_va_s va_corona[3*MAX_CORONA_TRIS];
 
 extern GLenum sprog_water;
 extern struct sprog_water_attribs_s {
-	GLint i_vertex;
+	GLint i_std_vertex;
 	GLint i_tc_main;
 	GLint i_tc_main_bounds;
 } sprog_water_attribs;
@@ -109,7 +109,7 @@ extern struct sprog_water_uniforms_s {
 
 extern GLenum sprog_sky;
 extern struct sprog_sky_attribs_s {
-	GLint i_vertex;
+	GLint i_std_vertex;
 } sprog_sky_attribs;
 extern struct sprog_sky_uniforms_s {
 	GLint mat_proj;
@@ -122,7 +122,7 @@ extern struct sprog_sky_uniforms_s {
 
 extern GLenum sprog_2dtex;
 extern struct sprog_2dtex_attribs_s {
-	GLint i_vertex;
+	GLint i_std_vertex;
 	GLint i_tc;
 } sprog_2dtex_attribs;
 extern struct sprog_2dtex_uniforms_s {
@@ -136,7 +136,7 @@ extern float va_2dtex[4][4];
 
 extern GLenum sprog_3dtex;
 extern struct sprog_3dtex_attribs_s {
-	GLint i_vertex;
+	GLint i_std_vertex;
 	GLint i_tc;
 	GLint i_tc_main_bounds;
 } sprog_3dtex_attribs;
@@ -151,7 +151,7 @@ extern float va_3dtex[4][9];
 
 extern GLenum sprog_2dflat;
 extern struct sprog_2dflat_attribs_s {
-	GLint i_vertex;
+	GLint i_std_vertex;
 } sprog_2dflat_attribs;
 extern struct sprog_2dflat_uniforms_s {
 	GLint mat_proj;

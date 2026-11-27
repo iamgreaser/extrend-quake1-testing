@@ -99,34 +99,6 @@ pub fn main(init: std.process.Init) !void {
         _pad008: [2]GL.GLuint,
         mat_model: GL.mat4,
     };
-    var sprog_dlight_depthonly = try shader_program_t(glpolyvert_t).create(.{
-        .ubos = &.{"u_model"},
-        .vertex =
-        \\uniform highp mat4 mat_proj;
-        \\uniform highp mat4 mat_view;
-        \\struct model_t {
-        \\  highp int geom_offs, geom_len, _pad008, _pad00C;
-        \\  highp mat4 mat_model;
-        \\};
-        \\uniform highp uint model_idx;
-        \\uniform u_model {
-        \\  model_t per_model[256];
-        \\};
-        \\void main() {
-        \\  highp vec4 v = vec4(i_std_vertex, 1.0);
-        \\  // v.xy += vec2(
-        \\  //   distortion_strength*sin(v.y*0.05+realtime)*sin(v.z*0.05+realtime),
-        \\  //   distortion_strength*sin(v.x*0.05+realtime)*sin(v.z*0.05+realtime));
-        \\  gl_Position = mat_proj * mat_view * per_model[model_idx].mat_model * v;
-        \\}
-        ,
-        .fragment =
-        \\void main() {
-        \\}
-        ,
-    });
-    defer sprog_dlight_depthonly.delete();
-
     var sprog_dlight = try shader_program_t(glpolyvert_t).create(.{
         .ubos = &.{ "u_common", "u_model" },
         .common =
@@ -211,57 +183,6 @@ pub fn main(init: std.process.Init) !void {
     });
     defer sprog_dlight.delete();
 
-    var sprog_postproc_test_novbo = try shader_program_t(struct {}).create(.{
-        .common =
-        \\varying highp vec2 v_spos;
-        ,
-        .vertex =
-        \\void main() {
-        \\  highp vec2 v = vec2(gl_VertexID == 1 ? 2.0 : 0.0, gl_VertexID == 2 ? 2.0 : 0.0);
-        \\  gl_Position = vec4(v*2.0-1.0, 0.0, 1.0);
-        \\  v_spos = v;
-        \\}
-        ,
-        .fragment =
-        \\out mediump vec4 o_color;
-        \\uniform mediump sampler2D tex_color;
-        \\void main() {
-        \\  mediump vec3 c = texture(tex_color, v_spos).rgb;
-        \\  o_color = vec4(c, 1.0);
-        \\}
-        ,
-    });
-    defer sprog_postproc_test_novbo.delete();
-
-    // Create postproc FBO and textures
-    var fbo_postproc: GL.GLuint = 0;
-    GL.GenFramebuffers(1, @ptrCast(&fbo_postproc));
-    defer GL.DeleteFramebuffers(1, @ptrCast(&fbo_postproc));
-    const tex_postproc_color = GL.GenTexture();
-    defer GL.DeleteTexture(tex_postproc_color);
-    const tex_postproc_depth = GL.GenTexture();
-    defer GL.DeleteTexture(tex_postproc_depth);
-    {
-        GL.BindTexture(.TEXTURE_2D, tex_postproc_color);
-        defer GL.BindTexture(.TEXTURE_2D, 0);
-        GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MAG_FILTER, .LINEAR);
-        GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MIN_FILTER, .LINEAR);
-        GL.TexStorage2D(.TEXTURE_2D, 1, .RGBA8, sdl_host.screen_w, sdl_host.screen_h);
-    }
-    {
-        GL.BindTexture(.TEXTURE_2D, tex_postproc_depth);
-        defer GL.BindTexture(.TEXTURE_2D, 0);
-        GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MAG_FILTER, .LINEAR);
-        GL.TexParameteri(.TEXTURE_2D, .TEXTURE_MIN_FILTER, .LINEAR);
-        GL.TexStorage2D(.TEXTURE_2D, 1, .DEPTH24_STENCIL8, sdl_host.screen_w, sdl_host.screen_h);
-    }
-    {
-        GL.BindFramebuffer(.FRAMEBUFFER, fbo_postproc);
-        defer GL.BindFramebuffer(.FRAMEBUFFER, 0);
-        GL.FramebufferTexture2D(.FRAMEBUFFER, C.GL_COLOR_ATTACHMENT0 + 0, .TEXTURE_2D, tex_postproc_color, 0);
-        GL.FramebufferTexture2D(.FRAMEBUFFER, C.GL_DEPTH_STENCIL_ATTACHMENT, .TEXTURE_2D, tex_postproc_depth, 0);
-    }
-
     const input_file = Io.File.stdin();
     defer input_file.close(io);
     const output_file = Io.File.stdout();
@@ -317,45 +238,10 @@ pub fn main(init: std.process.Init) !void {
                 const u_common = (try context.buffer_map.const_ptr(5)) orelse break :main_pass;
                 // log.debug("lights {any}", .{@as(*align(1) [5]f32, @ptrCast(u_common.data.?[0 .. 5 * 4])).*});
 
-                // Clear FBO textures
-                {
-                    GL.BindFramebuffer(.FRAMEBUFFER, fbo_postproc);
-                    defer GL.BindFramebuffer(.FRAMEBUFFER, 0);
-                    GL.Clear(.{ .COLOR_BUFFER_BIT = true, .DEPTH_BUFFER_BIT = true });
-                }
-
-                // Depth-only pass, nearest point (less)
-                {
-                    GL.FrontFace(.CW);
-                    defer GL.FrontFace(.CCW);
-
-                    sprog_dlight_depthonly.begin(buf.gl_object);
-                    defer sprog_dlight_depthonly.end();
-                    GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_dlight_depthonly.program), "mat_proj"), 1, .FALSE, &cam.mat_proj);
-                    GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_dlight_depthonly.program), "mat_view"), 1, .FALSE, &cam.mat_view);
-
-                    GL.BindFramebuffer(.FRAMEBUFFER, fbo_postproc);
-                    defer GL.BindFramebuffer(.FRAMEBUFFER, 0);
-
-                    GL.BindBufferBase(.UNIFORM_BUFFER, GL.GetUniformBlockIndex(@intCast(sprog_dlight_depthonly.program), "u_model"), u_model.gl_object);
-                    defer GL.BindBufferBase(.UNIFORM_BUFFER, GL.GetUniformBlockIndex(@intCast(sprog_dlight_depthonly.program), "u_model"), 0);
-                    GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, ibuf.gl_object);
-                    defer GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, 0);
-                    for (@as([*]const modelspec_t, @ptrCast(@alignCast(u_model.data.?.ptr)))[0..@divExact(u_model.size, @sizeOf(modelspec_t))], 0..) |*mu, i| {
-                        if (mu.geom_len == 0) break;
-                        GL.Uniform1ui(GL.GetUniformLocation(@intCast(sprog_dlight_depthonly.program), "model_idx"), @intCast(i));
-                        GL.DrawElements(.TRIANGLES, @intCast(mu.geom_len), .UNSIGNED_SHORT, @ptrFromInt(@as(usize, @intCast(mu.geom_offs))));
-                    }
-                }
-
                 // Main pass
                 {
                     GL.FrontFace(.CW);
                     defer GL.FrontFace(.CCW);
-                    GL.DepthMask(.FALSE);
-                    defer GL.DepthMask(.TRUE);
-                    GL.DepthFunc(.EQUAL);
-                    defer GL.DepthFunc(.LESS);
 
                     sprog_dlight.begin(buf.gl_object);
                     defer sprog_dlight.end();
@@ -382,9 +268,6 @@ pub fn main(init: std.process.Init) !void {
                         GL.ActiveTexture(C.GL_TEXTURE0 + 0);
                         GL.BindTexture(.TEXTURE_2D, 0);
                     });
-
-                    GL.BindFramebuffer(.FRAMEBUFFER, fbo_postproc);
-                    defer GL.BindFramebuffer(.FRAMEBUFFER, 0);
 
                     GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, ibuf.gl_object);
                     defer GL.BindBuffer(.ELEMENT_ARRAY_BUFFER, 0);
@@ -424,47 +307,9 @@ pub fn main(init: std.process.Init) !void {
                     GL.BindTexture(.TEXTURE_2D, 0);
                 });
 
-                GL.BindFramebuffer(.FRAMEBUFFER, fbo_postproc);
-                defer GL.BindFramebuffer(.FRAMEBUFFER, 0);
-
                 const points_to_render: c_int = @intCast(@divExact(@as(usize, buf.size), @sizeOf(glparticlevert_t)));
                 //log.debug("render {d} points", .{points_to_render});
                 GL.DrawArrays(.TRIANGLES, 0, points_to_render);
-            }
-
-            // Final postproc pass
-            GL.Finish();
-            {
-                GL.Disable(.DEPTH_TEST);
-                defer GL.Enable(.DEPTH_TEST);
-                sprog_postproc_test_novbo.begin(0);
-                defer sprog_postproc_test_novbo.end();
-                GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_postproc_test_novbo.program), "mat_proj"), 1, .FALSE, &cam.mat_proj);
-                // Invert here
-                var imat_view = cam.mat_view.transpose();
-                for (0..3) |i| {
-                    // TODO!
-                    for (0..3) |j| {
-                        imat_view.a[i][3] -= imat_view.a[3][j] * imat_view.a[i][j];
-                    }
-                    imat_view.a[3][i] = 0.0;
-                }
-                GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_postproc_test_novbo.program), "imat_view"), 1, .FALSE, &imat_view);
-                GL.UniformMatrix4fv(GL.GetUniformLocation(@intCast(sprog_postproc_test_novbo.program), "mat_view"), 1, .FALSE, &cam.mat_view);
-                GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_postproc_test_novbo.program), "tex_color"), 0);
-                GL.Uniform1i(GL.GetUniformLocation(@intCast(sprog_postproc_test_novbo.program), "tex_depth"), 1);
-                GL.ActiveTexture(C.GL_TEXTURE0 + 0);
-                GL.BindTexture(.TEXTURE_2D, tex_postproc_color);
-                GL.ActiveTexture(C.GL_TEXTURE0 + 1);
-                GL.BindTexture(.TEXTURE_2D, tex_postproc_depth);
-                GL.ActiveTexture(C.GL_TEXTURE0 + 0);
-                defer ({
-                    GL.ActiveTexture(C.GL_TEXTURE0 + 1);
-                    GL.BindTexture(.TEXTURE_2D, 0);
-                    GL.ActiveTexture(C.GL_TEXTURE0 + 0);
-                    GL.BindTexture(.TEXTURE_2D, 0);
-                });
-                GL.DrawArrays(.TRIANGLES, 0, 3);
             }
         }
 

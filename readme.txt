@@ -1,60 +1,17 @@
+This contains a modified version of Quake 1, and an external renderer written in Zig with an API written in C.
+The Zig version used here is 0.17.1.
+It runs on Linux. It probably doesn't even run on any of the BSDs at the moment (mostly due to using inotify). There's no fucking way it runs on Windows right now. I'll work that out once I get closer to actually needing to get Windows users involved in working on the renderer, in which case it will be on a different repository without any of the Quake 1 stuff.
 
-This is the complete source code for winquake, glquake, quakeworld, and 
-glquakeworld.
+WinQuake/ contains all the code. Stuff directly in this directory is modified Quake 1 code, and licensed under the GPL version 2.0 or later. See gnu.txt for the licence.
 
-The projects have been tested with visual C++ 6.0, but masm is also required 
-to build the assembly language files.  It is possible to change a #define and 
-build with only C code, but the software rendering versions lose almost half 
-its speed.  The OpenGL versions will not be effected very much.  The 
-gas2masm tool was created to allow us to use the same source for the dos, 
-linux, and windows versions, but I don't really recommend anyone mess 
-with the asm code.
+WinQuake/extrend/ contains the external renderer. Everything here is licensed under the 0-clause BSD licence. See WinQuake/extrend/0bsd.txt for the licence. Or don't, because it's a public domain declaration with no warranty express or implied, and now you know everything you need to know. I picked it because it was one of the shortest public domain declarations I could use.
 
-The original dos version of Quake should also be buildable from these 
-sources, but we didn't bother trying.
+Fundamentally, the extrend code is based on what is possible in OpenGL ES. Originally I targeted ES 2.0 because it's 324 pages worth of specification, but after encountering a few too many weird things (e.g. FBO framebuffers are 16 bits per pixel) I decided to bite the bullet and add an extra 200 pages of reading, so now you're stuck with ES 3.0 and its 524 pages of bedtime reading.
 
-The code is all licensed under the terms of the GPL (gnu public license).  
-You should read the entire license, but the gist of it is that you can do 
-anything you want with the code, including sell your new version.  The catch 
-is that if you distribute new binary versions, you are required to make the 
-entire source code available for free to everyone.
+Or in WebGL terms, your browser needs WebGL 2, as WebGL 1 won't cut it.
 
-Our previous code releases have been under licenses that preclude 
-commercial exploitation, but have no clause forcing sharing of source code.  
-There have been some unfortunate losses to the community as a result of 
-mod teams keeping their sources closed (and sometimes losing them).  If 
-you are going to publicly release modified versions of this code, you must 
-also make source code available.  I would encourage teams to even go a step 
-farther and investigate using public CVS servers for development where 
-possible.
+There's a bunch of other stuff I could write here, but I just need a readme with the licensing information in it so I can push this repository somewhere. Also the odds of this being used as part of vibeslop are pretty high (it's for a group who tends to vibecode) so that's why I've put it on SlopHub and not Codeberg. But this *is* 99.9% AI-free.
 
-The primary intent of this release is for entertainment and educational 
-purposes, but the GPL does allow commercial exploitation if you obey the 
-full license.  If you want to do something commercial and you just can't bear 
-to have your source changes released, we could still negotiate a separate 
-license agreement (for $$$), but I would encourage you to just live with the 
-GPL.
+...I did consult a local LLM for the answer to a differential equation, but threw it out because it was completely fucking wrong and so I went with a closer estimate instead. But that *is* a rough estimate so the explosion particle effect, if left to exist long enough, will result in the particles contracting inwards a bit.
 
-All of the Quake data files remain copyrighted and licensed under the 
-original terms, so you cannot redistribute data from the original game, but if 
-you do a true total conversion, you can create a standalone game based on 
-this code.
-
-I will see about having the license changed on the shareware episode of 
-quake to allow it to be duplicated more freely (for linux distributions, for 
-example), but I can't give a timeframe for it.  You can still download one of 
-the original quake demos and use that data with the code, but there are 
-restrictions on the redistribution of the demo data.
-
-If you never actually bought a complete version of Quake, you might want 
-to rummage around in a local software bargain bin for one of the originals, 
-or perhaps find a copy of the "Quake: the offering" boxed set with both 
-mission packs.
-
-Thanks to Dave "Zoid" Kirsh and Robert Duffy for doing the grunt work of 
-building this release.
-
-John Carmack
-Id Software
-
-
+It's one of those things that I sometimes get tempted by, then give in, and then end up disappointed and go back to not using it.

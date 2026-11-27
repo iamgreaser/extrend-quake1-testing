@@ -86,6 +86,9 @@ Spaces
 "Camera space" is where something is drawn relative to the camera, after being transformed from scene space.
 "2D screen space" is where something is drawn onto the screen, after being projected from a 3D camera space.
 
+Also:
+"Normal space" is where something is on the surface of a face, relative to the face normal. Maybe you could also call this "face space"?
+
 ------------------------------
 
 Materials and shading
@@ -98,13 +101,26 @@ These are our attributes:
 - (3D) Position in model space
 - (3D) Normal in model space
 
-These are the varyings we make:
+This then gets converted to:
 - (3D) Position in scene space
 - (3D) Normal in scene space
 
-These are the fragments we make:
-- (1D) Depth (automatic)
+Then your vertex shader can generate this (and more):
+- (3D) Position in scene space
+- (3D) Normal in scene space
+
+Then this gets converted further, maybe...
+
+Then your fragment shader can generate this stuff:
+- (2D) Normal offset in normal space - this modifies the surface normal. Optional, defaults to (0,0). (1,0) tilts it right, while (0,1) tilts it up.
 - (3D) Output color - unlit stuff goes here, ambient stuff goes here.
 - (3D) Diffuse color - when we shine a light on something, we use this colour.
-- (3D) Normal in scene space
+- (1D) Specular level - if something reflects off this, this is how bright it is.
+- (1D) Specular gloss - if something reflects off this, this is how sharp the reflection is.
+- (1D) Opacity - 1.0 means none of the background comes through, while 0.0 means all of the background comes through. This is used in alpha blending (translucency) and alpha testing (transparency).
+
+When alpha blending is used, we use premultiplied alpha. This lets us do certain effects without needing to change the blend function. In OpenGL ES 3.0, these are the settings we use:
+
+glBlendEquation(GL_FUNC_ADD);
+glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 

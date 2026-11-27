@@ -55,7 +55,7 @@ If something does need it, we actually have to run the primitive calculations on
 
 ------------------------------
 
-Basics of: Objects, meshes, materials, buffers, textures
+Basics of: Models, meshes, materials, buffers, textures
 
 Buffers and textures have data in them that the GPU (or equivalent) can use.
 Generally, if it's not a texture, it's probably going to be in a buffer.
@@ -63,17 +63,48 @@ Generally, if it's not a texture, it's probably going to be in a buffer.
 A mesh points to buffers, and presents a bunch of vertex attribute lists.
 You can have up to 16 attributes, because the OpenGL ES 3.0 specification says that your driver must be able to support at least that.
 
-A material is programmed to read the vertex attribute values, turn them into different vertices, and then use groups of 3 vertices from that to work out which pretty colours to draw. There are limits on how many things you can have here, but they are a bit complicated.
+A material is programmed to read the vertex attribute values, turn them into different vertices, and then use groups of 3 vertices from that to work out which pretty colors to draw. There are limits on how many things you can have here, but they are a bit complicated.
 Materials also take extra inputs. They are:
 - "Uniform blocks": Specially-crafted blobs of data, in "std140" format. You can attach up to 10 of these, because the GLES3.0 spec says you can have 12, but we steal 2 of these for our purposes.
 - Texture bindings: Textures. You can attach up to 16 of these, because the GLES3.0 spec says you can.
-To select which uniform blocks and textures you need, you store these in an object.
+To select which uniform blocks and textures you need, you store these in a model.
 
-An object has a list of parts needed to draw something.
+A model has a list of parts needed to draw something.
 Each part has a mesh, a material, and lists of all the uniform blocks (with offsets) and texture bindings needed for that material.
 
 Buffers are needed for the following:
 - Vertex list: where each vertex is, and any information that goes with that vertex.
 - Vertex index list: each triangle needs 3 vertices, and we can reuse them.
 - Uniform block: data that can be read by a material.
+
+------------------------------
+
+Spaces
+
+"Model space" is where something is on a given model.
+"Scene space" is where something is in a scene, after being transformed from many model spaces. Normally this would be called "world space", but we can have many scenes and draw them in an overlapping way.
+"Camera space" is where something is drawn relative to the camera, after being transformed from scene space.
+"2D screen space" is where something is drawn onto the screen, after being projected from a 3D camera space.
+
+------------------------------
+
+Materials and shading
+
+Attributes go into the vertex shader.
+The vertex shader creates varyings, which go into the fragment shader and get interpolated.
+The fragment shader creates fragments, and each fragment goes into a 2D screen-sized output.
+
+These are our attributes:
+- (3D) Position in model space
+- (3D) Normal in model space
+
+These are the varyings we make:
+- (3D) Position in scene space
+- (3D) Normal in scene space
+
+These are the fragments we make:
+- (1D) Depth (automatic)
+- (3D) Output color - unlit stuff goes here, ambient stuff goes here.
+- (3D) Diffuse color - when we shine a light on something, we use this colour.
+- (3D) Normal in scene space
 

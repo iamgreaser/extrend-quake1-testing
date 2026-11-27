@@ -305,7 +305,7 @@ interpolation MUST be one of the following:
 - 02: Bilinear filtering:
 
 
-x_len and y_len MUST be powers of 2 in the range of 1 <= *_len <= 2048.
+x_len and y_len MUST be in the range of 1 <= *_len <= 2048.
 
 Texture compression is not supported through this API.
 
@@ -435,6 +435,7 @@ attribute_idx MUST be at least 1 and at most 16.
 0104: Mesh set attribute:
     mesh_idx: u16le,
     attribute_idx: u16le,
+    vertex_buffer_idx: u16le,
     attribute_type: u16le,
     stride_bytes: u16le,
     name: [_]u8,
@@ -443,6 +444,7 @@ Sets up and (if necessary) enables the attribute at the given index.
 
 mesh_idx MUST be at least 1.
 attribute_idx MUST be at least 1 and at most 16.
+vertex_buffer_idx MUST be at least 1.
 
 attribute_type MUST be one of the following hexadecimal numbers:
 - 0N31: u8norm
@@ -485,8 +487,19 @@ TODO: handle non-square matrices! I don't know which way around these are denote
 
 stride_bytes MUST be at least 1. No, we do not support the case of setting it to 0 to autodetect it based on the attribute size. You know how wide your data is, if you want it tightly packed, then give it that number.
 
+name MUST start with "i_".
+name MUST be at least 1 byte and at most 128 bytes.
+name MUST NOT contain any NUL (0) bytes.
+
 These standard attributes MUST be provided:
-    i_std_vertex_3d: vec3f32le,
+  i_std_vertex_3d: vec3f32le,
+    Position in 3D model space.
+
+These standard attributes SHOULD be provided:
+  i_std_normal: vec3f32le,
+    Face normal vector in model space.
+
 These standard attributes MAY be provided:
-    i_std_billboard: vec3f32le,
+  (NOT SURE IF I WANT THIS TO BE STANDARDISED HERE) i_std_billboard_offset: vec3f32le,
+    Position offset in 3D screen space.
 
